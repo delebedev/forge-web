@@ -14,13 +14,15 @@ type Command = { type: string; worker: number; id?: number; ms?: number; bytes?:
 const commands = (page: Page) =>
   page.evaluate(() => (window as unknown as { engineCommands: Command[] }).engineCommands)
 
-async function watchEngine(page: Page) {
-  await page.addInitScript(() => {
+async function watchEngine(page: Page, slowFirstCopy = false) {
+  await page.addInitScript((slowFirst) => {
     localStorage.setItem('forge.gate.match_copies_3', 'on')
     const seen: Command[] = []
     const workers: Worker[] = []
     Object.assign(window, { engineCommands: seen })
     const post = Worker.prototype.postMessage
+    let forceSlow = slowFirst
+    const clock = performance.now.bind(performance)
     Worker.prototype.postMessage = function (this: Worker, ...args: unknown[]) {
       const { type, id, image } = (args[0] ?? {}) as {
         type?: string
@@ -35,6 +37,11 @@ async function watchEngine(page: Page) {
         seen.push(command)
         if (type === 'save-image' || type === 'load-image') {
           const began = performance.now()
+          if (type === 'save-image' && forceSlow) {
+            forceSlow = false
+            // Cross the cutoff deterministically, without blocking play or the worker.
+            performance.now = () => clock() + 3_100
+          }
           command.bytes = image?.byteLength
           const answered = ({ data }: MessageEvent) => {
             if (data?.event === 'reply' && data.data.id === id) {
@@ -47,14 +54,14 @@ async function watchEngine(page: Page) {
       }
       return (post as (...args: unknown[]) => void).apply(this, args)
     } as typeof post
-  })
+  }, slowFirstCopy)
 }
 
 /** A page with copies on and the same game every time. A killed page keeps its tab's session storage. */
-async function preparePage(page: Page, session = '') {
+async function preparePage(page: Page, session = '', slowFirstCopy = false) {
   await hideCardArt(page)
   await pinSeed(page, 42)
-  await watchEngine(page)
+  await watchEngine(page, slowFirstCopy)
   await page.addInitScript((saved) => {
     if (saved && !sessionStorage.length) {
       for (const [key, value] of Object.entries(JSON.parse(saved) as Record<string, string>)) {
@@ -185,7 +192,7 @@ async function savedMatch(page: Page) {
       return {
         stores: JSON.stringify(stores),
         session: JSON.stringify({ ...sessionStorage }),
-        copying: localStorage.getItem('forge:gre:copying'),
+        copying: localStorage.getItem('forge:gre:copying:solo'),
       }
     })
   let saved = await read()
@@ -237,7 +244,7 @@ async function newCopy(page: Page, last: { key: string; stamp: number } | null) 
       .toBe(true)
   } catch (error) {
     // A copy slower than three seconds is the last of its game: say so, if that is why.
-    const copying = await page.evaluate(() => localStorage.getItem('forge:gre:copying'))
+    const copying = await page.evaluate(() => localStorage.getItem('forge:gre:copying:solo'))
     const made = (await commands(page)).filter(({ type }) => type === 'save-image')
     console.log(
       `no new copy: marked "${copying}", this page's copies took ${made.map(({ ms }) => ms ?? '?').join(', ')} ms`,
@@ -382,6 +389,27 @@ test('a match goes on from a copy of its engine, and from its inputs when the co
   expect(count(sent, 'start')).toBe(1)
   await playOne(page)
   expect((await state(page)).diagnostics.errorCount).toBe(0)
+})
+
+test('the last slow copy returns to the same decision twice, with moves after the copy', async ({
+  page,
+}) => {
+  test.setTimeout(240_000)
+  await preparePage(page, '', true)
+  await signIn(page, 'match-copy')
+  await startGame(page, { format: 'Constructed', seed: 42 }, '')
+  await newCopy(page, null)
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('forge:gre:copying:solo')))
+    .toMatch(/^slow stats-/)
+  await playToTurn(page, 3)
+  expect(count(await commands(page), 'save-image')).toBe(1)
+  await backFromCopy(page, 'reload', 'slow copy')
+  await playToTurn(page, 4)
+  expect(count(await commands(page), 'save-image')).toBe(0)
+  await backFromCopy(page, 'reload', 'slow copy again')
+  await playToTurn(page, 5)
+  expect(count(await commands(page), 'save-image')).toBe(0)
 })
 
 /** Opens or drafts a pool, builds a deck, and starts a game: the other cards are its sideboard. */

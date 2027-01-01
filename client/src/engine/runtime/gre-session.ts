@@ -79,6 +79,8 @@ import {
   copiesGate,
   copiesMatch,
   copiesOver,
+  copiesTooSlow,
+  copyLoadBlocked,
   copyCutShort,
   countCopiesOver,
   endCopies,
@@ -1283,7 +1285,7 @@ export class GreSessionStore {
         this.browserEngineFactory(
           this.onBrowserEvent,
           () => this.releases.releaseFor(config.engineBuild),
-          this.playsUncopied(config),
+          this.playsUncopied(config, true),
         )
       this.recoveryEngine = null
       // The failed engine, or one a deck check left on the page, would sit idle beside it.
@@ -1448,6 +1450,7 @@ export class GreSessionStore {
             recovered,
             original,
             promotionSignal,
+            this.replayEngine.engineCopy === 'used' && copiesTooSlow(statsId(config)),
           )
         } catch (error) {
           if (match.source.interrupted.aborted && error === match.source.interrupted.reason) {
@@ -1553,24 +1556,23 @@ export class GreSessionStore {
   }
 
   /** Nobody keeps a copy of this match, or one of it already went wrong. */
-  private playsUncopied(config: GreStartConfig): boolean {
+  private playsUncopied(config: GreStartConfig, rebuilding = false): boolean {
     const { matchId, attemptId } = config
+    const game = statsId(config)
     return (
       !this.copied ||
       !attemptId ||
-      copiesOver(statsId(config)) ||
+      (rebuilding ? copyLoadBlocked(game) : copiesOver(game)) ||
       (!!matchId && this.reopenings.failed(matchId))
     )
   }
 
   private keepCopies(engine: BrowserEngine, source: BrowserMatch['source'], rebuilt = false): void {
-    if (engine.images) {
+    const game = this.config ? statsId(this.config) : undefined
+    if (engine.images && !copiesOver(game)) {
       this.store.saver.copyWith(() => engine.copyMatch(source), rebuilt)
-    } else if (this.copied) {
-      const game = this.config && statsId(this.config)
-      if (game) {
-        countCopiesOver(game)
-      }
+    } else if (this.copied && game) {
+      countCopiesOver(game)
     }
   }
 
@@ -1583,10 +1585,14 @@ export class GreSessionStore {
       if (whole || !this.saved || !this.copied || this.replayEngine.replayEngine === 'new') {
         return savedPlan(saved, signal)
       }
-      const copy = this.browserEngine?.images ? await savedCopy(this.saved, saved) : 'after-failure'
+      const game = statsId(saved.config)
+      const copy =
+        this.browserEngine?.images && !copyLoadBlocked(game)
+          ? await savedCopy(this.saved, saved)
+          : 'after-failure'
       const refused = typeof copy === 'string'
       this.replayEngine.engineCopy = refused ? copy : 'used'
-      this.replayEngine.copyCutShort = copyCutShort(statsId(saved.config))
+      this.replayEngine.copyCutShort = copyCutShort(game)
       return savedPlan(saved, signal, refused ? undefined : copy)
     }
   }
@@ -1895,7 +1901,7 @@ export class GreSessionStore {
           }
         },
         () => this.releases.releaseFor(engineBuild),
-        !!this.config && this.playsUncopied(this.config),
+        !!this.config && this.playsUncopied(this.config, true),
       )
       this.recoveryEngine = engine
       void engine.catalogVersion().catch(() => {})

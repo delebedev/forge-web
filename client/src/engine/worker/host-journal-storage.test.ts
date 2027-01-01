@@ -1,9 +1,16 @@
-import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test'
-import { copiesOver, copyFields, packCopy, type SavedCopy } from '../runtime/match-copies'
+import { afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test'
+import {
+  copiesOver,
+  copyFields,
+  endCopies,
+  packCopy,
+  type SavedCopy,
+} from '../runtime/match-copies'
 import { HostJournal } from './host-journal'
 import { HostRestoreProgress } from './host-restore-progress'
 import type { Entry } from './host-journal-replay'
 import { buildGreWrapper, encodeMessage } from '@engine/wire/gre-proto'
+import { localStore } from '@shared/browser-storage'
 
 type Commit = (success: boolean) => void
 const setup = {
@@ -29,6 +36,8 @@ class Storage {
   checkpoint?: { offset: number; matchId: string; copy: SavedCopy }
   onclose?: () => void
   hold?: (finish: Commit) => void
+  holdCopy?: (finish: Commit) => void
+  fullWithCopy = false
 
   private request(result: unknown) {
     const req = { result, onsuccess: () => {} }
@@ -42,6 +51,7 @@ class Storage {
 
   transaction(stores: string | string[]) {
     let batch: Entry[] = []
+    let checkpoint = this.checkpoint
     const tx = {
       oncomplete: () => {},
       onabort: () => {},
@@ -51,18 +61,38 @@ class Storage {
         getAll: () => this.request(structuredClone(this.moves)),
         put: (value: unknown) => {
           if (name === 'copies') {
-            this.checkpoint = value as typeof this.checkpoint
+            checkpoint = value as typeof this.checkpoint
           } else {
             this.game = structuredClone(value)
           }
         },
-        delete: () => {},
+        delete: () => {
+          if (name === 'copies') {
+            checkpoint = undefined
+          }
+        },
         add: (value: Entry[]) => {
           batch = structuredClone(value)
         },
       }),
     }
     queueMicrotask(() => {
+      if (stores === 'copies') {
+        const finish: Commit = (success) => {
+          if (success) {
+            this.checkpoint = checkpoint
+            tx.oncomplete()
+          } else {
+            tx.onabort()
+          }
+        }
+        if (this.holdCopy) {
+          this.holdCopy(finish)
+        } else {
+          finish(true)
+        }
+        return
+      }
       if (stores !== 'moves') {
         tx.oncomplete()
         return
@@ -75,7 +105,10 @@ class Storage {
           tx.onabort()
         }
       }
-      if (this.hold) {
+      if (this.fullWithCopy && this.checkpoint) {
+        tx.error = new DOMException('Storage full', 'QuotaExceededError')
+        finish(false)
+      } else if (this.hold) {
         this.hold(finish)
       } else {
         finish(true)
@@ -99,6 +132,7 @@ beforeEach(async () => {
 afterEach(() => {
   journal.close()
   db.onclose?.()
+  localStore.removeItem('forge:gre:copying:table')
   Object.assign(globals, previous)
 })
 
@@ -161,6 +195,9 @@ for (const [outcome, starts, seats] of [
     if (outcome === 'after-failure' || outcome === 'disabled') {
       journal.skipCopies(outcome)
     }
+    if (outcome === 'load-failed') {
+      endCopies('stats-attempt', 'too-slow', 'table')
+    }
     const started: boolean[] = []
     const sent: number[] = []
     await journal.openMatch(
@@ -190,6 +227,25 @@ for (const [outcome, starts, seats] of [
       // A committed input without a durable response doesn't establish a decision.
       saved_decision_reached: undefined,
     })
+    if (outcome === 'load-failed') {
+      const retried = new HostRestoreProgress(() => {})
+      journal = await HostJournal.open('room', setup, true, retried)
+      await journal.openMatch(
+        engineBuild,
+        async (_cuts, copy) => {
+          expect(copy).toBeUndefined()
+          return match()
+        },
+        async () => undefined,
+        async () => false,
+      )
+      expect(db.checkpoint).toBeDefined()
+      expect(retried.snapshot()).toMatchObject({
+        engine_copy: 'after-failure',
+        restore_path: 'replay',
+      })
+      expect(copyFields('stats-attempt')).toMatchObject({ copies_ended: 'return-failed' })
+    }
   })
 }
 
@@ -277,7 +333,7 @@ test("a copy that waited for the computer's turn is not a slow copy", async () =
       await Bun.sleep(5)
     }
     expect(db.checkpoint).toBeDefined()
-    expect(copiesOver('table-waits')).toBe(false)
+    expect(copiesOver('table-waits', 'table')).toBe(false)
     expect(copyFields('table-waits')).toMatchObject({
       copies: 1,
       copy_longest_ms: 0,
@@ -308,4 +364,106 @@ test('an input sent while the engine is copied counts as a wait', async () => {
   const fields: { copy_waits?: number; copy_wait_ms?: number } = copyFields('table-sent')
   expect(fields.copy_waits).toBe(1)
   expect(fields.copy_wait_ms).toBeGreaterThan(0)
+})
+
+test.each(['committed', 'closed with a prior copy', 'closed with no prior copy'])(
+  'a slow table copy stays off the input queue: %s',
+  async (outcome) => {
+    const started = Promise.withResolvers<void>()
+    const take = Promise.withResolvers<{
+      engineBuild: string
+      image: Uint8Array
+      tape: []
+      random: number
+    }>()
+    const staged = Promise.withResolvers<Commit>()
+    const clock = spyOn(performance, 'now')
+    const game = 'stats-attempt'
+    db.holdCopy = staged.resolve
+    try {
+      await journal.send({ seat: 1, bytes: Uint8Array.of(6) }, async () => undefined)
+      const prior =
+        outcome === 'closed with a prior copy'
+          ? {
+              offset: 1,
+              matchId: setup.matchId,
+              copy: await packCopy({ engineBuild, image: Uint8Array.of(2), tape: [], random: 11 }),
+            }
+          : undefined
+      db.checkpoint = prior
+      await journal.send({ seat: 1, bytes: Uint8Array.of(7) }, async () => undefined)
+      journal.enableCopies(
+        game,
+        () => 2,
+        () => {
+          started.resolve()
+          return take.promise
+        },
+      )
+      journal.frame(1, Uint8Array.of(1))
+      await started.promise
+      const sent = journal.send({ seat: 3, bytes: Uint8Array.of(8) }, async () => undefined)
+      clock.mockReturnValue(performance.now() + 3_001)
+      take.resolve({ engineBuild, image: Uint8Array.of(1), tape: [], random: 12 })
+      const finish = await staged.promise
+      await sent
+      await journal.send({ seat: 1, bytes: Uint8Array.of(9) }, async () => undefined)
+      expect(db.checkpoint).toBe(prior)
+      if (outcome === 'committed') {
+        finish(true)
+      }
+      // On page close, the writer disappears before commit. No result from it reaches the next page.
+      journal.close()
+      for (let i = 0; i < 2; i++) {
+        const trace = new HostRestoreProgress(() => {})
+        journal = await HostJournal.open('room', setup, true, trace)
+        const moves: number[] = []
+        await journal.openMatch(
+          engineBuild,
+          async (_cuts, image) => {
+            const wanted = outcome === 'committed' ? 1 : prior ? 2 : undefined
+            expect(image?.image[0]).toBe(wanted)
+            return match()
+          },
+          async ({ bytes }) => {
+            moves.push(bytes![0]!)
+            if (bytes![0] === 7) {
+              journal.frame(1, Uint8Array.of(1))
+            }
+            return undefined
+          },
+          async () => false,
+        )
+        expect(moves).toEqual(outcome === 'committed' ? [8, 9] : prior ? [7, 8, 9] : [6, 7, 8, 9])
+        const usedCopy = outcome === 'committed' || !!prior
+        expect(trace.snapshot()).toMatchObject({
+          engine_copy: usedCopy ? 'used' : 'absent',
+          restore_path: usedCopy ? 'copy' : 'replay',
+        })
+        expect(copiesOver(game, 'table')).toBe(true)
+      }
+    } finally {
+      clock.mockRestore()
+      localStore.removeItem('forge:gre:copying:table')
+    }
+  },
+)
+
+test('a host evicts the stored image and retries a full input write before applying the move', async () => {
+  db.checkpoint = {
+    offset: 1,
+    matchId: setup.matchId,
+    copy: await packCopy({ engineBuild, image: Uint8Array.of(1), tape: [], random: 12 }),
+  }
+  db.fullWithCopy = true
+  endCopies('stats-attempt', 'too-slow', 'table')
+  const entry = { seat: 3, bytes: Uint8Array.of(8) }
+  const apply = mock(async () => {
+    expect(db.moves).toEqual([[entry]])
+    expect(db.checkpoint).toBeUndefined()
+    return 12
+  })
+  expect(await journal.send(entry, apply)).toBe(12)
+  expect(apply).toHaveBeenCalledTimes(1)
+  expect(copyFields('stats-attempt')).toMatchObject({ copies_ended: 'save-needs-room' })
 })

@@ -202,7 +202,7 @@ it('asks once per match whether to copy its engine, and replaces one of the othe
     copies = true
     expect(await play({})).toBe(true)
   } finally {
-    localStore.removeItem('forge:gre:copying')
+    localStore.removeItem('forge:gre:copying:solo')
     session.clear()
     navigate.mockRestore()
     connect.mockRestore()
@@ -3630,6 +3630,21 @@ describe('resuming a saved browser match', () => {
   it.each([
     ['resumes from the copy of the engine', '', ['restore'], { engineCopy: 'used' }],
     [
+      'resumes twice from the last slow copy',
+      'too-slow',
+      ['restore', 'restore'],
+      { engineCopy: 'used' },
+    ],
+    ...(['page-died', 'not-kept', 'save-needs-room', 'return-failed'] as const).map(
+      (reason) =>
+        [
+          `refuses a copy after ${reason}`,
+          reason,
+          ['create'],
+          { engineCopy: 'after-failure' },
+        ] as const,
+    ),
+    [
       'replays in another engine when the copy does not load',
       'restore',
       ['restore', 'create'],
@@ -3670,10 +3685,16 @@ describe('resuming a saved browser match', () => {
   ])('%s', async (_name, fails, calls, told) => {
     path = '/play/game'
     const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
-    const replay = spyOn(recovery, 'replayBrowserMatch').mockResolvedValue(replayed())
+    const replay = spyOn(recovery, 'replayBrowserMatch').mockImplementation(async () => {
+      const result = replayed()
+      result.collector.outgoing(savedAnswer)
+      return result
+    })
     const connect = spyOn(greStore, 'connectSource').mockImplementation(() => {})
     const resume = spyOn(analytics, 'trackGameResume').mockImplementation(() => {})
     spies.push(navigate, replay, connect, resume)
+    const armCopies = spyOn(greStore.saver, 'copyWith')
+    spies.push(armCopies)
     if (fails === 'replay') {
       replay.mockRejectedValueOnce(
         new recovery.BrowserRecoveryError('Another board.', 'state-differs'),
@@ -3729,6 +3750,23 @@ describe('resuming a saved browser match', () => {
     if (fails === 'before') {
       new MatchReopenings({}).start(config.matchId, original.attemptId, 'reload')('failed')
     }
+    const game = analytics.statsId(config)!
+    const blocked =
+      fails === 'page-died' ||
+      fails === 'not-kept' ||
+      fails === 'save-needs-room' ||
+      fails === 'return-failed'
+    if (fails === 'page-died') {
+      localStore.setItem('forge:gre:copying:solo', game)
+    }
+    if (
+      fails === 'too-slow' ||
+      fails === 'not-kept' ||
+      fails === 'save-needs-room' ||
+      fails === 'return-failed'
+    ) {
+      endCopies(game, fails)
+    }
     let asked = 0
     const session = new GreSessionStore(undefined, engine, {
       store: greStore,
@@ -3742,7 +3780,12 @@ describe('resuming a saved browser match', () => {
     })
     expect(await session.resumeSaved(original, 'offer')).toBe(fails !== 'always')
     expect(asked).toBe(1)
-    expect(seen).toEqual(calls)
+    if (fails === 'too-slow') {
+      expect(seen).toEqual(['restore'])
+      expect(await session.resumeSaved((await saved.load())!, 'offer')).toBe(true)
+      expect(armCopies).not.toHaveBeenCalled()
+    }
+    expect(seen).toEqual([...calls])
     const [outcome, , detail] = resume.mock.lastCall!
     const { engineCopy, copyReason } = detail!
     expect<Record<string, unknown>>({ outcome, engineCopy, copyReason }).toEqual({
@@ -3754,10 +3797,12 @@ describe('resuming a saved browser match', () => {
     expect(replay.mock.lastCall?.[3].copy == null).toBe(calls.at(-1) === 'create')
     // The rest of a match whose copy failed plays on an engine that cannot be copied.
     expect(engines.map(({ images }) => images)).toEqual(
-      ['before', 'off'].includes(fails) ? [false] : calls.map((_, index) => index === 0),
+      blocked || ['before', 'off'].includes(fails)
+        ? [false]
+        : calls.map((how) => how === 'restore' || calls.length === 1),
     )
-    expect(copiesOver(analytics.statsId(config))).toBe(calls.length > 1)
-    localStore.removeItem('forge:gre:copying')
+    expect(copiesOver(game)).toBe(blocked || calls.length > 1)
+    localStore.removeItem('forge:gre:copying:solo')
     expect(engines.map(({ disposed }) => disposed)).toEqual(
       calls.map((_, index) => index < calls.length - 1 || fails === 'always'),
     )
@@ -4095,7 +4140,7 @@ describe('resuming a saved browser match', () => {
       expect(session.config!.traceMatchId).toBe(stopped)
       expect(analytics.statsId(session.config!)).toBe(game)
       expect(copiesOver(game)).toBe(true)
-      localStore.removeItem('forge:gre:copying')
+      localStore.removeItem('forge:gre:copying:solo')
       expect(ran).toEqual([own, own])
       expect(engines).toHaveLength(2)
       await session.playAgain()

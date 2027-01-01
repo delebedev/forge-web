@@ -24,6 +24,7 @@ import {
   type SavedMatchStorage,
 } from './saved-match'
 import type { GreStartConfig } from './start'
+import { storageFull } from './saved-match-idb'
 import { markSaveShort, readSavedMatch, retireSavedMatch } from './saved-match-retirement'
 
 /** Requests kept by message id for the next answer's checkpoint; answers name a recent one. */
@@ -65,6 +66,7 @@ export async function commitRebuiltSave(
   },
   original: SavedMatch,
   signal: AbortSignal,
+  keepCopy = false,
 ): Promise<RebuiltSave> {
   if (!recovered.collector.inputsComplete) {
     throw new BrowserRecoveryError('The rebuilt game is incomplete.', 'journal-truncated')
@@ -82,7 +84,16 @@ export async function commitRebuiltSave(
     // The rebuilt game stands at the same answer, so its retry stays spent.
     meta.crashRetried = true
   }
-  await storage.promote(original, { ...meta, inputs }, signal)
+  const destination = { ...meta, inputs }
+  try {
+    await storage.promote(original, destination, signal, keepCopy)
+  } catch (error) {
+    if (!keepCopy || !storageFull(error)) {
+      throw error
+    }
+    await storage.promote(original, destination, signal)
+    endCopies(statsId(config)!, 'save-needs-room')
+  }
   return {
     meta,
     inputCount: inputs.length,
@@ -128,7 +139,7 @@ export class GreMatchSaver implements Required<
   private answer: { bytes: Uint8Array; checkpoint: SavedCheckpoint } | null = null
   private readonly requests = new Map<number, GREToClientMessage>()
   private writes: Promise<void> = Promise.resolve()
-  /** While it is set, storage may hold a copy of this match. */
+  /** Takes new copies. A recovered game may keep an image without starting a copier. */
   private copier: MatchCopier | null = null
   /** Aborts the copy being written, so that a move never waits for one. */
   private copyWrite: AbortController | null = null
@@ -374,7 +385,16 @@ export class GreMatchSaver implements Required<
     try {
       await write()
     } catch (error) {
-      if (!this.copier || error instanceof SavedMatchReplaced || this.meta !== meta) {
+      if (error instanceof SavedMatchReplaced || this.meta !== meta) {
+        throw error
+      }
+      if (
+        !this.copier &&
+        (!storageFull(error) || !(await this.storage!.loadCopy(meta.attemptId).catch(() => null)))
+      ) {
+        throw error
+      }
+      if (this.meta !== meta) {
         throw error
       }
       this.dropCopier()
