@@ -172,18 +172,16 @@ for this request. A list of activation costs cannot answer that question.
 - Check a paying guest as well as the host and solo player. A test that calls the binding
   directly cannot show whether the player could find the button.
 
-### Other exceptions and limits
+### Exceptions
 
-- `canPair` keeps reading card text. It agrees with Forge on all 3,252 legal pairs and allows
-  no others. A check over the whole catalog must fail when they diverge. If that check needs a
-  special case, export the partners instead.
-The page already has enough information to avoid the following reads.
+`canPair` keeps reading card text. It agrees with Forge on all 3,252 legal pairs and allows
+no others. A check over the whole catalog must fail when they diverge. If that check needs a
+special case, export the partners instead.
 
-- Labels that the page built itself, with
-  [#855](https://github.com/delebedev/forge-web/issues/855);
-- The mana price in `manaCandidates`, with
-  [#888](https://github.com/delebedev/forge-web/issues/888). The action's `manaCost` has the
-  current one.
+Two earlier fixes show how to remove a read. Keep a cast's reason and price separate
+when building its label ([#855](https://github.com/delebedev/forge-web/issues/855)).
+Take the current mana fee from the action's `manaCost` in `manaCandidates`
+([#888](https://github.com/delebedev/forge-web/issues/888)).
 
 Do not add new reads of any kind.
 
