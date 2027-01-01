@@ -22,6 +22,7 @@ type StoredEntry = {
   stateId: number
   turn: number
   parts: LogPart[]
+  schemeId?: number
   ownAction?: GameLogEntry['ownAction']
 }
 
@@ -187,14 +188,11 @@ function logParts(event: GameEvent, viewer: number, seats: number): LogPart[][] 
 /** Match-local history folded at the same authoritative boundary as the board. */
 export class GameLog {
   private entries: StoredEntry[] = []
-  // A scheme can outlive the rolling log. Preserve its boundary for replay and rollback.
-  private schemes: { stateId: number; grpId: number }[] = []
   private latestStateId = 0
   private nextId = 0
 
   reset(): void {
     this.entries = []
-    this.schemes = []
     this.latestStateId = 0
     this.nextId = 0
   }
@@ -203,7 +201,6 @@ export class GameLog {
     // A recovered boundary may roll back later decisions. Discard their events.
     const opening = full && this.latestStateId === 0
     if (full && !opening) {
-      this.schemes = this.schemes.filter((item) => item.stateId <= state.gameStateId)
       this.entries = this.entries.filter((entry) => entry.stateId <= state.gameStateId)
       this.latestStateId = state.gameStateId
       return
@@ -218,12 +215,10 @@ export class GameLog {
       if (opening && event.kind !== 'action' && event.kind !== 'scheme') {
         continue
       }
-      if (event.kind === 'scheme') {
-        this.schemes.push({ stateId: state.gameStateId, grpId: event.card.grpId })
-      }
       for (const parts of logParts(event, state.viewerSeatId, state.tables.players.size)) {
         this.entries.push({
           id: this.nextId++,
+          schemeId: event.kind === 'scheme' ? event.card.grpId : undefined,
           stateId: state.gameStateId,
           turn: state.turn.turnNumber,
           ownAction:
@@ -236,22 +231,11 @@ export class GameLog {
   }
 
   *schemeIds() {
-    for (const item of this.schemes) {
-      yield item.grpId
+    for (const entry of this.entries) {
+      if (entry.schemeId) {
+        yield entry.schemeId
+      }
     }
-  }
-
-  lastScheme(meta: ReadonlyMap<number, Partial<CardMeta>>, throughStateId = this.latestStateId) {
-    let index = this.schemes.length - 1
-    while (index >= 0 && this.schemes[index]!.stateId > throughStateId) {
-      index--
-    }
-    const item = this.schemes[index]
-    if (!item) {
-      return undefined
-    }
-    const card = meta.get(item.grpId)
-    return { name: card?.name ?? 'Scheme', rules: card?.rulesText ?? undefined }
   }
 
   snapshot(

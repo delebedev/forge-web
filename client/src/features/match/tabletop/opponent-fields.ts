@@ -119,11 +119,8 @@ export function createOpponentFields(byId: ById, open: (seat: Scene['seats'][num
       entry.el.toggleAttribute('data-teammate', ally)
       entry.el.toggleAttribute('data-second-rival', teams && !ally && seat !== firstRival)
       const role = ally ? 'Teammate' : archenemy ? 'Archenemy' : 'Opposing team'
-      const scheme = archenemy && !ally ? scene.lastScheme : undefined
-      entry.status.title = scheme?.rules ?? ''
       entry.status.textContent = [
         teams ? role : name !== label && label,
-        scheme && 'Last scheme: ' + scheme.name,
         p.eliminated && 'Eliminated',
       ]
         .filter(Boolean)

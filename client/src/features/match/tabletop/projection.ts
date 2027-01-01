@@ -365,7 +365,6 @@ export function project(
     targetPrompt: target,
     choice: phase === 'choice' ? prompt : null,
     history: board.gameLog,
-    lastScheme: board.lastScheme,
     outside,
     ownCommand: (board.commandZone ?? []).map(card),
     enemyCommand: (board.opponentCommandZone ?? []).map(card),
