@@ -98,27 +98,90 @@ This is a filter. It may show a card that the finished deck cannot hold, but mus
 that Forge would accept. Forge still checks the deck. `colorIdentity` and `identityHint` go.
 A missing field turns color narrowing off.
 
+### Payment offers and their labels
+
+Reviewing [#1118](https://github.com/delebedev/forge-web/pull/1118) exposed two different
+problems with mana choices.
+
+**The page loses a choice it already has.** Two Forests each carry Utopia Sprawl. One
+Sprawl names blue and the other red. Grouping the Forests by button text, ability ID and
+attachment names loses a source ([#1120](https://github.com/delebedev/forge-web/issues/1120)).
+At `059cbbacb` the casting list keeps both. The optional payment list groups them, then
+hides the only group because it assumes Pay will make the same choice.
+
+Keep each offered source reachable in casting, attack and optional payments. A compact group
+can expand to the individual permanents. Highlight the one being spent. Keep the default Pay
+shortcut separate from choosing a particular source. A single visible row does not establish
+that automatic payment will make the same choice.
+
+The [payment family](../../client/src/engine/runtime/prompts/payment.ts) owns the binding
+to the current request, original action and selected mana option. A single permanent can
+offer both `MakePayment` and `ActivateMana`. For Sol Ring, helping with improvise pays one
+generic while activating it makes two colorless. Web can show that difference from the
+offered mana options. It must receive both actions before it can offer both paths.
+
+**The offer lacks a fact the player needs.** Heart of Ramos has two abilities with the same
+effect. In separate runs from the same position, one left Heart tapped and the other put it
+in the graveyard. Both returned to priority. The engine sent distinct ability IDs with identical
+effect text. Matching the effect to a line of printed rules cannot recover which cost belongs
+to which ID ([#1119](https://github.com/delebedev/forge-web/issues/1119)). Neutral wording
+avoids a false promise but still leaves the player guessing between these two actions.
+
+#### What Web can simplify on its own
+
+These are existing exceptions to the rule against reading facts from text. Each can go
+when the engine supplies the fact or the page stops making the claim. The first four rows
+affect presentation. The last three can leave a player unable to tell what a choice does.
+
+| Current read | Web can instead | Cost to the player |
+| --- | --- | --- |
+| `spellVersions` and the additional cost in `CastSheet` | Keep the whole supplied option label and its ID. Keep structured modal costs separate. | Longer choices, less compact price comparisons. |
+| `endsInCost` | Always show the offered mana fee alongside the ability. | Sometimes the price appears twice. |
+| `dungeonRoomName` | Show the whole room ability text when available. | Longer room names. |
+| `modifier` and `tapForMana` | Keep inspection and the available action indicator. Omit the inferred warning and tap glyph. | Fewer cues at a glance. |
+| `manaCandidates` | Name the source, offered output and known mana fee. Say “Use” when the activation cost is unknown. | The button can lose a sacrifice warning. |
+| Loyalty abilities in `casting.tsx` | List offered effects directly and leave the printed abilities in inspection. | No reliable cost beside each effect or comparison with unavailable abilities. |
+| `fabricatePresentation` | Keep the supplied ability description. | A generic yes/no can obscure which answer makes Servos. Keep the explicit choices until their meanings are supplied. |
+
+#### What an engine change would buy
+
+Start with mana abilities. Leyline has the live Forge ability when it builds an offer in
+`ActivatedActionEmitter`. The [GRE schema](../../client/src/engine/generated/gre.ts) already
+has `Action.costs` with `TapSelf` and `SacSelf`. Verify their encoding and Arena behavior before
+using them. Heart needs one or the other per offer. A Treasure can require both. A sacrifice
+of another permanent must never read as a sacrifice of the source.
+
+Keep the adjusted activation fee in `Action.manaCost`, the predicted output in
+`manaPaymentOptions` and the amount still owed in `PayCostsReq.manaCost`. Read the same
+source costs at priority and during payment. Missing data stays unknown, including on
+older saves and friends' tables. Keep the same offer identity and response binding.
+
+Whether **Done** can pay the remainder is a separate question. In a convoke payment,
+Forge can pay with a source the manual prompt cannot offer. Both that case and a shortfall
+can have no auto-tap solution. If the page needs to promise success, expose Forge's answer
+for this request. A list of activation costs cannot answer that question.
+
+#### Checks for a change
+
+- Change or omit the card wording and reverse the offer order. Check the actual tabletop
+  controls and their replies. Both Forests must remain selectable by instance, and both
+  roles of Sol Ring must retain their action and mana option.
+- For an engine change, play each Heart ability from the same position. Check its cost
+  before choosing, then the permanent's zone, tapped state and next decision. Include
+  Treasure and a mana ability with an adjusted fee as controls.
+- Check a paying guest as well as the host and solo player. A test that calls the binding
+  directly cannot show whether the player could find the button.
+
 ### Exceptions
 
-- `canPair` keeps reading card text. It agrees with Forge on all 3,252 legal pairs and allows
-  no others. A check over the whole catalog must fail when they diverge. If that check needs a
-  special case, export the partners instead.
-- Some code reads rules text or option text because the value is sent nowhere else. None of it
-  decides what is legal. It stays until the engine sends the value as a field:
-  - costs: whether a mana ability taps its source (`tapForMana`, `manaCandidates`), the cost
-    after a dash in `spellVersions`, "Additional cost" in `CastSheet`, and the loyalty costs in
-    `casting.tsx`;
-  - whether a keyword ability's words already end in its cost (`endsInCost`);
-  - effects: the number in `fabricatePresentation`, the room name in `dungeonRoomName` and the
-    "can't attack" marker in `modifier`.
+`canPair` keeps reading card text. It agrees with Forge on all 3,252 legal pairs and allows
+no others. A check over the whole catalog must fail when they diverge. If that check needs a
+special case, export the partners instead.
 
-Two kinds of reads are not exceptions and go:
-
-- labels that the page built itself, with
-  [#855](https://github.com/delebedev/forge-web/issues/855);
-- the mana price in `manaCandidates`, with
-  [#888](https://github.com/delebedev/forge-web/issues/888). The action's `manaCost` has the
-  current one.
+Two earlier fixes show how to remove a read. Keep a cast's reason and price separate
+when building its label ([#855](https://github.com/delebedev/forge-web/issues/855)).
+Take the current mana fee from the action's `manaCost` in `manaCandidates`
+([#888](https://github.com/delebedev/forge-web/issues/888)).
 
 Do not add new reads of any kind.
 
