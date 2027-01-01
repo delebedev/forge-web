@@ -29,23 +29,33 @@ export type SavedCopy = {
  * By the game's stable `statsId`: the copy is in progress, unsafe (`over`), or the last one
  * because it was slow (`slow`).
  */
-const COPYING_KEY = 'forge:gre:copying'
+type CopySlot = 'solo' | 'table'
+const LEGACY_COPYING_KEY = 'forge:gre:copying'
+const copyingKey = (slot: CopySlot) => `${LEGACY_COPYING_KEY}:${slot}`
 const over = (game: string) => `over ${game}`
 const slow = (game: string) => `slow ${game}`
 
-/** The page or the engine died while making or loading a copy of this game. */
-export const copyCutShort = (game: string | undefined) =>
-  game !== undefined && localStore.getItem(COPYING_KEY) === game
+function marked(slot: CopySlot, value: string): boolean {
+  return (
+    localStore.getItem(copyingKey(slot)) === value ||
+    localStore.getItem(LEGACY_COPYING_KEY) === value
+  )
+}
 
-function markCopy(game: string) {
-  const wasSlow = copiesTooSlow(game)
-  localStore.setItem(COPYING_KEY, game)
+/** The page or the engine died while making or loading a copy of this game. */
+export const copyCutShort = (game: string | undefined, slot: CopySlot = 'solo') =>
+  game !== undefined && marked(slot, game)
+
+function markCopy(game: string, slot: CopySlot) {
+  const key = copyingKey(slot)
+  const wasSlow = copiesTooSlow(game, slot)
+  localStore.setItem(key, game)
   const ended = () => {
-    if (copyCutShort(game)) {
+    if (localStore.getItem(key) === game) {
       if (wasSlow) {
-        localStore.setItem(COPYING_KEY, slow(game))
+        localStore.setItem(key, slow(game))
       } else {
-        localStore.removeItem(COPYING_KEY)
+        localStore.removeItem(key)
       }
     }
   }
@@ -56,7 +66,7 @@ function markCopy(game: string) {
 
 /** If the tab dies during loading, the next page can replay inputs without trying the image again. */
 export async function whileLoadingCopy<T>(game: string, load: () => Promise<T>): Promise<T> {
-  const ended = markCopy(game)
+  const ended = markCopy(game, 'table')
   try {
     return await load()
   } finally {
@@ -116,24 +126,25 @@ export const copyFields = (game: string | undefined) =>
         device_class: deviceClass(),
       }
 
-export const copiesTooSlow = (game: string | undefined) =>
-  game !== undefined && localStore.getItem(COPYING_KEY) === slow(game)
+export const copiesTooSlow = (game: string | undefined, slot: CopySlot = 'solo') =>
+  game !== undefined && localStore.getItem(copyingKey(slot)) === slow(game)
 
 /** A copy went wrong. Do not try a stored image, including any image from earlier in the game. */
-export const copyLoadBlocked = (game: string | undefined) =>
-  game !== undefined && (copyCutShort(game) || localStore.getItem(COPYING_KEY) === over(game))
+export const copyLoadBlocked = (game: string | undefined, slot: CopySlot = 'solo') =>
+  game !== undefined && (copyCutShort(game, slot) || marked(slot, over(game)))
 
 /** The game may still load a valid image after a slow capture, but cannot make another. */
-export const copiesOver = (game: string | undefined) => copyLoadBlocked(game) || copiesTooSlow(game)
+export const copiesOver = (game: string | undefined, slot: CopySlot = 'solo') =>
+  copyLoadBlocked(game, slot) || copiesTooSlow(game, slot)
 
 /** This page goes on with a game that gets no more copies. */
 export function countCopiesOver(game: string): void {
   tallyOf(game).ended ??= copyCutShort(game) ? 'page-died' : 'earlier'
 }
 
-export function endCopies(game: string, why: CopiesEnd): void {
+export function endCopies(game: string, why: CopiesEnd, slot: CopySlot = 'solo'): void {
   tallyOf(game).ended = why
-  localStore.setItem(COPYING_KEY, why === 'too-slow' ? slow(game) : over(game))
+  localStore.setItem(copyingKey(slot), why === 'too-slow' ? slow(game) : over(game))
 }
 
 /**
@@ -210,6 +221,7 @@ export class MatchCopier {
   private readonly take: (begins: () => void) => Promise<EngineCopy | { refused: string }>
   private readonly keep: (copy: EngineCopy) => Promise<void>
   private readonly game: string
+  private readonly slot: CopySlot
   private timer: ReturnType<typeof setTimeout> | undefined
   private deciding: boolean
   private turn: number
@@ -226,9 +238,18 @@ export class MatchCopier {
     /** Rejects when copies cannot be kept: the copier then stops. */
     keep: (copy: EngineCopy) => Promise<void>,
     /** Where a match that was rebuilt stands. */
-    { deciding = false, turn = 0 } = {},
+    {
+      deciding = false,
+      turn = 0,
+      slot = 'solo',
+    }: {
+      deciding?: boolean
+      turn?: number
+      slot?: CopySlot
+    } = {},
   ) {
     this.game = game
+    this.slot = slot
     this.take = take
     this.keep = keep
     this.deciding = deciding
@@ -267,7 +288,7 @@ export class MatchCopier {
     this.copying = true
     this.sentAt = undefined
     const turn = this.turn
-    const ended = markCopy(this.game)
+    const ended = markCopy(this.game, this.slot)
     let taken = false
     const count = tallyOf(this.game)
     let startedAt = performance.now()
@@ -295,7 +316,7 @@ export class MatchCopier {
       const keep = 'image' in copy && !this.stopped
       if (ms > SLOW_MS && !this.stopped) {
         this.stop()
-        endCopies(this.game, 'too-slow')
+        endCopies(this.game, 'too-slow', this.slot)
       }
       if (keep) {
         await this.keep(copy)
@@ -307,7 +328,7 @@ export class MatchCopier {
       // cannot pack or store a copy. No later engine of this match is copied either way.
       this.stop()
       if (taken) {
-        endCopies(this.game, 'not-kept')
+        endCopies(this.game, 'not-kept', this.slot)
       } else {
         count.ended ??= 'engine-stopped'
       }

@@ -26,6 +26,16 @@ export function request<T>(req: IDBRequest<T>): Promise<T> {
 export function done(tx: IDBTransaction): Promise<void> {
   return new Promise((resolve, reject) => {
     tx.oncomplete = () => resolve()
-    tx.onabort = tx.onerror = () => reject(tx.error ?? new Error('IndexedDB transaction failed'))
+    // Request errors bubble before the transaction aborts. At that point the
+    // request may be the only one that knows it ran out of room.
+    tx.onabort = tx.onerror = (event) =>
+      reject(
+        tx.error ??
+          (event?.target as IDBRequest | null)?.error ??
+          new Error('IndexedDB transaction failed'),
+      )
   })
 }
+
+export const storageFull = (error: unknown) =>
+  error instanceof DOMException && error.name === 'QuotaExceededError'

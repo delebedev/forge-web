@@ -192,7 +192,7 @@ async function savedMatch(page: Page) {
       return {
         stores: JSON.stringify(stores),
         session: JSON.stringify({ ...sessionStorage }),
-        copying: localStorage.getItem('forge:gre:copying'),
+        copying: localStorage.getItem('forge:gre:copying:solo'),
       }
     })
   let saved = await read()
@@ -244,7 +244,7 @@ async function newCopy(page: Page, last: { key: string; stamp: number } | null) 
       .toBe(true)
   } catch (error) {
     // A copy slower than three seconds is the last of its game: say so, if that is why.
-    const copying = await page.evaluate(() => localStorage.getItem('forge:gre:copying'))
+    const copying = await page.evaluate(() => localStorage.getItem('forge:gre:copying:solo'))
     const made = (await commands(page)).filter(({ type }) => type === 'save-image')
     console.log(
       `no new copy: marked "${copying}", this page's copies took ${made.map(({ ms }) => ms ?? '?').join(', ')} ms`,
@@ -400,7 +400,7 @@ test('the last slow copy returns to the same decision twice, with moves after th
   await startGame(page, { format: 'Constructed', seed: 42 }, '')
   await newCopy(page, null)
   await expect
-    .poll(() => page.evaluate(() => localStorage.getItem('forge:gre:copying')))
+    .poll(() => page.evaluate(() => localStorage.getItem('forge:gre:copying:solo')))
     .toMatch(/^slow stats-/)
   await playToTurn(page, 3)
   expect(count(await commands(page), 'save-image')).toBe(1)

@@ -83,7 +83,8 @@ export class TableHost {
 
   private getEngine(gameId?: string, copyId?: string): HostEngine {
     const savedEngine = gameId ? this.journal?.savedEngine : undefined
-    const copyStopped = !!this.code && (savedEngine ? copyLoadBlocked(copyId) : copiesOver(copyId))
+    const copyStopped =
+      !!this.code && (savedEngine ? copyLoadBlocked(copyId, 'table') : copiesOver(copyId, 'table'))
     const images =
       !!this.code &&
       !copyStopped &&
@@ -193,7 +194,12 @@ export class TableHost {
       }
       this.match = match
       this.guests = guests
-      if (this.journal && engine instanceof BrowserEngine && engine.images && !copiesOver(copyId)) {
+      if (
+        this.journal &&
+        engine instanceof BrowserEngine &&
+        engine.images &&
+        !copiesOver(copyId, 'table')
+      ) {
         this.journal.enableCopies(
           copyId,
           () => greStore.turnNumber,

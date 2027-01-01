@@ -1,5 +1,7 @@
-import { done, request } from '../runtime/saved-match-idb'
+import { done, request, storageFull } from '../runtime/saved-match-idb'
 import {
+  copyLoadBlocked,
+  endCopies,
   MatchCopier,
   packCopy,
   unpackCopy,
@@ -199,12 +201,28 @@ export class HostJournal {
     if (!this.pending.length) {
       return
     }
-    const tx = this.db.transaction('moves', 'readwrite')
     const batch = this.pending
-    tx.objectStore('moves').add(batch, [this.code, this.offset])
     this.pending = []
-    try {
+    const write = async () => {
+      this.check()
+      const tx = this.db.transaction('moves', 'readwrite')
+      tx.objectStore('moves').add(batch, [this.code, this.offset])
       await done(tx)
+    }
+    try {
+      await write().catch(async (error: unknown) => {
+        if (!storageFull(error)) {
+          throw error
+        }
+        this.check()
+        this.copier?.stop()
+        this.copier = undefined
+        endCopies(statsId(this.setup)!, 'save-needs-room', 'table')
+        const tx = this.db.transaction('copies', 'readwrite')
+        tx.objectStore('copies').delete(this.code)
+        await done(tx)
+        await write()
+      })
       this.offset += batch.length
     } catch (error) {
       this.pending.unshift(...batch)
@@ -275,7 +293,7 @@ export class HostJournal {
   ) {
     this.turn = turn
     let offset = 0
-    this.copier = new MatchCopier(
+    const copier = new MatchCopier(
       game,
       (begins) =>
         this.schedule(async () => {
@@ -290,6 +308,9 @@ export class HostJournal {
         // Keep engine images separate from the input log. Packing runs outside the input queue.
         const packed = await packCopy({ ...copy, tape: [] })
         this.check()
+        if (this.copier !== copier) {
+          return
+        }
         const tx = this.db.transaction('copies', 'readwrite')
         tx.objectStore('copies').put(
           { matchId: this.setup.matchId, offset, copy: packed } satisfies Checkpoint,
@@ -297,7 +318,9 @@ export class HostJournal {
         )
         await done(tx)
       },
+      { slot: 'table' },
     )
+    this.copier = copier
   }
 
   async openMatch<T extends { source: { interrupted: AbortSignal } }>(
@@ -314,6 +337,7 @@ export class HostJournal {
       return match
     }
     const { game, checkpoint, entries } = this.saved
+    const copyId = statsId(game)!
     if (game.engineBuild !== engineBuild) {
       throw new HostRestoreError('engine-changed', 'This table needs the engine it started on')
     }
@@ -344,8 +368,10 @@ export class HostJournal {
       progress?.verified(decision)
       return match
     }
+    const blocked = copyLoadBlocked(copyId, 'table')
     if (
       checkpoint &&
+      !blocked &&
       checkpoint.matchId === game.matchId &&
       Number.isSafeInteger(checkpoint.offset) &&
       checkpoint.offset > 0 &&
@@ -355,7 +381,7 @@ export class HostJournal {
       let why: Parameters<HostRestoreProgress['replaying']>[1]
       progress?.copying()
       try {
-        return await whileLoadingCopy(statsId({ attemptId: game.attemptId })!, async () => {
+        return await whileLoadingCopy(copyId, async () => {
           const copy = await unpackCopy(checkpoint.copy, { config: { engineBuild }, inputs: [] })
           if (typeof copy === 'string') {
             if (copy === 'other-engine' || copy === 'damaged' || copy === 'inputs-differ') {
@@ -366,6 +392,8 @@ export class HostJournal {
           return restore(checkpoint.offset, copy)
         })
       } catch (error) {
+        this.check()
+        endCopies(copyId, 'return-failed', 'table')
         // Starting over discards the worker that loaded the rejected image.
         if (loaded || (error instanceof HostRestoreError && error.reason === 'random-differs')) {
           refused = 'replay-failed'
@@ -374,7 +402,9 @@ export class HostJournal {
       }
       progress?.replaying(refused, why)
     } else {
-      progress?.replaying(checkpoint ? 'inputs-differ' : (this.copySkipped ?? 'absent'))
+      progress?.replaying(
+        blocked ? 'after-failure' : checkpoint ? 'inputs-differ' : (this.copySkipped ?? 'absent'),
+      )
     }
     return restore(0)
   }

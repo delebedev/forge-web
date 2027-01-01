@@ -30,7 +30,7 @@ const request = { type: 30, msgId: 5, gameStateId: 4, systemSeatIds: [1] } as GR
 const spies: { mockRestore(): void }[] = []
 afterEach(() => {
   spies.splice(0).forEach((spy) => spy.mockRestore())
-  localStore.removeItem('forge:gre:copying')
+  localStore.removeItem('forge:gre:copying:solo')
   localStore.removeItem('forge:gre:saveShort')
 })
 
@@ -300,6 +300,57 @@ describe('a copy beside the moves', () => {
     await calm()
     expect(take).toHaveBeenCalledTimes(1)
     expect(copiesOver('stats-attempt-1')).toBe(true)
+  })
+
+  it('gives a retained image’s room to a move after recovery, without a copier', async () => {
+    const storage = new MemorySavedMatches()
+    const saver = new GreMatchSaver(storage)
+    saver.sourceAttached(config)
+    await saver.settled()
+    await storage.saveCopy(config.attemptId, await copies.packCopy(copy))
+    copies.endCopies('stats-attempt-1', 'too-slow')
+    const append = storage.append.bind(storage)
+    storage.append = async (...args) => {
+      if (storage.copy) {
+        throw full()
+      }
+      await append(...args)
+    }
+    const input = await move(2)
+    saver.framesSent(input)
+    await saver.settled()
+    expect((await storage.load())?.inputs).toEqual([input])
+    expect(storage.copy).toBeNull()
+    expect(copies.copyLoadBlocked('stats-attempt-1')).toBe(true)
+  })
+
+  it('commits a recovered game without its last image when the promotion runs out of room', async () => {
+    const storage = new MemorySavedMatches()
+    const saver = new GreMatchSaver(storage)
+    saver.sourceAttached(config)
+    await saver.settled()
+    const original = (await storage.load())!
+    await storage.saveCopy(config.attemptId, await copies.packCopy(copy))
+    const promote = spyOn(storage, 'promote').mockRejectedValueOnce(full())
+    const collector = new BrowserReplayCollector(config)
+    const input = Uint8Array.from(await move(2))
+    collector.outgoing(input)
+    const destination = { ...config, attemptId: 'new-writer', replayAttemptId: config.attemptId }
+    await commitRebuiltSave(
+      storage,
+      destination,
+      { collector, checkpoint: null, history: [], batches: [], frames: new FrameChain() },
+      original,
+      new AbortController().signal,
+      true,
+    )
+    expect(promote).toHaveBeenCalledTimes(2)
+    expect(await storage.load()).toMatchObject({
+      attemptId: destination.attemptId,
+      inputs: [input],
+    })
+    expect(storage.copy).toBeNull()
+    expect(copies.copyLoadBlocked('stats-attempt-1')).toBe(true)
   })
 
   it('marks the save as short when the move does not fit without it either', async () => {

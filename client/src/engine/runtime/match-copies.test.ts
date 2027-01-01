@@ -133,7 +133,7 @@ it('leaves a mark only when the engine or the page dies over a copy', async () =
   await calm()
   expect(copiesOver('match-a')).toBe(true)
   expect(copyCutShort('match-a')).toBe(true)
-  localStore.removeItem('forge:gre:copying')
+  localStore.removeItem('forge:gre:copying:solo')
 })
 
 it('tries the next decision after a refusal, and stops once a copy cannot be kept', async () => {
@@ -167,7 +167,7 @@ it('tries the next decision after a refusal, and stops once a copy cannot be kep
     device_class: 'desktop',
   })
   expect(copyFields('match-a')).toEqual({})
-  localStore.removeItem('forge:gre:copying')
+  localStore.removeItem('forge:gre:copying:solo')
 })
 
 it('tells of a pause, of an answer that waited for it, and of copies that ended on an earlier page', async () => {
@@ -214,7 +214,7 @@ it('leaves the end of copies standing when a copy under way finishes after it', 
   end(copy)
   await calm()
   expect(copiesOver('match-a')).toBe(true)
-  localStore.removeItem('forge:gre:copying')
+  localStore.removeItem('forge:gre:copying:solo')
 })
 
 it('keeps the copy that stopped the engine for over 3 seconds and takes no more', async () => {
@@ -240,36 +240,57 @@ it('keeps the copy that stopped the engine for over 3 seconds and takes no more'
     expect(copyCutShort('match-slow')).toBe(false)
   } finally {
     clock.mockRestore()
-    localStore.removeItem('forge:gre:copying')
+    localStore.removeItem('forge:gre:copying:solo')
   }
 })
 
 it('marks an image load for the next page and clears the mark on a handled failure', async () => {
   const load = whileLoadingCopy('table-load', async () => {
-    expect(copiesOver('table-load')).toBe(true)
-    expect(copiesOver('another-game')).toBe(false)
+    expect(copiesOver('table-load', 'table')).toBe(true)
+    expect(copiesOver('another-game', 'table')).toBe(false)
     throw new Error('rejected copy')
   })
   expect(await load.catch((error: Error) => error.message)).toBe('rejected copy')
-  expect(copiesOver('table-load')).toBe(false)
+  expect(copiesOver('table-load', 'table')).toBe(false)
 })
 
 it('keeps the slow stop across successful and rejected loads, including a page leave', async () => {
   const game = 'table-slow-load'
-  endCopies(game, 'too-slow')
+  endCopies(game, 'too-slow', 'table')
   try {
     await whileLoadingCopy(game, async () => {
-      expect(copyCutShort(game)).toBe(true)
+      expect(copyCutShort(game, 'table')).toBe(true)
       dispatchEvent(new Event('pagehide'))
-      expect(copyCutShort(game)).toBe(false)
+      expect(copyCutShort(game, 'table')).toBe(false)
     })
     const failed = whileLoadingCopy(game, async () => {
       throw new Error('rejected')
     })
     expect(await failed.catch((error: Error) => error.message)).toBe('rejected')
-    expect(copiesOver(game)).toBe(true)
-    expect(copyCutShort(game)).toBe(false)
+    expect(copiesOver(game, 'table')).toBe(true)
+    expect(copyCutShort(game, 'table')).toBe(false)
   } finally {
-    localStore.removeItem('forge:gre:copying')
+    localStore.removeItem('forge:gre:copying:table')
+  }
+})
+
+it('keeps the solo and host stops apart, with earlier unsafe markers still blocked', async () => {
+  endCopies('solo-slow', 'too-slow')
+  localStore.setItem('forge:gre:copying', 'over legacy-game')
+  try {
+    await whileLoadingCopy('host-copy', async () => {
+      expect(copiesOver('solo-slow')).toBe(true)
+      expect(copyCutShort('host-copy', 'table')).toBe(true)
+    })
+    expect(copiesOver('solo-slow')).toBe(true)
+    endCopies('host-copy', 'return-failed', 'table')
+    expect(copiesOver('solo-slow')).toBe(true)
+    expect(copiesOver('host-copy', 'table')).toBe(true)
+    expect(copiesOver('legacy-game')).toBe(true)
+    expect(copiesOver('legacy-game', 'table')).toBe(true)
+  } finally {
+    for (const key of ['forge:gre:copying', 'forge:gre:copying:solo', 'forge:gre:copying:table']) {
+      localStore.removeItem(key)
+    }
   }
 })

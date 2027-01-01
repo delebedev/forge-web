@@ -36,10 +36,10 @@ for (const scenario of ['gate stopped', 'copy interrupted', 'resume with copies'
       return true
     })
     if (scenario === 'copy interrupted') {
-      marker.set('forge:gre:copying', 'stats-original')
+      marker.set('forge:gre:copying:table', 'stats-original')
     }
     if (scenario === 'slow copy') {
-      endCopies('stats-original', 'too-slow')
+      endCopies('stats-original', 'too-slow', 'table')
     }
     const enableCopies = mock(() => {})
     const skipCopies = mock(() => {})

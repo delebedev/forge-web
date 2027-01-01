@@ -202,7 +202,7 @@ it('asks once per match whether to copy its engine, and replaces one of the othe
     copies = true
     expect(await play({})).toBe(true)
   } finally {
-    localStore.removeItem('forge:gre:copying')
+    localStore.removeItem('forge:gre:copying:solo')
     session.clear()
     navigate.mockRestore()
     connect.mockRestore()
@@ -3757,7 +3757,7 @@ describe('resuming a saved browser match', () => {
       fails === 'save-needs-room' ||
       fails === 'return-failed'
     if (fails === 'page-died') {
-      localStore.setItem('forge:gre:copying', game)
+      localStore.setItem('forge:gre:copying:solo', game)
     }
     if (
       fails === 'too-slow' ||
@@ -3802,7 +3802,7 @@ describe('resuming a saved browser match', () => {
         : calls.map((how) => how === 'restore' || calls.length === 1),
     )
     expect(copiesOver(game)).toBe(blocked || calls.length > 1)
-    localStore.removeItem('forge:gre:copying')
+    localStore.removeItem('forge:gre:copying:solo')
     expect(engines.map(({ disposed }) => disposed)).toEqual(
       calls.map((_, index) => index < calls.length - 1 || fails === 'always'),
     )
@@ -4140,7 +4140,7 @@ describe('resuming a saved browser match', () => {
       expect(session.config!.traceMatchId).toBe(stopped)
       expect(analytics.statsId(session.config!)).toBe(game)
       expect(copiesOver(game)).toBe(true)
-      localStore.removeItem('forge:gre:copying')
+      localStore.removeItem('forge:gre:copying:solo')
       expect(ran).toEqual([own, own])
       expect(engines).toHaveLength(2)
       await session.playAgain()
