@@ -25,9 +25,7 @@ const NAME_KEY = 'forge-table-name'
 /** A guest who missed the last frames of a game stops waiting for them after this. */
 const FINAL_BOARD_MS = 5_000
 
-export function savedTableName(): string {
-  return localStore.getItem(NAME_KEY) ?? ''
-}
+export const savedTableName = (): string => localStore.getItem(NAME_KEY) ?? ''
 
 export const createTable: CreateTableFn = async (format, name) => {
   localStore.setItem(NAME_KEY, name)
@@ -80,6 +78,7 @@ export class TableRoom implements TableSession {
       makeHost,
       owned ? code : undefined,
       this.pageNote.changed,
+      (downloadWaiting) => this.update({ downloadWaiting }),
     )
     this.guest = new TableGuest(send)
     // A result the relay has not heard still belongs to the game it ended.

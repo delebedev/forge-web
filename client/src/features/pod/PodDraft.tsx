@@ -1,4 +1,5 @@
 import { LoadingStatus } from '@shared/ui/LoadingStatus'
+import { STILL_DOWNLOADING } from '@engine/worker/browser-runtime'
 import { useState } from 'react'
 import type { PodPick } from '@contract/pod-wire'
 import { useCardIndex } from '@features/decks/use-card-index'
@@ -30,7 +31,13 @@ export function pickFromOffer(
   return { turn: offer.turn, packId: offer.packId, slot, card, sideboard }
 }
 
-function PodDraftStatus({ state, connected }: Pick<PodScreenProps, 'state' | 'connected'>) {
+type DraftStatus = { downloadWaiting?: boolean | undefined }
+
+function PodDraftStatus({
+  state,
+  connected,
+  downloadWaiting,
+}: Pick<PodScreenProps, 'state' | 'connected'> & DraftStatus) {
   const friends = state.people.filter((person) => person.seat !== state.you)
   const choosing = friends
     .filter((person) => person.connected && !person.waiting)
@@ -39,6 +46,8 @@ function PodDraftStatus({ state, connected }: Pick<PodScreenProps, 'state' | 'co
   let status = 'Waiting for a pack'
   if (!connected) {
     status = 'Reconnecting to the draft…'
+  } else if (downloadWaiting) {
+    status = STILL_DOWNLOADING
   } else if (state.submitted) {
     status = 'Submitting your pick…'
   } else if (activeOffer(state, connected)) {
@@ -54,7 +63,13 @@ function PodDraftStatus({ state, connected }: Pick<PodScreenProps, 'state' | 'co
   )
 }
 
-export function PodDraft({ state, connected, send, onLeave }: PodScreenProps) {
+export function PodDraft({
+  state,
+  connected,
+  downloadWaiting,
+  send,
+  onLeave,
+}: PodScreenProps & DraftStatus) {
   const { index, failed } = useCardIndex()
   const [sideboard, setSideboard] = useState(false)
   const { view } = state
@@ -75,6 +90,7 @@ export function PodDraft({ state, connected, send, onLeave }: PodScreenProps) {
     return (
       <LoadingStatus
         title="Loading your pack"
+        detail={downloadWaiting ? STILL_DOWNLOADING : undefined}
         action={{ label: 'Leave draft', onClick: onLeave }}
       />
     )
@@ -83,7 +99,7 @@ export function PodDraft({ state, connected, send, onLeave }: PodScreenProps) {
   return (
     <section className={styles.screen} aria-label="Shared draft">
       <div className={styles.header}>
-        <PodDraftStatus state={state} connected={connected} />
+        <PodDraftStatus state={state} connected={connected} downloadWaiting={downloadWaiting} />
         <Button size="compact" variant="secondary" onClick={onLeave}>
           Leave draft
         </Button>

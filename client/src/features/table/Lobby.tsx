@@ -74,7 +74,7 @@ export function waitingFor(table: TableState, forwardingUnavailable = false): st
 }
 
 /** How the last game ended. */
-export function lastGame(last: LastGame): string {
+export function lastGame(last: LastGame, host = false): string {
   switch (last.how) {
     case 'won':
       return `${last.name} won the last game.`
@@ -92,7 +92,9 @@ export function lastGame(last: LastGame): string {
       }
       return last.refused
         ? `The last game could not start with ${last.refused.name}’s deck, ${last.refused.deck}.`
-        : 'The game could not start. Try again, or choose other decks.'
+        : host
+          ? 'The game could not start. Select Start game to try again.'
+          : 'The game could not start. Wait for the host to try again.'
   }
 }
 
@@ -229,7 +231,7 @@ export function Lobby({
           </p>
         )
       )}
-      {table.last && !running && <p className={styles.last}>{lastGame(table.last)}</p>}
+      {table.last && !running && <p className={styles.last}>{lastGame(table.last, host)}</p>}
       <fieldset className={styles.seats} disabled={!connected || choosingDeck} aria-label="Seats">
         {seats.map((seat) => (
           <TableSeat

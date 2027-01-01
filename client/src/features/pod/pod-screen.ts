@@ -11,5 +11,6 @@ export type PodScreenProps = {
 export type PodLobbyProps = PodScreenProps & {
   invite: string
   busy: boolean
+  downloadWaiting?: boolean | undefined
   start: (sets: PodCheckpoint['packSets']) => void
 }

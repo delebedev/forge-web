@@ -1,5 +1,6 @@
 import { HostingNote } from '@shared/ui/HostingNote'
 import { LoadingStatus } from '@shared/ui/LoadingStatus'
+import { STILL_DOWNLOADING } from '@engine/worker/browser-runtime'
 import { useState } from 'react'
 import { POD_SIZE } from '@contract/pod-wire'
 import { TableNameSchema } from '@contract/table-wire'
@@ -17,15 +18,21 @@ const SEATS = Array.from({ length: POD_SIZE }, (_, index) => index)
 function BoosterLineup({
   canStart,
   busy,
+  downloadWaiting,
   start,
-}: Pick<PodLobbyProps, 'busy' | 'start'> & { canStart: boolean }) {
+}: Pick<PodLobbyProps, 'busy' | 'downloadWaiting' | 'start'> & { canStart: boolean }) {
   const { index, failed, retry } = useCardIndex()
   const sets = index?.sets ?? []
   const defaultCode = sets.find(({ code }) => code === 'FDN')?.code ?? sets[0]?.code ?? ''
   const { packSets, chooseSet } = useBoosterLineup(defaultCode)
 
   if (busy) {
-    return <LoadingStatus title="Opening boosters" />
+    return (
+      <LoadingStatus
+        title="Opening boosters"
+        detail={downloadWaiting ? STILL_DOWNLOADING : undefined}
+      />
+    )
   }
 
   return (
@@ -56,7 +63,16 @@ function BoosterLineup({
   )
 }
 
-export function PodLobby({ state, send, invite, connected, busy, start, onLeave }: PodLobbyProps) {
+export function PodLobby({
+  state,
+  send,
+  invite,
+  connected,
+  busy,
+  downloadWaiting,
+  start,
+  onLeave,
+}: PodLobbyProps) {
   const [renaming, setRenaming] = useState(false)
   const [swapFrom, setSwapFrom] = useState<number>()
   const { people, you, host } = state
@@ -183,7 +199,14 @@ export function PodLobby({ state, send, invite, connected, busy, start, onLeave 
             </p>
           </div>
           <div className={styles.setup}>
-            {isHost && <BoosterLineup canStart={canStart} busy={busy} start={start} />}
+            {isHost && (
+              <BoosterLineup
+                canStart={canStart}
+                busy={busy}
+                downloadWaiting={downloadWaiting}
+                start={start}
+              />
+            )}
             <p role="status" hidden={busy}>
               {!connected
                 ? 'Reconnecting to the draft pod…'

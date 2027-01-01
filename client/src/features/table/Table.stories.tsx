@@ -482,6 +482,20 @@ export const FullTableReady: Story = {
   },
 }
 
+export const HostDownloading: Story = {
+  args: {
+    view: viewOf(tableOf(full, { stage: 'starting' }), {
+      screen: 'dealing',
+      downloadWaiting: true,
+    }),
+  },
+  play: async () => {
+    await screen.findByRole('progressbar', { name: 'Dealing opening hands' })
+    await expect(screen.getByText('Still downloading game files…')).toBeVisible()
+    await expect(button('Close table')).toBeEnabled()
+  },
+}
+
 export const WaitsForTheHost: Story = {
   args: { view: viewOf(tableOf(full, { you: 2 })) },
   play: opensOwnAndComputerDecks,

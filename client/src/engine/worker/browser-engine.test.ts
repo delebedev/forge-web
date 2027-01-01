@@ -867,6 +867,29 @@ describe('BrowserEngine', () => {
     engine.dispose()
   })
 
+  it('keeps initialization alive while a retry waits for its first byte', async () => {
+    const worker = new FakeWorker()
+    worker.respond = false
+    const engine = new BrowserEngine(
+      () => {},
+      () => worker as unknown as Worker,
+      { initializationTimeoutMs: 100 },
+    )
+    const launch = engine.createMatch('a', 'b', 42).catch((error: unknown) => error)
+    await new Promise((resolve) => setTimeout(resolve, 65))
+    worker.emit({
+      event: 'asset-retry',
+      data: { path: 'catalog/catalog.zip.br', attempt: 1, kind: 'http', status: 503 },
+      at: 0,
+    })
+    await new Promise((resolve) => setTimeout(resolve, 60))
+    const initialize = worker.commands.find((command) => command.type === 'initialize')!
+    worker.emit({ event: 'reply', data: { id: initialize.id, result: 'v1' }, at: 0 })
+    worker.respond = true
+    expect(await launch).toMatchObject({ matchId: 'match-1' })
+    engine.dispose()
+  })
+
   it('keeps initializing while the worker compiles the module, past the download ceiling', async () => {
     const worker = new FakeWorker()
     worker.respond = false

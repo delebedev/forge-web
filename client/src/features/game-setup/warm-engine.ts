@@ -1,4 +1,4 @@
-import { warmBrowserRelease } from '@engine/worker/browser-release'
+import { warmBrowserRelease } from '@engine/worker/browser-warmup'
 import { currentBrowserPreflight } from '@engine/worker/browser-support'
 
 /** Whether setup may load the engine before the player asks for it. False on phones and with Save-Data. */

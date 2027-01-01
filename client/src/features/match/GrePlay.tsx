@@ -18,7 +18,7 @@ import {
 } from '@engine/worker/browser-support'
 import { greSession, type GreSessionSnapshot } from '@engine/runtime/gre-session'
 import { liveMatchMarkers } from '@engine/runtime/browser-match-marker'
-import { launchFailure, type LaunchError } from './launch-failure'
+import { launchFailure, launchFailureTitle, type LaunchError } from './launch-failure'
 import { greStore } from '@engine/runtime/gre-store'
 import { boardCommands } from './board-commands'
 
@@ -117,6 +117,7 @@ export function GrePlay({
   // With `rr-block` on the board and its review, keeps the game out of session replay.
   useLayoutEffect(pauseSessionReplay, [])
   const liveBoard = useBoardSnapshot()
+  const [launchError, setLaunchError] = useState<LaunchError | null>(null)
   const board =
     browserPhase === 'left' ? { ...liveBoard, gameOver: true, outcome: leftOutcome } : liveBoard
   const waitingForBrowserState =
@@ -128,7 +129,8 @@ export function GrePlay({
     waitingForBrowserState ||
     browserPhase === 'preparing' ||
     browserPhase === 'opening-puzzle' ||
-    browserPhase === 'recovering'
+    browserPhase === 'recovering' ||
+    (!board.boardReady && (browserPhase === 'failed' || !!launchError))
   const priorityState = usePrioritySnapshot()
   const [acknowledgedRecovery, setAcknowledgedRecovery] = useState('')
   const showRecoveryNotice =
@@ -154,7 +156,6 @@ export function GrePlay({
 
   const [seat1Deck, setSeat1Deck] = useState('60 Plains')
   const [seat2Deck, setSeat2Deck] = useState('60 Plains')
-  const [launchError, setLaunchError] = useState<LaunchError | null>(null)
   // A browser that cannot run the engine never starts one, also when a stopped match restarts;
   // the panel below says why.
   const [preflight] = useState(currentBrowserPreflight)
@@ -452,6 +453,7 @@ export function GrePlay({
           showEmptyPlaymat &&
           !privateTable &&
           !unsupported &&
+          browserPhase !== 'failed' &&
           !launchError &&
           !leaveError && (
             <GameLoading
@@ -494,13 +496,7 @@ export function GrePlay({
 
         {launchError && (
           <section className={styles.launchError} role="alert">
-            <strong>
-              {launchError.deckRejected
-                ? "This deck can't be played"
-                : launchError.pageOutdated
-                  ? 'Forge Web was updated'
-                  : 'Browser game could not start'}
-            </strong>
+            <strong>{launchFailureTitle(launchError)}</strong>
             <p>{launchError.message}</p>
             <div>
               {launchError.pageOutdated && onReloadPage ? (
@@ -511,7 +507,7 @@ export function GrePlay({
                 !launchError.deckRejected &&
                 !launchError.positionRejected && (
                   <button type="button" onClick={restartGame}>
-                    Retry in browser
+                    {launchError.downloadFailed ? 'Try again' : 'Retry in browser'}
                   </button>
                 )
               )}

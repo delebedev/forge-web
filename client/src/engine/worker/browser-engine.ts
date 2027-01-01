@@ -23,9 +23,15 @@ import {
   type EngineCommandMessages,
   type EngineCommandType,
 } from './engine-commands'
-import { browserWarmupState, getBrowserRelease, type BrowserRelease } from './browser-release'
+import { getBrowserRelease, type BrowserRelease } from './browser-release'
+import { browserWarmupState, createBrowserWorker, takePreloadedWorker } from './browser-warmup'
 import { EngineTape, type EngineCopy } from './engine-tape'
-import { ENGINE_RUNTIME, selectEngineRuntime, type EngineRuntimeSelection } from './browser-runtime'
+import {
+  ENGINE_RUNTIME,
+  injectedWorkerRelease,
+  selectEngineRuntime,
+  type EngineRuntimeSelection,
+} from './browser-runtime'
 import {
   BrowserMatchSource,
   type BrowserEngineEvent,
@@ -60,22 +66,6 @@ const HEARTBEAT_TIMEOUT_MS = 60_000
 const BUSY_CAP_MS = 300_000
 // Busy marks spanning at least this long are reported as `busy-wait` when the stretch ends.
 const BUSY_REPORT_MS = 15_000
-const createBrowserWorker = (url: string) => new Worker(url)
-const injectedWorkerRelease: BrowserRelease = {
-  schemaVersion: 2,
-  releaseId: 'injected-worker',
-  assets: [
-    {
-      path: 'web/engine-wasm-worker.js',
-      url: '/browser-engine/web/engine-wasm-worker.js',
-      bytes: 0,
-      sha256: '',
-    },
-  ],
-  startupAssets: [],
-  runtimes: { wasm: { worker: 'web/engine-wasm-worker.js', startupAssets: [] } },
-}
-
 type BrowserEnginePolicy = {
   maxMatchesPerWorker?: number
   /** Overrides the selected runtime's initialization deadline; tests use it. */
@@ -404,11 +394,8 @@ export class BrowserEngine implements BrowserMatchHost {
   }
 
   private initializationTimeoutMs(): number {
-    return (
-      this.initializationOverrideMs ??
-      this.selection?.initializationTimeoutMs ??
-      ENGINE_RUNTIME.initializationTimeoutMs
-    )
+    const runtime = this.selection ?? ENGINE_RUNTIME
+    return this.initializationOverrideMs ?? runtime.initializationTimeoutMs
   }
 
   /** The failure that stopped this engine, with its own diagnostic; null while it runs. */
@@ -665,9 +652,13 @@ export class BrowserEngine implements BrowserMatchHost {
         'asset',
       )
     }
+    const preload =
+      this.workerFactory === createBrowserWorker
+        ? takePreloadedWorker(release.releaseId)
+        : undefined
     let worker: Worker
     try {
-      worker = this.workerFactory(workerAsset.url)
+      worker = preload?.worker ?? this.workerFactory(workerAsset.url)
     } catch (error) {
       throw this.failureFor(
         error instanceof Error ? error.message : String(error),
@@ -721,6 +712,9 @@ export class BrowserEngine implements BrowserMatchHost {
       data: { ...this.diagnostics(), reason },
       at: performance.now(),
     })
+    if (preload?.online) {
+      this.receive(preload.online)
+    }
   }
 
   private destroyWorker(error: Error): void {
@@ -866,9 +860,14 @@ export class BrowserEngine implements BrowserMatchHost {
       if (Number.isSafeInteger(bytes) && bytes > this.downloadedBytes) {
         this.downloadedBytes = bytes
         this.downloadedAt = Date.now()
+        this.commands.downloadProgress()
       }
-      this.commands.downloadProgress()
       return
+    }
+    if (data.event === 'asset-retry' && this.commands.activeOperation() === 'initialize') {
+      // A required asset got a retryable answer. Its next request gets an idle window, not
+      // an exemption from the initialization ceiling.
+      this.commands.downloadProgress()
     }
     if (data.event === 'module-verified') {
       this.moduleVerifiedAt = Date.now()
@@ -920,6 +919,7 @@ export class BrowserEngine implements BrowserMatchHost {
           undefined,
           {
             ...(data.data['stalled'] === true && { downloadStalled: true }),
+            ...(data.data['downloadFailed'] === true && { downloadFailed: true }),
             ...(data.data['trapped'] === true && { engineTrapped: true }),
           },
         )

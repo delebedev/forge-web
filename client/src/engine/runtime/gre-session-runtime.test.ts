@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, mock, spyOn } from 'bun:test'
-import { GreSessionStore, startAutoRetryable } from './gre-session'
+import { GreSessionStore } from './gre-session'
+import { startAutoRetryable } from '../worker/browser-runtime'
 import type { BrowserFailureDiagnostic } from '@shared/observability/analytics'
 import type { GreStore } from './gre-store'
 import { offlineGreStore } from '../testing/offline-match'
@@ -159,6 +160,7 @@ it('restarts any failed start except a slow download', () => {
     false,
   )
   expect(startAutoRetryable(failure({ commandDeadline: 'ceiling' }))).toBe(false)
+  expect(startAutoRetryable(failure({ downloadFailed: true }))).toBe(false)
   // The worker already fetched a stalled download three times, in any stage.
   expect(
     startAutoRetryable(

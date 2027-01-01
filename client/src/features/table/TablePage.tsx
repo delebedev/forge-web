@@ -1,6 +1,7 @@
 import { LoadingStatus } from '@shared/ui/LoadingStatus'
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useBoardSnapshot } from '@engine/runtime/hooks'
+import { STILL_DOWNLOADING } from '@engine/worker/browser-runtime'
 import { GrePlay } from '@features/match/GrePlay'
 import { LoadingNote } from '@features/match/LoadingNote'
 import { TablePeopleContext } from '@features/match/people'
@@ -210,7 +211,10 @@ function ReturningGuest({
   )
 }
 
-function Dealing({ view: { table, link, recovery }, onAsk }: Pick<ScreenProps, 'view' | 'onAsk'>) {
+function Dealing({
+  view: { table, link, recovery, downloadWaiting },
+  onAsk,
+}: Pick<ScreenProps, 'view' | 'onAsk'>) {
   if (recovery === 'failed') {
     return (
       <TableMessage title="Couldn’t restore the game">
@@ -239,23 +243,33 @@ function Dealing({ view: { table, link, recovery }, onAsk }: Pick<ScreenProps, '
           />
         }
         title="Restoring your game"
-        detail="Keep this tab open while your friends reconnect."
+        detail={
+          downloadWaiting ? STILL_DOWNLOADING : 'Keep this tab open while your friends reconnect.'
+        }
       />
     )
   }
   return (
     <LoadingStatus
-      note={<LoadingNote when="friends" format={table?.format} suppressed={link !== 'open'} />}
+      note={
+        <LoadingNote
+          when="friends"
+          format={table?.format}
+          suppressed={link !== 'open' || !!downloadWaiting}
+        />
+      }
       title="Dealing opening hands"
       detail={
         link !== 'open'
           ? 'You lost the connection to the table. Getting it back…'
           : isHost(table)
-            ? undefined
+            ? downloadWaiting
+              ? STILL_DOWNLOADING
+              : undefined
             : `Waiting for ${hostName(table)}’s browser to get the game ready.`
       }
       slowDetail={
-        link !== 'open'
+        link !== 'open' || downloadWaiting
           ? undefined
           : isHost(table)
             ? 'The first game may take a minute. Keep this tab open.'

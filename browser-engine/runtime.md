@@ -41,12 +41,12 @@ so the first row below applies. A first game needs the whole startup set, about
 
 | Moment                                                                                                            | What happens                                                                                                                                                                                                                                                           |
 | ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Game setup opens on a desktop or tablet                                                                           | The startup set is downloaded into the browser's HTTP cache, three files at a time. Leaving setup cancels it. Finished files stay cached                                                                                                                               |
+| Game setup opens on a desktop or tablet                                                                           | A worker downloads up to three startup files at a time without starting Wasm. It holds verified bytes for the start because the HTTP cache may not keep a large file. Leaving setup stops new preload requests and keeps the worker briefly for the next screen. |
 | Game setup opens on a phone or with Save-Data on                                                                  | Nothing is downloaded ahead of time. The engine waits for one of the moments below                                                                                                                                                                                     |
 | A deck list is pasted, or a player opens one of their own Constructed or Commander decks, even without editing it | The engine starts, on any device, to check the deck. A plain list opens without it; any other list opens once the engine has read it. The next match reuses it                                                                                                         |
 | Game setup shows a Commander bracket, or a complete Commander deck is opened                                      | The engine starts, on any device, to work out the bracket. Setup shows brackets once the player picks or opens a deck, picks an opponent for a duel, or presses `Check bracket`. For four players it shows them at once where setup preloads. The next match reuses it |
 | A draft or sealed pool starts                                                                                     | A separate worker starts and downloads what is not cached. The next match does not reuse it                                                                                                                                                                            |
-| A game starts                                                                                                     | The worker starts unless one is running, and downloads whatever is not cached                                                                                                                                                                                          |
+| A game starts                                                                                                     | The engine takes over the preload worker if it has one for this release. It uses completed files and joins in-flight ones. Otherwise it starts a worker and downloads whatever is not cached. |
 
 Game setup is the only page that downloads ahead of time, and it never starts
 the engine just to be ready. With the files cached, most of the wait for a first
@@ -73,6 +73,13 @@ including a fetch of its script during initialization. Its loader runs from
 the verified bytes. The worker gives TeaVM the verified, decoded module buffer
 and releases its reference once the module loads. For Brotli assets, an
 encoded body at this point indicates missing `Content-Encoding: br`.
+
+After 15 seconds without bytes, the game says it is still downloading and keeps
+the same request. New bytes clear the wait. Only 50 seconds without bytes abort
+that request, before the host's 60-second idle deadline. A broken request or a
+retryable HTTP status still gets a fresh request. If a complete body fails its
+size or hash check, the worker fetches it once with `cache: 'reload'` and checks
+it again.
 
 Startup progresses through `worker-online`, `initializing`, `release-ready`,
 `module-verified`, `runtime-ready`, `facade-ready`,

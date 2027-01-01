@@ -1,12 +1,7 @@
 import { afterEach, expect, it } from 'bun:test'
 import { createHash } from 'node:crypto'
 import { brotliCompressSync } from 'node:zlib'
-import {
-  getBrowserRelease,
-  releaseAssetBytes,
-  resetBrowserReleaseForTest,
-  warmBrowserRelease,
-} from './browser-release'
+import { getBrowserRelease, releaseAssetBytes, resetBrowserReleaseForTest } from './browser-release'
 import { selectEngineRuntime } from './browser-runtime'
 
 const originalFetch = globalThis.fetch
@@ -31,9 +26,8 @@ it('does not select a destination with an unsupported manifest version', async (
   })
 })
 
-it('retries a failed manifest before sharing a verified startup warmup', async () => {
-  const content = new TextEncoder().encode('runtime')
-  const sha256 = createHash('sha256').update(content).digest('hex')
+it('retries a failed manifest and shares the next request', async () => {
+  resetBrowserReleaseForTest()
   const requests: string[] = []
   globalThis.fetch = (async (input: string | URL | Request) => {
     const url = String(input)
@@ -41,100 +35,19 @@ it('retries a failed manifest before sharing a verified startup warmup', async (
     if (requests.length === 1) {
       return new Response('{}', { status: 503 })
     }
-    return url.endsWith('release.json')
-      ? Response.json({
-          schemaVersion: 2,
-          releaseId: 'release',
-          startupAssets: ['web/engine-wasm-worker.js'],
-          runtimes: {
-            wasm: {
-              worker: 'web/engine-wasm-worker.js',
-              startupAssets: ['web/engine-wasm-worker.js'],
-            },
-          },
-          assets: [
-            {
-              path: 'web/engine-wasm-worker.js',
-              url: `/browser-engine/objects/${sha256}/engine-wasm-worker.js`,
-              bytes: content.byteLength,
-              sha256,
-            },
-          ],
-        })
-      : new Response(content)
+    return Response.json({ schemaVersion: 2, releaseId: 'release', startupAssets: [], assets: [] })
   }) as typeof fetch
 
-  const signal = new AbortController().signal
-  expect(await warmBrowserRelease(signal).catch((error: unknown) => error)).toMatchObject({
+  expect(await getBrowserRelease().catch((error: unknown) => error)).toMatchObject({
     message: 'Release manifest download failed (503)',
   })
-  const [first, second] = await Promise.all([
-    warmBrowserRelease(signal),
-    warmBrowserRelease(signal),
-  ])
-
-  expect(first).toEqual(second)
-  expect(first).toMatchObject({ status: 'complete', bytes: content.byteLength })
-  expect(requests).toHaveLength(3)
-  expect(requests.slice(0, 2)).toEqual([
-    '/browser-engine/release.json',
-    '/browser-engine/release.json',
-  ])
+  const next = getBrowserRelease()
+  expect(getBrowserRelease()).toBe(next)
+  expect((await next).releaseId).toBe('release')
+  expect(requests).toEqual(['/browser-engine/release.json', '/browser-engine/release.json'])
 })
 
-it('warms only the startup set of the runtime the next engine selects, counting every file', async () => {
-  resetBrowserReleaseForTest()
-  const files = new Map(
-    ['engine-worker.js', 'runtime.jar', 'engine-wasm-worker.js', 'engine.wasm'].map((name) => {
-      const content = new TextEncoder().encode(name)
-      return [name, { content, sha256: createHash('sha256').update(content).digest('hex') }]
-    }),
-  )
-  const asset = (path: string) => {
-    const file = files.get(path.split('/').at(-1)!)!
-    const url = `/browser-engine/objects/${file.sha256}/${path.split('/').at(-1)}`
-    return { path, url, bytes: file.content.byteLength, sha256: file.sha256 }
-  }
-  const requests: string[] = []
-  globalThis.fetch = (async (input: string | URL | Request) => {
-    const url = String(input)
-    requests.push(url)
-    if (url.endsWith('release.json')) {
-      return Response.json({
-        schemaVersion: 2,
-        releaseId: 'release',
-        startupAssets: ['web/engine-wasm-worker.js', 'wasm/engine.wasm'],
-        runtimes: {
-          wasm: {
-            worker: 'web/engine-wasm-worker.js',
-            startupAssets: ['web/engine-wasm-worker.js', 'wasm/engine.wasm'],
-          },
-          future: { worker: 'web/other.js', startupAssets: [] },
-        },
-        assets: ['web/engine-wasm-worker.js', 'wasm/engine.wasm'].map(asset),
-      })
-    }
-    return new Response(files.get(url.split('/').at(-1)!)!.content)
-  }) as typeof fetch
-  const warmup = await warmBrowserRelease(new AbortController().signal)
-
-  // Both files download at once; the reported total must count each of them.
-  expect(warmup).toMatchObject({
-    status: 'complete',
-    bytes:
-      files.get('engine-wasm-worker.js')!.content.byteLength +
-      files.get('engine.wasm')!.content.byteLength,
-  })
-  expect(
-    requests
-      .slice(1)
-      .map((url) => url.split('/').at(-1))
-      .sort(),
-  ).toEqual(['engine-wasm-worker.js', 'engine.wasm'])
-  resetBrowserReleaseForTest()
-})
-
-it('ignores malformed and unknown runtime entries and downloads nothing without a Wasm entry', async () => {
+it('ignores malformed and unknown runtime entries', async () => {
   resetBrowserReleaseForTest()
   const content = new TextEncoder().encode('runtime')
   const sha256 = createHash('sha256').update(content).digest('hex')
@@ -164,15 +77,11 @@ it('ignores malformed and unknown runtime entries and downloads nothing without 
       : new Response(content)
   }) as typeof fetch
   expect((await getBrowserRelease()).runtimes).toEqual({})
-  expect(
-    await warmBrowserRelease(new AbortController().signal).catch((error: unknown) => error),
-  ).toMatchObject({ message: 'Release has no Wasm runtime' })
-
   expect(requests.slice(1)).toEqual([])
   resetBrowserReleaseForTest()
 })
 
-it('checks a brotli startup asset as the content the browser decoded', async () => {
+it('checks a brotli asset as the content the browser decoded', async () => {
   const content = new TextEncoder().encode('{"card":"image"}')
   const stored = new Uint8Array(brotliCompressSync(content))
   const hash = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
@@ -206,16 +115,12 @@ it('checks a brotli startup asset as the content the browser decoded', async () 
 
   // As with `Content-Encoding: br`: the browser hands over the decoded bytes.
   release(content)
-  expect(await warmBrowserRelease(new AbortController().signal)).toMatchObject({
-    status: 'complete',
-    bytes: content.byteLength,
-  })
   expect(await releaseAssetBytes('catalog/card-images.json.br')).toEqual(content)
 
   // Without it the stored encoding arrives, which names the missing header.
   release(stored)
   expect(
-    await warmBrowserRelease(new AbortController().signal).catch((error: unknown) => error),
+    await releaseAssetBytes('catalog/card-images.json.br').catch((error: unknown) => error),
   ).toMatchObject({
     message: 'Release asset arrived without Content-Encoding: br: catalog/card-images.json.br',
   })

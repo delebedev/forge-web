@@ -1,8 +1,4 @@
-import {
-  selectEngineRuntime,
-  type EngineRuntimeEntry,
-  type EngineRuntimeSelection,
-} from './browser-runtime'
+import type { EngineRuntimeEntry } from './browser-runtime'
 import { assetMatches } from './release-asset'
 
 export type BrowserReleaseAsset = {
@@ -24,12 +20,6 @@ export type BrowserRelease = {
   assets: BrowserReleaseAsset[]
   startupAssets: string[]
   runtimes?: { wasm?: EngineRuntimeEntry }
-}
-
-export type BrowserWarmup = {
-  status: 'none' | 'partial' | 'complete' | 'failed'
-  bytes: number
-  durationMs: number
 }
 
 function validRuntimeEntry(value: unknown): value is EngineRuntimeEntry {
@@ -54,8 +44,6 @@ function knownRuntimes(value: unknown): BrowserRelease['runtimes'] {
 }
 
 let releasePromise: Promise<BrowserRelease> | null = null
-let warmupPromise: Promise<BrowserWarmup> | null = null
-let warmup: BrowserWarmup = { status: 'none', bytes: 0, durationMs: 0 }
 
 function validRelease(value: unknown): value is BrowserRelease {
   if (!value || typeof value !== 'object') {
@@ -134,18 +122,6 @@ export async function getEarlierRelease(releaseId: string): Promise<BrowserRelea
   return needed.length > 0 && present.every(Boolean) ? { ...release, runtimes } : null
 }
 
-async function fetchVerified(asset: BrowserReleaseAsset, signal: AbortSignal): Promise<number> {
-  const response = await fetch(asset.url, { signal })
-  if (!response.ok) {
-    throw new Error(`Asset download failed: ${asset.path} (${response.status})`)
-  }
-  const bytes = await response.arrayBuffer()
-  if (!(await assetMatches(asset, bytes))) {
-    throw new Error(`Release asset mismatch: ${asset.path}`)
-  }
-  return bytes.byteLength
-}
-
 /**
  * Downloads one release file and checks it against the manifest; a `.br` asset
  * arrives decoded by HTTP and is checked as its content.
@@ -166,66 +142,7 @@ export async function releaseAssetBytes(path: string): Promise<Uint8Array> {
   return new Uint8Array(bytes)
 }
 
-export function browserWarmupState(): BrowserWarmup {
-  return warmup
-}
-
-/** Downloads the startup set the next engine needs. */
-export function warmBrowserRelease(
-  signal: AbortSignal,
-  select: (release: BrowserRelease) => EngineRuntimeSelection | null = selectEngineRuntime,
-): Promise<BrowserWarmup> {
-  if (warmupPromise) {
-    return warmupPromise
-  }
-  const started = performance.now()
-  let transferred = 0
-  warmupPromise = getBrowserRelease()
-    .then(async (release) => {
-      const byPath = new Map(release.assets.map((asset) => [asset.path, asset]))
-      const selection = select(release)
-      if (!selection) {
-        throw new Error('Release has no Wasm runtime')
-      }
-      const pending = selection.entry.startupAssets.map((path) => {
-        const asset = byPath.get(path)
-        if (!asset) {
-          throw new Error(`Release asset is missing: ${path}`)
-        }
-        return asset
-      })
-      let next = 0
-      const download = async () => {
-        while (next < pending.length) {
-          // Not `transferred += await …`: that reads the total before the download, so
-          // concurrent downloads would overwrite each other's bytes.
-          const bytes = await fetchVerified(pending[next++]!, signal)
-          transferred += bytes
-        }
-      }
-      await Promise.all(Array.from({ length: Math.min(3, pending.length) }, download))
-      return {
-        status: 'complete' as const,
-        bytes: transferred,
-        durationMs: Math.round(performance.now() - started),
-      }
-    })
-    .catch((error: unknown) => {
-      warmup = {
-        status: signal.aborted ? 'partial' : 'failed',
-        bytes: transferred,
-        durationMs: Math.round(performance.now() - started),
-      }
-      warmupPromise = null
-      throw error
-    })
-    .then((result) => (warmup = result))
-  return warmupPromise
-}
-
-/** Forgets the cached manifest and warmup so a test can load another release. */
+/** Forgets the cached manifest so a test can load another release. */
 export function resetBrowserReleaseForTest(): void {
   releasePromise = null
-  warmupPromise = null
-  warmup = { status: 'none', bytes: 0, durationMs: 0 }
 }
