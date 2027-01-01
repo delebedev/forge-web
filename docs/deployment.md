@@ -240,13 +240,14 @@ Browsers with an unknown value skip messages that specify that filter. `priority
 ]
 ```
 
-Paste the value of `LEYLINE_WEB_REPLAY_OPERATOR_TOKEN` at the `read` prompt. Replace `https://<site>` with the site's origin.
+Use the backend's operator address on loopback or through a private tunnel. Paste the value of
+`LEYLINE_WEB_REPLAY_OPERATOR_TOKEN` at the `read` prompt. Replace `https://<site>` with the public site's origin.
 
 ```bash
 read -rs TOKEN
 curl --fail-with-body -sS -K <(printf 'header = "Authorization: Bearer %s"' "$TOKEN") \
   -X PUT -H 'Content-Type: application/json' --data-binary @loading-messages.json \
-  'https://<site>/api/operator/loading-messages'
+  'http://127.0.0.1:8080/api/operator/loading-messages'
 unset TOKEN
 curl -fsS 'https://<site>/api/loading-messages'
 ```
