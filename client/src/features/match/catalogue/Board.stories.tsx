@@ -1,11 +1,11 @@
 import { OfflineFiles } from '@shared/pwa/use-offline-files'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import type { CardView } from '@engine/state/gre-view-types'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import { STALE_ACTION_NOTICE } from '@engine/runtime/action-notice'
-import { BoardStory, FixtureControls } from './BoardStory'
+import { BoardStory, FixtureControls, MotionBoardStory } from './BoardStory'
 import { unpayableCostNotice } from '@engine/runtime/action-notice'
 import {
   crowdedBoard,
@@ -263,11 +263,15 @@ export const OpponentPlayGivesWay: Story = {
   },
 }
 export const OpponentPlayHolds: Story = {
+  render: ({ board, onLegalAction }) => (
+    <MotionBoardStory
+      boards={[{ ...board, stack: [], stackCount: 0 }, board]}
+      onLegalAction={onLegalAction}
+    />
+  ),
   play: async ({ canvasElement: root }) => {
+    await stepAnnouncement(root, 'Opponent casts Opt')
     const spell = await opponentCast(root)
-    await waitFor(() => expect(root.querySelector('#announcement')).not.toBeVisible(), {
-      timeout: 2000,
-    })
     await expect(spell).toBeVisible()
     await expect(root.querySelector('#confirm')).toBeEnabled()
   },
@@ -575,33 +579,36 @@ function TurnStartStory({
   onLegalAction: BoardStoryArgs['onLegalAction']
   replay?: boolean
 }) {
-  const [board, setBoard] = useState<BoardSnapshot>(() => {
-    const start = turnStartBoard()
-    if (opponent) {
-      return start
-    }
-    return { ...start, turnNumber: 5, activeSeatId: start.opponentSeatId, legalActions: [] }
-  })
-  useEffect(() => {
-    const start = turnStartBoard()
-    setBoard(
-      opponent
-        ? {
-            ...start,
-            turnNumber: 7,
-            activeSeatId: start.opponentSeatId,
-            legalActions: [],
-            canPass: false,
-          }
-        : start,
-    )
-  }, [opponent])
-  return <BoardStory board={board} onLegalAction={onLegalAction} replay={replay} />
+  const [start] = useState(turnStartBoard)
+  const [advanced, setAdvanced] = useState(false)
+  const farSideTakesTurn = opponent ? advanced : !advanced
+  const farTurn = {
+    ...start,
+    turnNumber: advanced ? 7 : 5,
+    activeSeatId: start.opponentSeatId,
+    legalActions: [],
+    canPass: false,
+  }
+  return (
+    <>
+      <BoardStory
+        board={farSideTakesTurn ? farTurn : start}
+        onLegalAction={onLegalAction}
+        replay={replay}
+      />
+      <FixtureControls>
+        <button type="button" onClick={() => setAdvanced(true)} disabled={advanced}>
+          Step
+        </button>
+      </FixtureControls>
+    </>
+  )
 }
 
 export const TurnStart: Story = {
   render: (args) => <TurnStartStory onLegalAction={args.onLegalAction} />,
   play: async ({ canvasElement }) => {
+    await stepAnnouncement(canvasElement, 'Your turn · 6')
     await expectTurn(canvasElement, 6, 'Your turn')
   },
   parameters: { modes: { reducedMotion } },
@@ -609,12 +616,14 @@ export const TurnStart: Story = {
 export const OpponentTurnStart: Story = {
   render: (args) => <TurnStartStory onLegalAction={args.onLegalAction} opponent />,
   play: async ({ canvasElement }) => {
+    await stepAnnouncement(canvasElement, 'Opponent’s turn · 7')
     await expectTurn(canvasElement, 7, 'Opponent’s turn')
   },
 }
 export const TurnStartInReplay: Story = {
   render: (args) => <TurnStartStory onLegalAction={args.onLegalAction} replay />,
   play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Step' }))
     await expectTurn(canvasElement, 6, 'Your turn')
   },
   parameters: {
@@ -626,6 +635,24 @@ export const TurnStartInReplay: Story = {
       },
     },
   },
+}
+
+async function stepAnnouncement(root: HTMLElement, label: string) {
+  const banner = root.querySelector<HTMLElement>('#announcement[role="status"]')!
+  const announced = new Set<string>()
+  const observer = new MutationObserver(() => {
+    if (!banner.hidden) {
+      announced.add(banner.textContent ?? '')
+    }
+  })
+  observer.observe(banner, { attributes: true, attributeFilter: ['hidden'], childList: true })
+  try {
+    await userEvent.click(within(root).getByRole('button', { name: 'Step' }))
+    await waitFor(() => expect(announced.has(label)).toBe(true))
+  } finally {
+    observer.disconnect()
+  }
+  await waitFor(() => expect(banner).not.toBeVisible(), { timeout: 2000 })
 }
 
 async function expectTurn(root: HTMLElement, turn: number, side: string) {

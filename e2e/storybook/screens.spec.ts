@@ -6,6 +6,25 @@ import { observeStory, render } from './render'
 test.beforeEach(observeStory)
 test.use({ actionTimeout: 10_000 })
 
+test('starting and stopping a recap switches between the recorded and live turns', async ({
+  page,
+}) => {
+  await page.clock.install()
+  await render(page, 'motion--recap-across-turns')
+  // Let the story mount normally, then hold the recorded position until Stop.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000))
+  const status = page.getByRole('status', { name: 'Match status' })
+  const phases = page.getByRole('navigation', { name: 'Turn phases' })
+  await page.getByRole('button', { name: 'Replay resolution' }).press('Enter')
+  await expect(status).toContainText('Replay · Turn 4')
+  await expect(status).toContainText('Opponent’s turn')
+  await expect(phases.getByText('Main 2')).toHaveAttribute('aria-current', 'step')
+  await page.getByRole('button', { name: 'Stop replay' }).press('Enter')
+  await expect(status).toContainText('Turn 5')
+  await expect(status).not.toContainText('Replay')
+  await expect(phases.getByText('Main 1')).toHaveAttribute('aria-current', 'step')
+})
+
 test.describe('Play on a phone', () => {
   test.use(deviceContext(deviceProfiles.iphone))
 

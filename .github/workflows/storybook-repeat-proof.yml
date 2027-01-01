@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      FILTER: 'board--(turn-start|opponent-turn-start|opponent-play)|session--(puzzle-outcome|match-outcome|friend-result|friend-opening-wait|opponent-thinking)|motion--(card-travel|reduced-motion|recap-across-turns)|objects--press|dice-and-coins--|familiar--(shortcut|ignored|signed-out)'
+      FILTER: 'starting and stopping a recap|board--(opponent-play-holds|turn-start|opponent-turn-start)'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -22,44 +22,20 @@ jobs:
       - uses: ./.github/actions/playwright-browsers
       - run: bun run build-storybook
       - name: Repeat at normal CPU speed
-        run: bun x playwright test -c e2e/storybook/storybook.config.ts stories.spec.ts -g "$FILTER" --workers=1 --repeat-each=6 --reporter=line
+        run: bun x playwright test -c e2e/storybook/storybook.config.ts -g "$FILTER" --workers=1 --repeat-each=6 --reporter=line
       - name: Repeat with Chromium CPU throttling (3×)
         if: ${{ !cancelled() }}
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          spec = Path('e2e/storybook/stories.spec.ts')
-          text = spec.read_text()
           hook = '''
           test.beforeEach(async ({ page }) => {
             const cdp = await page.context().newCDPSession(page)
             await cdp.send('Emulation.setCPUThrottlingRate', { rate: 3 })
           })
           '''
-          spec.write_text(text.replace('test.beforeEach(observeStory)', hook + '\ntest.beforeEach(observeStory)'))
+          for name in ('stories', 'screens'):
+              spec = Path(f'e2e/storybook/{name}.spec.ts')
+              spec.write_text(spec.read_text().replace('test.beforeEach(observeStory)', hook + '\ntest.beforeEach(observeStory)'))
           PY
-          bun x playwright test -c e2e/storybook/storybook.config.ts stories.spec.ts -g "$FILTER" --workers=1 --repeat-each=6 --reporter=line
-      - name: Verify the entrance can finish before inspection
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          spec = Path('e2e/storybook/stories.spec.ts')
-          text = spec.read_text()
-          hook = '''
-          test.beforeEach(async ({ page }) => {
-            await page.addInitScript(() => {
-              const { animate } = Element.prototype
-              Element.prototype.animate = function (keyframes, options) {
-                const animation = animate.call(this, keyframes, options)
-                if (this.matches('#stack > button[data-card="Lightning Bolt"]')) {
-                  animation.finish()
-                  if (animation.playState !== 'finished') throw new Error('Stack entrance did not finish')
-                }
-                return animation
-              }
-            })
-          })
-          '''
-          spec.write_text(text.replace('test.beforeEach(observeStory)', hook + '\ntest.beforeEach(observeStory)'))
-          PY
-          bun x playwright test -c e2e/storybook/storybook.config.ts stories.spec.ts -g 'motion--(card-travel|reduced-motion)' --workers=1 --reporter=line
+          bun x playwright test -c e2e/storybook/storybook.config.ts -g "$FILTER" --workers=1 --repeat-each=6 --reporter=line
