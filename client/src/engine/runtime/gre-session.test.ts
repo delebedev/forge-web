@@ -3756,7 +3756,9 @@ describe('resuming a saved browser match', () => {
       fails === 'not-kept' ||
       fails === 'save-needs-room' ||
       fails === 'return-failed'
-    if (fails === 'page-died') localStore.setItem('forge:gre:copying', game)
+    if (fails === 'page-died') {
+      localStore.setItem('forge:gre:copying', game)
+    }
     if (
       fails === 'too-slow' ||
       fails === 'not-kept' ||

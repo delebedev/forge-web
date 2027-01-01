@@ -75,8 +75,11 @@ class Storage {
             tx.onabort()
           }
         }
-        if (this.holdCopy) this.holdCopy(finish)
-        else finish(true)
+        if (this.holdCopy) {
+          this.holdCopy(finish)
+        } else {
+          finish(true)
+        }
         return
       }
       if (stores !== 'moves') {
@@ -369,7 +372,9 @@ test.each(['committed', 'closed with a prior copy', 'closed with no prior copy']
       await sent
       await journal.send({ seat: 1, bytes: Uint8Array.of(9) }, async () => undefined)
       expect(db.checkpoint).toBe(prior)
-      if (outcome === 'committed') finish(true)
+      if (outcome === 'committed') {
+        finish(true)
+      }
       // On page close, the writer disappears before commit. No result from it reaches the next page.
       journal.close()
       for (let i = 0; i < 2; i++) {

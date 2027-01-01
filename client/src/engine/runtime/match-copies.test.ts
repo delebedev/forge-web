@@ -263,11 +263,10 @@ it('keeps the slow stop across successful and rejected loads, including a page l
       dispatchEvent(new Event('pagehide'))
       expect(copyCutShort(game)).toBe(false)
     })
-    await expect(
-      whileLoadingCopy(game, async () => {
-        throw new Error('rejected')
-      }),
-    ).rejects.toThrow('rejected')
+    const failed = whileLoadingCopy(game, async () => {
+      throw new Error('rejected')
+    })
+    expect(await failed.catch((error: Error) => error.message)).toBe('rejected')
     expect(copiesOver(game)).toBe(true)
     expect(copyCutShort(game)).toBe(false)
   } finally {
