@@ -168,15 +168,10 @@ function linkedFaceViews(
   meta: CardMeta | undefined,
   cardMeta: Map<number, CardMeta>,
 ): CardFaceView[] | undefined {
-  const direct = meta?.linkedFaceGrpIds
+  const views = meta?.linkedFaceGrpIds
     ?.map((id) => cardMeta.get(id))
     .filter((face) => face != null)
-  const parent = direct?.length === 1 && direct[0]?.name?.includes('//') ? direct[0] : undefined
-  const faces = parent
-    ? parent.linkedFaceGrpIds?.map((id) => cardMeta.get(id)).filter((face) => face != null)
-    : direct
-  const views = faces
-    ?.filter((face) => face.grpId !== meta?.grpId && !face.name?.includes('//'))
+    .filter((face) => face.grpId !== meta?.grpId)
     .map((face) => ({
       grpId: face.grpId,
       name: face.name ?? 'Card face',

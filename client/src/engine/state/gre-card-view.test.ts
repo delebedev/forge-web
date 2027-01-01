@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import type { GreTables } from './gre-tables'
-import { cardViewForAction } from './gre-card-view'
+import { cardView, cardViewForAction } from './gre-card-view'
 import { applyGsmToTables } from './gre-tables'
 import { type CardMeta } from './gre-view-types'
 import { cardsInZone } from './gre-zone-queries'
@@ -18,6 +18,38 @@ import { cardBodyFromView, type ComposedCardBodyModel } from '@shared/cards/Comp
 function emptyTables(): GreTables {
   return { objects: new Map(), zones: new Map(), players: new Map() }
 }
+
+test('a linked face can contain slashes in its own name', () => {
+  const meta = new Map<number, CardMeta>([
+    [1, { grpId: 1, name: 'Front', linkedFaceGrpIds: [2] }],
+    [2, { grpId: 2, name: 'Back // Name', linkedFaceGrpIds: [1] }],
+  ])
+  const card = cardView({ instanceId: 10, grpId: 1 }, [], meta)
+  expect(card?.linkedFaces?.map((face) => face.name)).toEqual(['Back // Name'])
+})
+
+test('catalogue face links keep split halves, adventures and MDFCs in the card reader', () => {
+  const rows: CardMeta[] = [
+    { grpId: 1, name: 'Fire // Ice', linkedFaceGrpIds: [2, 3] },
+    { grpId: 2, name: 'Fire', linkedFaceGrpIds: [3] },
+    { grpId: 3, name: 'Ice', linkedFaceGrpIds: [2] },
+    { grpId: 4, name: 'Bonecrusher Giant', linkedFaceGrpIds: [5] },
+    { grpId: 5, name: 'Stomp', linkedFaceGrpIds: [4] },
+    { grpId: 6, name: 'Bala Ged Recovery', linkedFaceGrpIds: [7] },
+    { grpId: 7, name: 'Bala Ged Sanctuary', linkedFaceGrpIds: [6] },
+    { grpId: 8, name: 'Servo', linkedFaceGrpIds: [] },
+    { grpId: 9, name: 'Lost Mine of Phandelver', linkedFaceGrpIds: [] },
+  ]
+  const meta = new Map(rows.map((row) => [row.grpId, row]))
+  const faces = (grpId: number) =>
+    cardView({ instanceId: 10, grpId }, [], meta)?.linkedFaces?.map((face) => face.name)
+  expect(faces(1)).toEqual(['Fire', 'Ice'])
+  expect(faces(2)).toEqual(['Ice'])
+  expect(faces(4)).toEqual(['Stomp'])
+  expect(faces(6)).toEqual(['Bala Ged Sanctuary'])
+  expect(faces(8)).toBeUndefined()
+  expect(faces(9)).toBeUndefined()
+})
 
 test('loyalty comparison reads the shown definition and hides a face-down definition', () => {
   const tables = applyGsmToTables(emptyTables(), {
