@@ -241,7 +241,7 @@ test('an input sent while the engine is copied counts as a wait', async () => {
   await Bun.sleep(20)
   copy.resolve({ refused: 'busy' })
   expect(await sent).toBe(12)
-  const fields: Record<string, unknown> = copyFields('table-sent')
+  const fields: { copy_waits?: number; copy_wait_ms?: number } = copyFields('table-sent')
   expect(fields.copy_waits).toBe(1)
   expect(fields.copy_wait_ms).toBeGreaterThan(0)
 })
