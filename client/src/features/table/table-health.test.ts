@@ -44,19 +44,24 @@ class Socket {
   say(table: TableState) {
     this.onmessage?.({ data: JSON.stringify({ type: 'table', table }) })
   }
-  deal(game: number) {
-    const players = [HOST, GUEST].map((seat) => ({
+  deal(game: number, format: TableState['format'] = 'constructed') {
+    const seats = format === 'commander-2hg' ? [HOST, GUEST, 3, 4] : [HOST, GUEST]
+    const players = seats.map((seat) => ({
       seat,
-      person: true,
+      person: seat === HOST || seat === GUEST,
       deck: { name: 'Goblins', list: '60 Mountain' },
     }))
     this.onmessage?.({
-      data: JSON.stringify({ type: 'deal', game, format: 'constructed', players }),
+      data: JSON.stringify({ type: 'deal', game, format, players }),
     })
   }
   /** The host deals this guest in. */
-  play(game: number, matchId = 'browser-01234567-89ab-4def-8123-456789abcdef') {
-    const packet = { kind: 'play', game, player: 2, format: 'constructed', matchId } as const
+  play(
+    game: number,
+    matchId = 'browser-01234567-89ab-4def-8123-456789abcdef',
+    format: TableState['format'] = 'constructed',
+  ) {
+    const packet = { kind: 'play', game, player: 2, format, matchId } as const
     this.onmessage?.({ data: tablePacketBytes(HOST, packet).buffer })
   }
   drop(reason?: TableCloseReason) {
@@ -187,7 +192,7 @@ function guestPlaying() {
   hand(GUEST)
 }
 
-async function hostPlaying(refuse?: Error) {
+async function hostPlaying(refuse?: Error, tableSetup: Partial<TableState> = {}) {
   let broken: (error?: unknown) => void = () => undefined
   open((crashed) => {
     broken = crashed
@@ -210,8 +215,8 @@ async function hostPlaying(refuse?: Error) {
     } as unknown as HostEngine
   })
   Socket.last.say(lobby(HOST))
-  Socket.last.say(table(HOST, 'starting'))
-  Socket.last.deal(1)
+  Socket.last.say(table(HOST, 'starting', 1, tableSetup))
+  Socket.last.deal(1, tableSetup.format)
   await settle()
   return (error?: unknown) => broken(error)
 }
@@ -589,48 +594,77 @@ test('a guest’s game counts in statistics at its first board, not again after 
   }
 })
 
-test('a table page sends each player’s own game to statistics and nothing else', async () => {
-  const path = { ...privatePath }
-  const page = globalThis as { umami?: unknown }
-  const events: [string, Record<string, unknown>][] = []
-  const playThrough = () => {
-    fold(fullGameState(1, { turnInfo: { turnNumber: 10 } }))
-    const { events } = greStore as unknown as { events: { emit(...event: unknown[]): void } }
-    events.emit('actionSent', ActionType.Cast)
-    finish()
-    track('deck-paste')
-  }
-  await mock.module('@shared/observability/private-path', () => ({
-    ...path,
-    privateDocument: true,
-  }))
-  page.umami = {
-    track: (name: string, data: Record<string, unknown>) => void events.push([name, data]),
-    identify: () => undefined,
-  }
-  try {
-    await hostPlaying()
-    playThrough()
-    room.dispose()
-    open()
-    Socket.last.say(table(GUEST, 'starting'))
-    Socket.last.play(1, 'browser-33333333-89ab-4def-8123-456789abcdef')
-    playThrough()
-  } finally {
-    delete page.umami
-    await mock.module('@shared/observability/private-path', () => path)
-  }
-  expect(events.map(([name, data]) => [name, data['table_role']])).toEqual(
-    ['host', 'guest'].flatMap((role) => [
-      ['game-start', role],
-      ['turn-10', undefined],
-      ['game-first-action', role],
-      ['game-complete', role],
-    ]),
-  )
-  const [host, guest] = [events[0]![1], events[4]![1]]
-  expect([host['table_size'], guest['table_size']]).toEqual([2, undefined])
-  expect(events[5]![1]).toEqual({ attempt_id: guest['attempt_id'] })
-  expect(guest['match_id']).not.toBe(host['match_id'])
-  expect(JSON.stringify(events)).not.toContain('browser-3')
-})
+test.each([
+  ['constructed', 'constructed'],
+  ['commander-2hg', 'commander'],
+] as const)(
+  'a %s table page sends each player’s own game to statistics',
+  async (format, gameType) => {
+    const path = { ...privatePath }
+    const page = globalThis as { umami?: unknown }
+    const events: [string, Record<string, unknown>][] = []
+    const tableSetup = {
+      format,
+      ...(format === 'commander-2hg'
+        ? {
+            seats: [
+              seat(HOST),
+              seat(GUEST),
+              seat(3, { kind: 'computer' }),
+              seat(4, { kind: 'computer' }),
+            ],
+          }
+        : {}),
+    }
+    const playThrough = () => {
+      fold(fullGameState(1, { turnInfo: { turnNumber: 10 } }))
+      const { events } = greStore as unknown as { events: { emit(...event: unknown[]): void } }
+      events.emit('actionSent', ActionType.Cast)
+      finish()
+      track('deck-paste')
+    }
+    await mock.module('@shared/observability/private-path', () => ({
+      ...path,
+      privateDocument: true,
+    }))
+    page.umami = {
+      track: (name: string, data: Record<string, unknown>) => void events.push([name, data]),
+      identify: () => undefined,
+    }
+    try {
+      await hostPlaying(undefined, tableSetup)
+      playThrough()
+      room.dispose()
+      open()
+      Socket.last.say(table(GUEST, 'starting', 1, tableSetup))
+      Socket.last.play(1, `browser-${crypto.randomUUID()}`, format)
+      playThrough()
+    } finally {
+      delete page.umami
+      await mock.module('@shared/observability/private-path', () => path)
+    }
+    expect(events.map(([name, data]) => [name, data['table_role']])).toEqual(
+      ['host', 'guest'].flatMap((role) => [
+        ['game-start', role],
+        ['turn-10', undefined],
+        ['game-first-action', role],
+        ['game-complete', role],
+      ]),
+    )
+    for (const [name, data] of events) {
+      if (name !== 'turn-10') {
+        expect(data).toMatchObject({ gameType, format })
+      }
+    }
+    const [host, guest] = [events[0]![1], events[4]![1]]
+    expect([host['table_size'], guest['table_size']]).toEqual([
+      format === 'commander-2hg' ? 4 : 2,
+      undefined,
+    ])
+    expect(events[5]![1]).toEqual({ attempt_id: guest['attempt_id'] })
+    expect(guest['match_id']).not.toBe(host['match_id'])
+    expect(JSON.stringify(events)).not.toContain('browser-')
+    expect(outcomes()).toEqual(['game.ready', 'game.ended', 'game.ready', 'game.ended'])
+    expect(sent.map(({ game_type }) => game_type)).toEqual([format, format, format, format])
+  },
+)

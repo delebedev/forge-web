@@ -3,6 +3,11 @@ import type { TableRole } from '@shared/observability/analytics'
 export type GreGameType =
   'constructed' | 'commander' | 'brawl' | 'oathbreaker' | 'puzzle' | 'draft' | 'sealed'
 
+/** The match format, including variants that use the same deck rules. */
+export function gameFormat(gameType: GreGameType, twoHeadedGiant?: boolean) {
+  return gameType === 'commander' && twoHeadedGiant ? 'commander-2hg' : gameType
+}
+
 export type GreStartConfig = {
   execution?: 'browser'
   /** A table or position: no statistics but a table's (`tableRole`), saves or error reports, and no recording but a table host's. */

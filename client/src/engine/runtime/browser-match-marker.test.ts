@@ -75,6 +75,16 @@ it('reports a match whose page went away as lost, once, with its ids, age and bu
   expect(next.read()).toEqual([])
 })
 
+it('keeps the Two-Headed Giant format when reporting a lost game', async () => {
+  const origin = fakeOrigin()
+  playing(origin, { gameType: 'commander', format: 'commander-2hg' }).close()
+  await new LiveMatchMarkers(origin.page().marker).reportLost({}, engineA)
+  expect(lifecycle.mock.calls[0]?.[1]).toMatchObject({
+    gameType: 'commander',
+    format: 'commander-2hg',
+  })
+})
+
 it('leaves a newer page’s match marker for a page that can read the save', async () => {
   const origin = fakeOrigin()
   playing(origin).close()
@@ -220,9 +230,9 @@ it('knows a killed page from a closed one, before and after reporting it lost', 
 
 it('tells of a vanished page only when the browser killed it and its own tab is back', async () => {
   const vanished = spyOn(gameHealth, 'vanished').mockImplementation(() => {})
-  const reopened = async (arrival: object, clean: boolean) => {
+  const reopened = async (arrival: object, clean: boolean, more: Partial<LiveMatchMarker> = {}) => {
     const origin = fakeOrigin()
-    playing(origin, { gates: { example: 'on' } }).close(clean)
+    playing(origin, { gates: { example: 'on' }, ...more }).close(clean)
     await new LiveMatchMarkers(origin.page().marker).reportLost(arrival, engineA)
     await import('./game-health')
   }
@@ -232,7 +242,11 @@ it('tells of a vanished page only when the browser killed it and its own tab is 
     await reopened({}, false)
     expect(vanished).not.toHaveBeenCalled()
     await reopened(sameTab, false)
-    expect(vanished.mock.calls).toEqual([['constructed', { example: 'on' }]])
+    await reopened(sameTab, false, { gameType: 'commander', format: 'commander-2hg' })
+    expect(vanished.mock.calls).toEqual([
+      ['constructed', { example: 'on' }],
+      ['commander-2hg', { example: 'on' }],
+    ])
   } finally {
     vanished.mockRestore()
   }

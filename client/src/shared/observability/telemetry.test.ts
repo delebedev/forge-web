@@ -11,6 +11,7 @@ import {
   trackEngineUnsupported,
   trackLogin,
   trackDeckDeleted,
+  trackSetupAction,
 } from './analytics'
 import { telemetry, UmamiTelemetrySink, type TelemetrySink } from './telemetry'
 
@@ -80,6 +81,17 @@ test('solo game events carry the table size through the production analytics ada
       ['game-complete', tableSize],
     ])
   }
+})
+
+test('solo setup sends the Two-Headed Giant choice and start under the same format', () => {
+  const { events } = captureAnalytics()
+  for (const action of ['change-table', 'start'] as const) {
+    trackSetupAction(action, { format: 'commander-2hg', players: 4 })
+  }
+  expect(events).toMatchObject([
+    { name: 'setup-action', data: { action: 'change-table', format: 'commander-2hg', players: 4 } },
+    { name: 'setup-action', data: { action: 'start', format: 'commander-2hg', players: 4 } },
+  ])
 })
 
 test('Constructed starts and results identify only a built-in computer deck', () => {

@@ -1,12 +1,11 @@
 /** One table session for ordinary hosts, their guests, and reserved draft duels. */
 import { ForwardCodeSchema } from '@contract/forward-wire'
-import {
-  deckFormatFor,
-  type TableCommand,
-  type TableDeck,
-  type TableEvent,
-  type TableSeat,
-  type TableState,
+import type {
+  TableCommand,
+  TableDeck,
+  TableEvent,
+  TableSeat,
+  TableState,
 } from '@contract/table-wire'
 import { greStore } from '@engine/runtime/gre-store'
 import type { TablePeople } from '@features/match/people'
@@ -190,7 +189,7 @@ export class TableRoom implements TableSession {
       this.countLast(table)
     } else if (mine?.player && !mine.left) {
       const starts = table.stage === 'starting' || this.view.table !== null
-      this.health.open(table.game, deckFormatFor(table.format), starts, sizeOf(table))
+      this.health.open(table.game, table.format, starts, sizeOf(table))
     }
     this.update({
       link: 'open',
@@ -285,7 +284,7 @@ export class TableRoom implements TableSession {
     this.update({ screen: 'dealing', recovery: deal.resume ? 'restoring' : undefined })
     const { game } = deal
     const matchId = `browser-${crypto.randomUUID()}`
-    this.health.open(game, deckFormatFor(deal.format), !deal.resume, sizeOf(this.view.table))
+    this.health.open(game, deal.format, !deal.resume, sizeOf(this.view.table))
     if (!deal.resume) {
       this.health.stored(matchId)
     }
@@ -329,7 +328,7 @@ export class TableRoom implements TableSession {
       this.finalBoard = undefined
       // The board is drawn anew from here, so a stopped feature can go.
       featureGates.applyStops()
-      this.health.open(packet.game, deckFormatFor(packet.format), false, sizeOf(this.view.table))
+      this.health.open(packet.game, packet.format, false, sizeOf(this.view.table))
       this.health.stored(packet.matchId)
       this.guest.join(packet, this.health.attemptId)
       this.enterGame(packet.game)

@@ -30,7 +30,7 @@ import { copiesGate, copyFields } from './match-copies'
 import { liveMatchMarkers, type LiveMatchMarkers } from './browser-match-marker'
 import type { GreStoreObserver } from './gre-store-events'
 import { attemptVisibility } from './page-visibility'
-import { gameSize, type GreGameType, type GreStartConfig } from './start'
+import { gameFormat, gameSize, type GreGameType, type GreStartConfig } from './start'
 
 /** This browser's latest game that reached turn 10, so a reload in that turn does not count it again. */
 const TURN_TEN_KEY = 'forge-turn-ten'
@@ -61,7 +61,7 @@ type TableGame = {
 
 function gameAnalyticsContext(config: GreStartConfig): GameAnalyticsContext {
   const gameType = config.gameType ?? (config.challengeId ? 'puzzle' : 'constructed')
-  const format = gameType === 'puzzle' ? undefined : gameType
+  const format = gameType === 'puzzle' ? undefined : gameFormat(gameType, config.twoHeadedGiant)
   return {
     mode: 'play',
     gameType,
@@ -259,7 +259,12 @@ export class GameAnalytics implements Required<
     // Recorded messages opened as a private match have no attempt, and count nowhere.
     this.game =
       id || !config.privateMatch
-        ? { statsId: id, matchId, gameType: context.gameType, size: gameSize(config) }
+        ? {
+            statsId: id,
+            matchId,
+            gameType: context.format ?? context.gameType,
+            size: gameSize(config),
+          }
         : null
     if (config.privateMatch) {
       this.tableStarted(config, id)
@@ -450,6 +455,7 @@ export class GameAnalytics implements Required<
           attemptId: this.gameContext.attemptId,
           matchId: this.matchId,
           gameType: this.gameContext.gameType,
+          format: this.gameContext.format,
           deckId: this.gameContext.deckId,
           frontendBuild: this.gameContext.frontendBuild,
           engineBuild: this.gameContext.engineBuild,
