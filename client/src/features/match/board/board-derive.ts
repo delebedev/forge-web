@@ -213,36 +213,43 @@ export function attachmentsOf(cards: CardView[]): Map<number, CardView[]> {
   return groups
 }
 
-/**
- * The mana sources an optional payment offers, once for each that differs. Copies of a card in the
- * same state are one choice, and copies that differ say how. A single choice is what Pay does.
- */
-export function manaChoices(candidates: PayCostCandidate[], cards: CardView[]): PayCostCandidate[] {
+/** Disambiguate repeated labels while keeping every offered instance and option reachable. */
+export function labelPaymentSources(
+  candidates: PayCostCandidate[],
+  cards: CardView[],
+): PayCostCandidate[] {
+  if (candidates.length < 2) {
+    return candidates
+  }
+  const labels = new Map<string, number>()
+  for (const { name } of candidates) {
+    labels.set(name, (labels.get(name) ?? 0) + 1)
+  }
+  if (labels.size === candidates.length) {
+    return candidates
+  }
   const byId = new Map(cards.map((card) => [card.instanceId, card]))
   const attachments = attachmentsOf(cards)
-  const choices = new Map<string, Map<string, PayCostCandidate>>()
-  for (const candidate of candidates) {
+  return candidates.map((candidate) => {
     const card = byId.get(candidate.instanceId)
-    const state = card ? stateText(card, attachments.get(card.instanceId) ?? []) : ''
-    const offer = `${candidate.name}/${candidate.abilityGrpId}`
-    const copies = choices.get(offer) ?? new Map<string, PayCostCandidate>()
-    choices.set(offer, copies)
-    if (!copies.has(state)) {
-      copies.set(state, candidate)
-    }
-  }
-  const listed = [...choices.values()].flatMap((copies) =>
-    [...copies].map(([state, candidate]) =>
-      copies.size > 1 && state ? { ...candidate, name: `${candidate.name} (${state})` } : candidate,
-    ),
-  )
-  return listed.length > 1 ? listed : []
+    const state =
+      card && (labels.get(candidate.name) ?? 0) > 1
+        ? stateText(card, attachments.get(card.instanceId) ?? [])
+        : ''
+    return state ? { ...candidate, name: `${candidate.name} (${state})` } : candidate
+  })
 }
 
 /** What sets a permanent apart from an untouched copy of its card. */
 function stateText(card: CardView, attachments: CardView[]): string {
   return [
-    ...attachments.map((attachment) => attachment.name).sort(),
+    ...attachments
+      .map(({ name, chosenValues }) =>
+        chosenValues?.length
+          ? `${name}: ${chosenValues.map(({ label }) => label).join(', ')}`
+          : name,
+      )
+      .sort(),
     ...(card.counters ?? []).map(({ name, count }) => `${name} ×${count}`),
     /\bcreature\b/i.test(card.typeLine) ? card.powerToughness : '',
     card.damage ? `${card.damage} damage` : '',

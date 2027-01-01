@@ -42,7 +42,7 @@ export function controls(frame: () => TableFrame, current: () => Scene) {
       displayed: Scene,
       inert: boolean,
       inspect: (c: Card) => void,
-      preview: (c?: Card) => void,
+      preview: (c?: Card, markSource?: boolean) => void,
       menu?: OfferMenu,
     ) {
       const prompt = displayed.choice
@@ -184,6 +184,7 @@ export function controls(frame: () => TableFrame, current: () => Scene) {
             cards,
             battlefield,
             inspect,
+            preview: (source) => preview(source, true),
             notice: board?.actionNotice ?? undefined,
           }),
         )

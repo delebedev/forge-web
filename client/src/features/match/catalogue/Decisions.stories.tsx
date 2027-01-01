@@ -7,6 +7,7 @@ import { installCardNamesForTest, namesOfCards } from '@shared/cards/card-names'
 import { feedbackForm, prepareBugReport } from '@shared/feedback'
 import { FeedbackDialog } from '@shared/ui/FeedbackDialog'
 import { BoardStory, FixtureControls } from './BoardStory'
+import { WIDE_TABLE_QUERY } from '../tabletop/wide-table'
 import {
   castingBoard,
   combatBoard,
@@ -926,6 +927,32 @@ export const PayCosts: Story = {
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.querySelector('[data-prompt]')).toBeInTheDocument())
     const prompt = await expectTrayOnScreen(canvasElement, 'payCosts')
+    const forests = prompt.getAllByRole('button', { name: /^Forest$/ })
+    await expect(forests).toHaveLength(2)
+    if (window.matchMedia(WIDE_TABLE_QUERY).matches) {
+      const [first, second] = forests as [HTMLElement, HTMLElement]
+      const piece = (row: HTMLElement) =>
+        canvasElement.querySelector(`[data-piece][data-instance-id="${row.dataset['instanceId']}"]`)
+      const source = piece(second)
+      const other = piece(first)
+      await expect(source).toBeInTheDocument()
+      await expect(other).toBeInTheDocument()
+      const highlight = 'data-inspected-source'
+
+      await userEvent.hover(second)
+      await waitFor(() => expect(source).toHaveAttribute(highlight))
+      await expect(other).not.toHaveAttribute(highlight)
+      await userEvent.unhover(second)
+      await waitFor(() => expect(source).not.toHaveAttribute(highlight))
+
+      first.focus()
+      await userEvent.tab()
+      await expect(second).toHaveFocus()
+      await waitFor(() => expect(source).toHaveAttribute(highlight))
+      await expect(other).not.toHaveAttribute(highlight)
+      await userEvent.tab()
+      await waitFor(() => expect(source).not.toHaveAttribute(highlight))
+    }
     paymentControls.pay.mockClear()
     await userEvent.click(prompt.getByRole('button', { name: /Llanowar Elves/ }))
     await expect(paymentControls.pay).toHaveBeenCalledTimes(1)
