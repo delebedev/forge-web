@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, expect, jest, mock, spyOn, test } from 'bun:test'
 import { GameHealthInputSchema } from '@contract/game-health'
+import { ActionType } from '@engine/generated/gre'
 import { gameHealth } from '@engine/runtime/game-health'
+import { GameAnalytics } from '@engine/runtime/gre-game-analytics'
+import { greStore } from '@engine/runtime/gre-store'
+import { availableActions, fullGameState } from '@engine/testing/gre-test-frames'
 import { forwardPacket, readForwardPacket } from '@contract/forward-wire'
 import { TABLE_CLOSE, type TableEvent } from '@contract/table-wire'
 import { TableRoom } from './table-room'
@@ -12,9 +16,11 @@ import { confirmSeat, createHost, guestTicket, loadHost } from './owned-save'
 import { lobbyBytes } from './owned-lobby'
 import { NearbyLink } from './nearby-link'
 import { scanNearbyInvite } from './nearby-invite'
+import { tablePacketBytes } from './table-packet'
 
 class Socket {
   static readonly OPEN = 1
+  static readonly CLOSING = 2
   static last: Socket
   readyState = 1
   sent: Uint8Array[] = []
@@ -741,6 +747,51 @@ function hostSays(stage: string) {
     }),
   )
 }
+
+test('a returning guest is not left waiting for a reply to a send the socket refused', async () => {
+  const room = await guestRoom()
+  const play = tablePacketBytes(2, {
+    kind: 'play',
+    game: 1,
+    player: 2,
+    format: 'constructed',
+    matchId: 'match',
+  })
+  const response = spyOn(GameAnalytics.prototype, 'responseSent')
+  try {
+    hostSays('playing')
+    Socket.last.packet(0, play)
+    Socket.last.onclose({ code: 1013 })
+    jest.advanceTimersByTime(300)
+    hostSays('playing')
+    const socket = Socket.last
+    socket.packet(0, play)
+    expect(room.snapshot()).toMatchObject({ screen: 'game', link: 'open', rejoining: false })
+
+    greStore['applyBatch']({
+      byteLength: 0,
+      messages: [
+        fullGameState(1, { turnInfo: { priorityPlayer: 2, decisionPlayer: 2 } }),
+        availableActions(1, 1, [{ actionType: ActionType.Pass }]),
+      ],
+    })
+    expect(greStore.matchExitState().waitingOn).toBe('player')
+    expect(greStore.canPass).toBe(true)
+
+    // A click can reach the store before the socket's close callback reaches the room.
+    socket.readyState = Socket.CLOSING
+    const sent = socket.sent.length
+    await greStore.passPriority()
+    expect(socket.sent).toHaveLength(sent)
+    expect({ responses: response.mock.calls.length, canPass: greStore.canPass }).toEqual({
+      responses: 0,
+      canPass: true,
+    })
+  } finally {
+    response.mockRestore()
+    room.dispose()
+  }
+})
 
 test('a guest tells of each wait for a seat, each try for a direct route and the route of a game', async () => {
   const room = await guestRoom()
