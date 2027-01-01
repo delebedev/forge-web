@@ -8,33 +8,15 @@
 .phaseRail[data-taking='true'][data-seat='self']::before { content: 'Your turn' / ''; color: var(--accent); }
 .phaseRail[data-taking='true'][data-spectating='true']::before { content: 'Far side' / ''; }
 .phaseRail[data-taking='true'][data-spectating='true'][data-seat='self']::before { content: 'Near side' / ''; }
-.phase { position: relative; }
 /* A track: phases already played keep a filled rule, the current one a marker. */
-.phase summary, .readOnly { position: relative; display: block; padding: 9px 12px 11px; border-bottom: 2px solid #efeee81f; color: var(--muted); }
-.phase summary { cursor: pointer; list-style: none; }
-.phase summary::-webkit-details-marker { display: none; }
-.phase summary:hover, .phase[open] summary { color: var(--ink); background: #efeee808; }
+.readOnly { position: relative; display: block; padding: 9px 12px 11px; border-bottom: 2px solid #efeee81f; color: var(--muted); }
 .phaseRail [data-state='past'] { border-bottom-color: #eb947c59; }
 .phaseRail .active { color: var(--ink); font-weight: 600; border-bottom-color: var(--accent); }
 .phaseRail .active::before { content: ''; position: absolute; bottom: -5px; left: calc(50% - 4px); width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
-.stop::after { content: ''; position: absolute; top: 3px; left: calc(50% - 2px); width: 4px; height: 4px; border-radius: 50%; background: var(--accent); }
-.stopMenu { position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); width: 300px; padding: 16px; border: 1px solid #efeee830; border-radius: 6px; background: var(--public-bg); box-shadow: 0 8px 30px #0008; color: var(--ink); }
-.stopMenu strong { font-size: 13px; }
-.hint { display: block; margin: 6px 0 14px; color: var(--muted); }
-.stopGrid { display: grid; grid-template-columns: 1fr 60px 60px; gap: 6px; align-items: center; }
-.stopGrid > span { color: var(--muted); font-size: 10px; text-align: center; }
-.stopRow { display: contents; }
-.stopRow button { min-height: 30px; border: 1px solid #efeee820; border-radius: 3px; background: transparent; color: var(--muted); font: inherit; cursor: pointer; }
-.stopRow button[aria-pressed=true] { color: var(--accent); border-color: var(--accent); background: #efeee808; }
-.stopRow button:hover { color: var(--ink); }
 
-/* Phones span the strip across the board above the raised hand and anchor stop
-   menus to the strip, so edge phases keep their menu on screen. */
 @media (max-width: 600px) {
   :global([data-board]) .phaseRail { bottom: calc(var(--phone-dock-h, 0px) + var(--hand-ideal-w) * 1.4 + 22px); max-width: calc(100% - 16px); gap: 0; }
-  :global([data-board]) .phase { position: static; }
-  :global([data-board]) .phase summary, :global([data-board]) .readOnly { padding: 9px 6px; }
-  :global([data-board]) .stopMenu { width: min(300px, calc(100vw - 16px)); box-sizing: border-box; }
+  :global([data-board]) .readOnly { padding: 9px 6px; }
 }
 /* On a phone held sideways the track sits just over the hand's edge. */
 @media (max-height: 500px) and (min-width: 601px) {

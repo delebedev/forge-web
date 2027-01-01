@@ -1,60 +1,15 @@
-import { useEffect, useState } from 'react'
 import { Button } from '@shared/ui/Button'
-import {
-  nearbyOfflineStatus,
-  nearbyOfflineSupported,
-  prepareNearbyOffline,
-  type NearbyOfflineStatus,
-} from '@shared/pwa/nearby-offline'
+import { useOfflineFiles } from '@shared/pwa/use-offline-files'
 import styles from './Table.module.css'
 
 export function PrepareNearby() {
-  const [status, setStatus] = useState<NearbyOfflineStatus>()
-  const [download, setDownload] = useState<'idle' | 'saving' | 'failed'>('idle')
-  useEffect(() => {
-    if (download === 'saving' || !nearbyOfflineSupported()) {
-      return
-    }
-    let latest = 0
-    const check = () => {
-      const turn = ++latest
-      void nearbyOfflineStatus().then((value) => {
-        if (turn === latest) {
-          setStatus(value)
-        }
-      })
-    }
-    const checkWhenVisible = () => {
-      if (document.visibilityState === 'visible') {
-        check()
-      }
-    }
-    check()
-    window.addEventListener('online', check)
-    document.addEventListener('visibilitychange', checkWhenVisible)
-    return () => {
-      latest++
-      window.removeEventListener('online', check)
-      document.removeEventListener('visibilitychange', checkWhenVisible)
-    }
-  }, [download])
-
+  const { status, download, prepare } = useOfflineFiles()
   if (!status || status === 'unavailable') {
     return null
   }
   const ready = status === 'ready'
   const refresh = status === 'refresh-needed'
   const saving = download === 'saving'
-  async function prepare() {
-    setDownload('saving')
-    try {
-      await prepareNearbyOffline()
-      setStatus('ready')
-      setDownload('idle')
-    } catch {
-      setDownload('failed')
-    }
-  }
   return (
     <section className={styles.saved} aria-label="Forge Nearby offline">
       <h2>

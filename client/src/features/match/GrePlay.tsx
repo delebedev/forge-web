@@ -1,3 +1,4 @@
+import { OptionRow } from './board/OptionRow'
 import { useInstallAfterPlay } from '@shared/pwa/install'
 import { ForgeHint } from './ForgeHint'
 import guideStyles from './GameReview.module.css'
@@ -549,6 +550,8 @@ export function GrePlay({
             onZoom={liveMatchMarkers.setZoom}
             commands={commands}
             stops={priorityState.stops}
+            defaultStops={priorityState.defaultStops}
+            onResetStops={(scope) => void priority.resetStops(scope)}
             onStopPassing={
               sessionActive && priorityState.passing ? () => void priority.cancelYield() : undefined
             }
@@ -621,14 +624,13 @@ export function GrePlay({
             extraSettings={
               <>
                 {canReview && (
-                  <button
-                    type="button"
-                    className={cx(styles.reviewMenu, showStrip && styles.compactOnly)}
+                  <OptionRow
+                    className={showStrip ? styles.compactOnly : undefined}
                     data-close-options
                     onClick={() => showReview('menu')}
                   >
                     Review game
-                  </button>
+                  </OptionRow>
                 )}
                 {SaveMoment && interactive && !privateTable && !initialConfig?.privateMatch && (
                   <Suspense fallback={null}>

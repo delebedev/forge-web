@@ -73,7 +73,7 @@ const lifeOf = (scene: Scene, player: 'self' | 'opponent', life: number) =>
   scene.page.locator(`[data-player="${player}"] [data-life="${life}"]`)
 
 async function enableFullControl(scene: Scene) {
-  const menu = button(scene, 'Board options')
+  const menu = button(scene, 'Game menu')
   await press(scene, menu)
   await press(scene, button(scene, 'Full control'))
   await press(scene, menu)

@@ -46,7 +46,7 @@ noise. Outcomes replace other queued sounds. Draw always uses one clip; placemen
 casting and removal rotate through a small set of variants. Sounds never delay
 game input.
 
-Board options contains Sounds, Sound volume and Test sound. The shell mute
+Settings → Sound & board contains Sounds, Sound volume and Test. The shell mute
 button reads the same preference. Preferences persist in the browser. Default
 volume is 35%; a stored preference is retained. Browser audio is unlocked by a
 pointer or keyboard gesture. Events before unlock are dropped, and a delayed

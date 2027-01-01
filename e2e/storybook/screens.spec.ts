@@ -982,7 +982,7 @@ test.describe('Storybook iPad profile', () => {
     await expect(table).toHaveAttribute('data-installed', 'true')
     await expect(status).toHaveCSS('height', `${chrome.status}px`)
     await expect(status).toHaveCSS('backdrop-filter', 'blur(8px)')
-    const options = page.getByRole('button', { name: 'Board options' })
+    const options = page.getByRole('button', { name: 'Game menu' })
     expect((await options.boundingBox())!.y).toBeGreaterThanOrEqual(
       profile.heightOffset + insets.top,
     )

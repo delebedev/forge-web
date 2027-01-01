@@ -585,11 +585,6 @@ export class GreStore {
       viewerSeatId: this.viewerSeatId,
       currentMatchId: this.currentMatchId,
       currentGameType: this.currentGameType,
-      messageTypeFeed: this.messageTypeFeed,
-      lastMessage: this.lastMessage,
-      trafficStats: this.trafficStats,
-      logs: this.logs,
-      errorCount: this.errorCount,
       ...(presentation ? { presentation } : {}),
     }
   }

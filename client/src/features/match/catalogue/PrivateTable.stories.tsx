@@ -250,8 +250,8 @@ export const Log: Story = {
     await userEvent.keyboard('{Escape}')
     await expect(history).toHaveAttribute('aria-expanded', 'false')
     await expect(history).toHaveFocus()
-    await userEvent.click(canvas.getByRole('button', { name: 'Board options' }))
-    const options = canvas.getByRole('group', { name: 'Board options' })
+    await userEvent.click(canvas.getByRole('button', { name: 'Game menu' }))
+    const options = canvas.getByRole('group', { name: 'Game menu' })
     await userEvent.click(within(options).getByRole('button', { name: 'Game log' }))
     const log = await canvas.findByRole('dialog', { name: 'Game log' })
     await expect(log).toHaveTextContent('Ada plays Forest.')
@@ -282,14 +282,19 @@ export const WaitingInCombat: Story = {
     await expect(notice.getBoundingClientRect().bottom).toBeLessThanOrEqual(
       plate(canvasElement, 2)!.getBoundingClientRect().top,
     )
-    // The phase's stop menu opens over the notice, not under it.
-    await userEvent.click(combat)
-    const menu = canvas.getByText('Combat stops').parentElement!
-    const box = menu.getBoundingClientRect()
+    await expect(combat).toHaveAttribute('aria-current', 'step')
+    await userEvent.click(canvas.getByRole('button', { name: 'Game menu' }))
+    await userEvent.click(canvas.getByRole('button', { name: 'Turn stops' }))
+    const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog', {
+      name: 'Turn stops',
+    })
+    const step = within(dialog).getByRole('button', { name: 'After blockers' })
+    const box = step.getBoundingClientRect()
     await expect(
-      menu.contains(document.elementFromPoint(box.left + box.width / 2, box.top + 4)),
+      step.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)),
     ).toBe(true)
-    await userEvent.click(combat)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
+    await expect(notice).toBeVisible()
   },
 }
 

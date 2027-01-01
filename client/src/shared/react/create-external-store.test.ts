@@ -53,11 +53,6 @@ function snapshot(status: string): BoardSnapshot {
     opponentSeatId: 0,
     currentMatchId: '',
     currentGameType: null,
-    messageTypeFeed: [],
-    lastMessage: '',
-    trafficStats: { sentBytes: 0, recvBytes: 0, sentMessages: 0, recvMessages: 0 },
-    logs: [],
-    errorCount: 0,
   }
 }
 

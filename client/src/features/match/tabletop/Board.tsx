@@ -1,14 +1,14 @@
+import { OptionRow } from '../board/OptionRow'
+import { TurnStops } from '../board/TurnStops'
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import { MatchResult, useResultPresentation, type PuzzleOutcome } from './MatchResult'
-import { discordLinkProps } from '@shared/community'
 import {
   FriendOpeningWait,
   useKeptHand,
   waitingForFriendOpening,
 } from '@features/match/board/FriendOpeningWait'
 import { BoardSettings, useBoardView } from '@features/match/board/BoardSettings'
-import { BoardConnectionDetails } from '@features/match/board/BoardConnectionDetails'
 import { GameLogDrawer } from '@features/match/board/GameLogDrawer'
 import { PhaseRail } from '@features/match/board/PhaseRail'
 import { TableNotices } from '@features/match/board/TableNotices'
@@ -48,6 +48,8 @@ export type BoardProps = {
   showOptions?: boolean
   onStopPassing?: () => void
   stops?: Set<string>
+  defaultStops?: ReadonlySet<string>
+  onResetStops?: (scope: 'self' | 'opponent') => void
   fullControl?: boolean
   onToggleStop?: (key: string) => void
   onFullControl?: (enabled: boolean) => void
@@ -131,6 +133,8 @@ export function Board({
   showOptions = true,
   onStopPassing,
   stops,
+  defaultStops,
+  onResetStops,
   fullControl,
   onToggleStop,
   onFullControl,
@@ -198,27 +202,28 @@ export function Board({
     board.turnNumber,
     board.currentMatchId,
   )
+  const [stopsOpen, showStops] = useState(false)
   const phases = (
     <PhaseRail
       seat={yourTurn ? 'self' : 'opponent'}
       taking={!!turn}
       phaseName={phase}
       stepName={step}
-      stops={stops ?? new Set()}
-      interactive={!position && !outcome && !!commands && !!onToggleStop}
       spectating={!interactive}
-      onToggleStop={(key) => onToggleStop?.(key)}
     />
   )
   const control = interactive && !position && !outcome && onFullControl && (
-    <button
+    <OptionRow
       type="button"
       aria-pressed={!!fullControl}
       disabled={!commands}
       onClick={() => onFullControl(!fullControl)}
     >
-      Full control{fullControl ? ' · On' : ''}
-    </button>
+      Full control{' '}
+      <span aria-hidden="true" className={styles.switchState}>
+        {fullControl ? 'On' : 'Off'}
+      </span>
+    </OptionRow>
   )
   const answer = awaitsPeople ? binding : (commands?.binding ?? null)
   const namedAnswer = useMemo(() => nameBinding(answer, snapshot, board), [answer, snapshot, board])
@@ -301,56 +306,12 @@ export function Board({
             {recap.label}
           </button>
         )}
-        {showOptions && onReportBug && (
-          <button
-            className={styles.report}
-            type="button"
-            aria-haspopup="dialog"
-            onClick={onReportBug}
-          >
-            Report a bug
-          </button>
-        )}
         {showOptions && !watchOnly && (
           <BoardSettings
-            links={
+            links={(entry) => (
               <>
-                {extraSettings}
-                {onReportBug && (
-                  <button
-                    className={styles.mobileReport}
-                    data-close-options
-                    type="button"
-                    aria-haspopup="dialog"
-                    onClick={onReportBug}
-                  >
-                    Report a bug
-                  </button>
-                )}
-                {privateTable?.controls}
                 <div className={styles.actions}>
-                  {!replay && onBackToPlay && (
-                    <button data-close-options type="button" onClick={onBackToPlay}>
-                      {context
-                        ? backLabel
-                        : canEndMatch
-                          ? 'End Match'
-                          : board.gameOver || board.connectionClose
-                            ? backLabel
-                            : 'Leave Match'}
-                    </button>
-                  )}
-                  {!replay && canReset && onPlayAgain && !board.gameOver && (
-                    <button data-close-options type="button" onClick={onPlayAgain}>
-                      {playAgainLabel}
-                    </button>
-                  )}
-                  {interactive && recap && recap.label !== 'Stop replay' && (
-                    <button data-close-options type="button" onClick={recap.play}>
-                      {recap.label}
-                    </button>
-                  )}
-                  <button
+                  <OptionRow
                     data-close-options
                     type="button"
                     className={onHistory ? styles.logFallback : undefined}
@@ -358,35 +319,81 @@ export function Board({
                     onClick={() => setGameLogOpen(true)}
                   >
                     Game log
-                  </button>
+                  </OptionRow>
+                  {extraSettings}
+                  {!replay && canReset && onPlayAgain && !board.gameOver && (
+                    <OptionRow data-close-options type="button" onClick={onPlayAgain}>
+                      {playAgainLabel}
+                    </OptionRow>
+                  )}
+                  {interactive && recap && recap.label !== 'Stop replay' && (
+                    <OptionRow data-close-options type="button" onClick={recap.play}>
+                      {recap.label}
+                    </OptionRow>
+                  )}
                   {puzzleResult && canReview && outcome && !inspecting && (
-                    <button type="button" data-close-options onClick={inspectFinalBoard}>
+                    <OptionRow type="button" data-close-options onClick={inspectFinalBoard}>
                       View final board
-                    </button>
+                    </OptionRow>
                   )}
                   {control}
                 </div>
-                {interactive && !position && stops && onToggleStop && (
-                  <details className={styles.stops}>
-                    <summary>Turn stops</summary>
-                    {phases}
-                  </details>
+                {interactive && !position && !outcome && stops && onToggleStop && (
+                  <OptionRow
+                    type="button"
+                    data-close-options
+                    aria-haspopup="dialog"
+                    next
+                    disabled={!commands}
+                    onClick={() => showStops(true)}
+                  >
+                    Turn stops
+                  </OptionRow>
                 )}
-                {interactive && (
-                  <div className={styles.support}>
-                    <BoardConnectionDetails board={board} />
-                    {onReportBug && (
-                      <>
-                        <a {...discordLinkProps('bug-report')}>Discord ↗</a>
-                      </>
-                    )}
-                  </div>
+                <div className={styles.tools}>
+                  {entry}
+                  {onReportBug && (
+                    <OptionRow
+                      className={styles.menuReport}
+                      data-close-options
+                      type="button"
+                      onClick={onReportBug}
+                    >
+                      Report a bug
+                    </OptionRow>
+                  )}
+                </div>
+                {privateTable?.controls && (
+                  <div className={styles.tools}>{privateTable.controls}</div>
                 )}
+                <div className={styles.leave}>
+                  {!replay && onBackToPlay && (
+                    <OptionRow data-close-options type="button" onClick={onBackToPlay}>
+                      {context
+                        ? backLabel
+                        : canEndMatch
+                          ? 'End match'
+                          : board.gameOver || board.connectionClose
+                            ? backLabel
+                            : 'Leave match'}
+                    </OptionRow>
+                  )}
+                </div>
               </>
-            }
+            )}
           />
         )}
       </div>
+      {stopsOpen && interactive && !position && !outcome && stops && onToggleStop && (
+        <TurnStops
+          disabled={!commands}
+          stops={stops}
+          toggle={onToggleStop}
+          defaults={defaultStops}
+          reset={onResetStops}
+          close={() => showStops(false)}
+        />
+      )}
       {gameLogOpen && (
         <GameLogDrawer entries={board.gameLog ?? []} onClose={() => setGameLogOpen(false)} />
       )}

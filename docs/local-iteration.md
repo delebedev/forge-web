@@ -64,7 +64,7 @@ and `bun x vite preview --mode board-review` together. Only the listed puzzles
 are bundled. Use a trusted local network and a dedicated output directory if
 you also build for release. Never publish this preview.
 
-In solo play, open **Board options → Save moment**, optionally describe what
+In solo play, open **Game menu → Save moment**, optionally describe what
 felt wrong, then choose **Save replay**. Copy the link or open it from the
 review page on the same device. The replay opens read-only at the saved
 decision. Step back to see how it happened. It preserves game messages,
@@ -89,7 +89,7 @@ Every card picture, on the board and on every other page, becomes a blank one of
 the same size, so the layout stays as it is. Remove the key to bring the art back.
 In a browser test call `hideCardArt(page)` from `e2e/support/card-art.ts`. Storybook's
 Card art toolbar item is the same switch, and `bun run shots` turns it on unless
-you pass `--art`. **Hide card art** in Board options is a player's setting: it covers
+you pass `--art`. **Show card art** in Settings → Sound & board is a player's setting: it covers
 only the board and rearranges the stack.
 
 ### Edit and troubleshoot

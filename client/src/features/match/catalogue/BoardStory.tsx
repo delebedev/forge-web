@@ -1,4 +1,5 @@
 import '@shell/public-theme.css'
+import { DEFAULT_STOPS as defaults } from '@engine/priority/priority-policy'
 import type { PromptBinding } from '@engine/runtime/prompts/family'
 import { useEffect, useState, type ReactNode } from 'react'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
@@ -42,6 +43,8 @@ export function BoardStory({
   visitor,
   timeline,
 }: BoardStoryProps) {
+  const [stops, setStops] = useState(() => new Set(defaults))
+  const [control, setControl] = useState(fullControl)
   useEffect(() => {
     const previous = boardView.snapshot()
     boardView.setHideCardArt(BOARD_VIEW_DEFAULTS.hideCardArt)
@@ -70,11 +73,29 @@ export function BoardStory({
                 }
               : undefined
           }
-          stops={new Set<string>()}
-          onToggleStop={() => {}}
+          stops={stops}
+          defaultStops={defaults}
+          onResetStops={(scope) =>
+            setStops(
+              (prev) =>
+                new Set([
+                  ...Array.from(prev).filter((k) => !k.startsWith(scope + ':')),
+                  ...Array.from(defaults).filter((k) => k.startsWith(scope + ':')),
+                ]),
+            )
+          }
+          onToggleStop={(key) =>
+            setStops((prev) => {
+              const next = new Set(prev)
+              if (!next.delete(key)) {
+                next.add(key)
+              }
+              return next
+            })
+          }
           onStopPassing={onStopPassing}
-          fullControl={fullControl}
-          onFullControl={() => {}}
+          fullControl={control}
+          onFullControl={setControl}
           outcomeExtra={
             privateTable && (
               <button type="button" data-primary="">

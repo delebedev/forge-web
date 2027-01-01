@@ -108,7 +108,7 @@
 }
 /* Below about 1090px the open menu overlaps the panel, sooner with side safe areas. It lives inside the board, so the whole board comes forward until it closes. */
 @media (max-width: 1199px) {
-  :global(body):has([aria-label='Board options'][aria-expanded='true']) .launchError { z-index: -1; }
+  :global(body):has([aria-label='Game menu'][aria-expanded='true']) .launchError { z-index: -1; }
 }
 .launchError strong { font: 400 32px/1.2 var(--public-display); }
 .launchError p { color: var(--public-muted); line-height: 1.6; }
@@ -155,8 +155,6 @@
   .tabletopShell { border-radius: 18px; }
 }
 .review { background:none; color:var(--public-accent); font:inherit; border:0; cursor:pointer; margin-top:16px; text-decoration: underline; text-underline-offset:4px; }
-.reviewMenu { border:1px solid var(--public-line); padding:11px; background:var(--public-field); color:var(--ink); font:500 14px var(--public-body); border-radius:4px; cursor:pointer }
-.reviewMenu:hover { color:var(--public-accent) }
 @media (min-width:1120px) and (min-height:590px) {
   .compactOnly {display:none !important}
 }

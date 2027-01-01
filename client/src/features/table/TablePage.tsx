@@ -1,3 +1,4 @@
+import { OptionRow } from '@features/match/board/OptionRow'
 import { LoadingStatus } from '@shared/ui/LoadingStatus'
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useBoardSnapshot } from '@engine/runtime/hooks'
@@ -318,9 +319,9 @@ function Game({ view, session, onAsk, returnToPod }: ScreenProps & { returnToPod
     </Button>
   )
   const control = (label: string, act: () => void) => (
-    <button key={label} className={styles.control} data-close-options type="button" onClick={act}>
+    <OptionRow key={label} data-close-options onClick={act}>
       {label}
-    </button>
+    </OptionRow>
   )
   return (
     <TablePeopleContext value={people}>

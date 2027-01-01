@@ -1,21 +1,17 @@
-/**
- * Settings shared by the app menu and the match controls.
- *
- * Everything in here is a durable viewer preference rather than a game action,
- * which is why it lives behind a menu instead of on the table: you set it once
- * and it persists, so it should not hold permanent space on the play surface.
- */
-
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useOfflineFiles } from '@shared/pwa/use-offline-files'
 import { Modal } from '@shared/ui/Modal'
 import { manualTriggerOrder } from '@shared/gameplay-settings'
 import { boardAudio } from './audio'
 import { useSoundPreferences } from './audio-react'
-import { SOUND_DEFAULT_VOLUME, SOUND_VOLUME_STEP } from './sound-cues'
+import { SOUND_VOLUME_STEP } from './sound-cues'
 import { createExternalStore } from '@shared/react/create-external-store'
 import { boardView, PLAYMATS, type BoardViewSnapshot } from './board-view'
 import styles from './BoardSettings.module.css'
 import './playmats.css'
+import { Button } from '@shared/ui/Button'
+import { Segmented } from '@shared/ui/Segmented'
+import { OptionRow } from './OptionRow'
 
 const viewExternal = createExternalStore(boardView)
 
@@ -27,9 +23,12 @@ export function useBoardView(): BoardViewSnapshot {
   )
 }
 
-/** `links`: help links an upright phone lists here instead of in the board's header (BoardSettings.module.css). */
-export function BoardSettings({ links }: { links?: ReactNode } = {}) {
+/** Match commands surround the shared Settings entry. */
+export function BoardSettings({
+  links,
+}: { links?: ReactNode | ((entry: ReactNode) => ReactNode) } = {}) {
   const [open, setOpen] = useState(false)
+  const [panel, showPanel] = useState(false)
   const rootRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
@@ -56,13 +55,18 @@ export function BoardSettings({ links }: { links?: ReactNode } = {}) {
     }
   }, [open])
 
+  const entry = (
+    <OptionRow data-close-options aria-haspopup="dialog" onClick={() => showPanel(true)} next>
+      Settings
+    </OptionRow>
+  )
   return (
     <div className={styles.settings} ref={rootRef}>
       <button
         className={styles.trigger}
-        aria-label="Board options"
+        aria-label="Game menu"
         aria-expanded={open}
-        title="Settings"
+        title="Game menu"
         onClick={() => setOpen((wasOpen) => !wasOpen)}
       >
         <svg
@@ -78,23 +82,27 @@ export function BoardSettings({ links }: { links?: ReactNode } = {}) {
         </svg>
       </button>
 
+      {panel && <Panel close={() => showPanel(false)} />}
       {open && (
-        <div className={styles.menu} role="group" aria-label="Board options">
-          {links && (
-            <div
-              className={styles.links}
-              onClick={(event) => {
-                if ((event.target as Element).closest('[data-close-options],a')) {
-                  rootRef.current?.querySelector('button')?.focus()
-                  setOpen(false)
-                }
-              }}
-            >
-              {links}
-              <div className={styles.rule} />
-            </div>
-          )}
-          <SettingsContent />
+        <div className={styles.menu} role="group" aria-label="Game menu">
+          <div
+            className={styles.links}
+            onClick={(event) => {
+              if ((event.target as Element).closest('[data-close-options],a')) {
+                rootRef.current?.querySelector('button')?.focus()
+                setOpen(false)
+              }
+            }}
+          >
+            {typeof links === 'function' ? (
+              links(entry)
+            ) : (
+              <>
+                {links}
+                {entry}
+              </>
+            )}
+          </div>
         </div>
       )}
     </div>
@@ -113,107 +121,173 @@ export function SettingsButton() {
       >
         Settings
       </button>
-      <Modal title="Settings" maxWidth="440px" open={open} onClose={() => setOpen(false)}>
-        <div className={styles.content}>
-          <SettingsContent />
-        </div>
-      </Modal>
+      {open && <Panel close={() => setOpen(false)} />}
     </>
   )
 }
 
-function SettingsContent() {
+const sections = { sound: 'Sound & board', gameplay: 'Gameplay', device: 'This device' } as const
+function Panel({ close }: { close: () => void }) {
+  const [section, select] = useState<keyof typeof sections>('sound')
   const view = useBoardView()
   const sound = useSoundPreferences()
-  const manual = useSyncExternalStore(
-    manualTriggerOrder.subscribe,
-    manualTriggerOrder.snapshot,
-    manualTriggerOrder.snapshot,
+  const manual = useSyncExternalStore(manualTriggerOrder.subscribe, manualTriggerOrder.snapshot)
+  return (
+    <Modal zIndex={500} title="Settings" compact open onClose={close}>
+      <div className={styles.prefs}>
+        <nav aria-label="Settings sections">
+          <Segmented
+            navigation
+            label="Settings"
+            value={section}
+            options={sections}
+            onChange={select}
+          />
+        </nav>
+        <section key={section}>
+          {section === 'sound' ? (
+            <>
+              <div className={styles.row}>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={!sound.muted}
+                    onChange={() => boardAudio.setMuted(!sound.muted)}
+                  />{' '}
+                  Sounds
+                </label>
+                <input
+                  aria-label="Sound volume"
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={SOUND_VOLUME_STEP}
+                  value={sound.volume}
+                  onChange={(e) => boardAudio.setVolume(+e.currentTarget.value)}
+                />
+                <output>{Math.round(sound.volume * 100)}%</output>
+                <Button
+                  variant="secondary"
+                  size="compact"
+                  disabled={sound.muted || !sound.volume}
+                  onClick={() => {
+                    boardAudio.unlock()
+                    boardAudio.play(['place'])
+                  }}
+                >
+                  Test
+                </Button>
+              </div>
+              <fieldset className="playmat-picker">
+                <legend>Playmat</legend>
+                {PLAYMATS.map((name) => (
+                  <label key={name}>
+                    <input
+                      type="radio"
+                      name="playmat"
+                      checked={view.playmat === name}
+                      onChange={() => boardView.setPlaymat(name)}
+                    />
+                    <span data-playmat={name} />
+                    {name}
+                  </label>
+                ))}
+              </fieldset>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={!view.hideCardArt}
+                  onChange={() => boardView.setHideCardArt(!view.hideCardArt)}
+                />{' '}
+                Show card art
+              </label>
+            </>
+          ) : section === 'gameplay' ? (
+            <>
+              <h3>Triggered abilities</h3>
+              <p>When several abilities trigger together, who chooses their order?</p>
+              <Segmented
+                label="Trigger order"
+                value={manual ? 'me' : 'auto'}
+                options={{ auto: 'Automatic', me: 'I choose' }}
+                onChange={(v) => manualTriggerOrder.set(v === 'me')}
+              />
+              <p>With Full control on, you always choose.</p>
+            </>
+          ) : (
+            <DeviceSettings />
+          )}
+        </section>
+      </div>
+    </Modal>
   )
+}
+
+function DeviceSettings() {
+  const { status, download, prepare } = useOfflineFiles()
+  const saving = download === 'saving'
+  const [saved, setSaved] = useState<string>()
+  useEffect(() => {
+    let open = true
+    void Promise.all([
+      import('@features/decks/browser-decks').then(
+        ({ BrowserDecks }) => new BrowserDecks().list().length,
+      ),
+      import('@engine/runtime/saved-match').then(({ savedMatches }) => savedMatches.hasSave()),
+      import('@features/table/owned-save').then(({ hasSavedTable }) => hasSavedTable()),
+    ])
+      .then(([decks, solo, table]) => {
+        if (open) {
+          setSaved(
+            [
+              decks === 1 ? '1 deck' : decks + ' decks',
+              solo && '1 solo game',
+              table && 'Table access',
+            ]
+              .filter(Boolean)
+              .join(' · '),
+          )
+        }
+      })
+      .catch(() => {
+        if (open) {
+          setSaved('Storage unavailable')
+        }
+      })
+    return () => {
+      open = false
+    }
+  }, [])
   return (
     <>
-      <section aria-label="Gameplay">
-        <h3 className={styles.section}>Gameplay</h3>
-        <label className={styles.option}>
-          <input
-            type="checkbox"
-            checked={manual}
-            onChange={(event) => manualTriggerOrder.set(event.currentTarget.checked)}
-          />
-          <span>Manually order triggered abilities</span>
-        </label>
-        <p className={styles.hint}>
-          When off, the game orders simultaneous triggers. Full Control always lets you choose.
-        </p>
-      </section>
-      <section aria-label="Audio">
-        <h3 className={styles.section}>Audio</h3>
-        <label className={styles.option}>
-          <input
-            type="checkbox"
-            checked={!sound.muted}
-            onChange={(event) => boardAudio.setMuted(!event.currentTarget.checked)}
-          />
-          <span>Sounds</span>
-        </label>
-        <p className={styles.group}>Sound volume · {Math.round(sound.volume * 100)}%</p>
-        <div className={styles.slider}>
-          <input
-            type="range"
-            min={0}
-            max={1}
-            step={SOUND_VOLUME_STEP}
-            value={sound.volume}
-            aria-label="Sound volume"
-            onChange={(event) => boardAudio.setVolume(Number(event.currentTarget.value))}
-          />
-          <button
-            className={styles.reset}
-            onClick={() => boardAudio.setVolume(SOUND_DEFAULT_VOLUME)}
-            disabled={sound.volume === SOUND_DEFAULT_VOLUME}
-          >
-            Reset
-          </button>
+      <h3>Offline play</h3>
+      <p role="status">
+        {!status
+          ? 'Checking this device…'
+          : status === 'unavailable'
+            ? 'Offline play is unavailable in this browser.'
+            : status === 'ready'
+              ? 'Ready on this device.'
+              : status === 'refresh-needed'
+                ? 'Update available. Finish saved games first. Older games may need internet after the update.'
+                : 'Save the game files on this device.'}
+      </p>
+      {status && status !== 'unavailable' && status !== 'ready' && (
+        <div className={styles.row}>
+          <Button size="compact" disabled={saving} onClick={() => void prepare()}>
+            {saving ? 'Downloading…' : status === 'refresh-needed' ? 'Update' : 'Download'}
+          </Button>
+          <small>About 25 MB</small>
         </div>
-        <div className={styles.choices}>
-          <button
-            className={styles.choice}
-            onClick={() => {
-              boardAudio.unlock()
-              boardAudio.play(['place'])
-            }}
-            disabled={sound.muted || sound.volume === 0}
-          >
-            Test sound
-          </button>
-        </div>
-      </section>
-      <section aria-label="Appearance">
-        <h3 className={styles.section}>Appearance</h3>
-        <fieldset className="playmat-picker">
-          <legend>Playmat</legend>
-          {PLAYMATS.map((name) => (
-            <label key={name}>
-              <input
-                type="radio"
-                name="playmat"
-                checked={view.playmat === name}
-                onChange={() => boardView.setPlaymat(name)}
-              />
-              <span data-playmat={name} />
-              {name}
-            </label>
-          ))}
-        </fieldset>
-        <label className={styles.option}>
-          <input
-            type="checkbox"
-            checked={view.hideCardArt}
-            onChange={(event) => boardView.setHideCardArt(event.currentTarget.checked)}
-          />
-          <span>Hide card art</span>
-        </label>
-      </section>
+      )}
+      {download === 'failed' && (
+        <p role="alert">Download failed. Check your connection and free space, then try again.</p>
+      )}
+      <p>Card art and account decks still need internet.</p>
+      <div className={styles.saved}>
+        <b>Saved in this browser</b>
+        <span>{saved ?? 'Checking…'}</span>
+      </div>
     </>
   )
 }

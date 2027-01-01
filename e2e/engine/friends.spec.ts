@@ -204,7 +204,9 @@ test('two friends exchange moves over a server restart without exposing the host
     )
     await expectPrivateHand(guestFrames, 2)
 
+    await button(guest, 'Game menu').click()
     await expect(button(guest, 'Report a bug')).toBeVisible()
+    await button(guest, 'Game menu').click()
     // The host's page alone stores the game: both people's answers, and neither name.
     const matchId = await guest.evaluate(() => window.__greState!()!.matchId)
     const operatorToken = test.info().config.metadata['operatorToken'] as string

@@ -1464,14 +1464,15 @@ void test('visible match cleanup waits for the product Return transition', async
   await page.close()
 })
 
-void test('visible match cleanup leaves the result opened by End Match', async () => {
+void test('visible match cleanup opens Game menu and leaves the result after End match', async () => {
   const page = await browser.newPage()
   try {
     await page.route('http://driver.test/match/constructed', (route) =>
       route.fulfill({
         contentType: 'text/html',
         body: `
-          <button onclick="document.querySelector('dialog').showModal()">End Match</button>
+          <button aria-expanded="false" onclick="this.setAttribute('aria-expanded','true');this.nextElementSibling.hidden=false">Game menu</button>
+          <button hidden onclick="document.querySelector('dialog').showModal()">End match</button>
           <dialog aria-label="Defeat">
             <button onclick="location.href='/play/game'">Back to Play</button>
           </dialog>`,

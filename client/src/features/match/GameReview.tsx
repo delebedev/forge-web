@@ -227,6 +227,8 @@ function ReviewBoard({
           : undefined
       }
       stops={settings?.stops}
+      defaultStops={settings?.defaultStops}
+      onResetStops={priority ? (scope) => void priority.resetStops(scope) : undefined}
       fullControl={settings?.fullControl}
       onToggleStop={priority ? (key) => void priority.toggleStop(key) : undefined}
       onFullControl={priority ? (enabled) => void priority.setFullControl(enabled) : undefined}

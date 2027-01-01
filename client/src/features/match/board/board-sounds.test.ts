@@ -115,7 +115,7 @@ test('metadata, repeated publications, counters, untap and phase changes are sil
   sounds.observe(board())
   const next = board({ gameStateId: 2, presentation: frame(2, ['Draw']) })
   expect(sounds.observe(next).cues).toEqual(['draw'])
-  expect(sounds.observe({ ...next, logs: ['metadata arrived'] }).cues).toEqual([])
+  expect(sounds.observe({ ...next, status: 'metadata arrived' }).cues).toEqual([])
   expect(
     sounds.observe(
       board({
