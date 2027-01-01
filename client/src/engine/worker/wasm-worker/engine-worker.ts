@@ -696,10 +696,6 @@ scope.onmessage = ({ data }) => {
     void preload((data as { release: BrowserRelease }).release)
     return
   }
-  if (message?.type === 'stop-preload') {
-    warming = false
-    return
-  }
   if (message?.type === 'heartbeat') {
     scope.postMessage({ event: 'heartbeat', data: { nonce: message.nonce }, at: performance.now() })
     return

@@ -14,7 +14,8 @@ import type {
   BrowserFailureOperation,
   BrowserFailureStage,
 } from '@shared/observability/analytics'
-import { BrowserDiagnostics } from './browser-diagnostics'
+import { BrowserDiagnostics, BrowserEngineFailure } from './browser-diagnostics'
+export { BrowserEngineFailure } from './browser-diagnostics'
 import { currentBrowserPreflight, reportUnsupportedBrowser } from './browser-support'
 import { parseGreCardMeta } from '../runtime/gre-card-meta'
 import { BrowserCommandTracker } from './browser-command-tracker'
@@ -28,6 +29,7 @@ import { browserWarmupState, createBrowserWorker, takePreloadedWorker } from './
 import { EngineTape, type EngineCopy } from './engine-tape'
 import {
   ENGINE_RUNTIME,
+  assetWaitState,
   injectedWorkerRelease,
   selectEngineRuntime,
   type EngineRuntimeSelection,
@@ -42,16 +44,6 @@ import {
 function streamPosition(answer: unknown): number | undefined {
   const position = Number(answer)
   return Number.isSafeInteger(position) && position >= 0 ? position : undefined
-}
-
-export class BrowserEngineFailure extends Error {
-  readonly diagnostic: BrowserFailureDiagnostic
-
-  constructor(message: string, diagnostic: BrowserFailureDiagnostic, options?: ErrorOptions) {
-    super(message, options)
-    this.name = 'BrowserEngineFailure'
-    this.diagnostic = diagnostic
-  }
 }
 
 const MAX_MATCHES_PER_WORKER = 5
@@ -92,6 +84,7 @@ export class BrowserEngine implements BrowserMatchHost {
   private readonly workerFactory: (url: string) => Worker
   private readonly onEvent: (event: BrowserEngineEvent) => void
   private readonly policy: Required<Omit<BrowserEnginePolicy, 'initializationTimeoutMs'>>
+  private assetWait?: BrowserEngineEvent
   private readonly commands: BrowserCommandTracker
   private readonly history = new BrowserDiagnostics()
   private failureCapture: Promise<void> | null = null
@@ -585,6 +578,9 @@ export class BrowserEngine implements BrowserMatchHost {
       this.initialization = null
       this.failure = null
     }
+    if (this.assetWait) {
+      this.onEvent(this.assetWait)
+    }
     await this.initialize()
     this.assertAvailable()
   }
@@ -718,6 +714,7 @@ export class BrowserEngine implements BrowserMatchHost {
   }
 
   private destroyWorker(error: Error): void {
+    this.assetWait = undefined
     this.stopHeartbeat()
     this.currentSource?.stop()
     this.currentSource = null
@@ -868,6 +865,9 @@ export class BrowserEngine implements BrowserMatchHost {
       // A required asset got a retryable answer. Its next request gets an idle window, not
       // an exemption from the initialization ceiling.
       this.commands.downloadProgress()
+    }
+    if (data.event === 'asset-wait') {
+      this.assetWait = assetWaitState(data.data) === 'waiting' ? data : undefined
     }
     if (data.event === 'module-verified') {
       this.moduleVerifiedAt = Date.now()

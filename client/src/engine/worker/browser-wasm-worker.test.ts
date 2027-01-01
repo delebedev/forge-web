@@ -66,7 +66,17 @@ type Fixture = {
     path: string,
     request: number,
     cache?: RequestCache,
-  ) => 'drop' | 'stall' | 'refuse' | 'late' | 'pause' | 'dead' | 'bad-cache' | number | undefined
+  ) =>
+    | 'drop'
+    | 'stall'
+    | 'refuse'
+    | 'late'
+    | 'very-late'
+    | 'pause'
+    | 'dead'
+    | 'bad-cache'
+    | number
+    | undefined
   /** The loader never settles, as a browser that compiles the module far too slowly. */
   compileHangs?: boolean
   /** The loader settles only after the worker's second compile tick, as a slow compile. */
@@ -228,9 +238,10 @@ async function wasmWorker(options: Fixture = {}) {
       }
       const waitForAbort = (abort: () => void) =>
         init?.signal?.addEventListener('abort', abort, { once: true })
-      if (failure === 'late' || failure === 'dead') {
+      if (failure === 'late' || failure === 'very-late' || failure === 'dead') {
         await new Promise<void>((resolve, reject) => {
-          const timer = failure === 'late' ? setTimeout(resolve, 18) : undefined
+          const timer =
+            failure !== 'dead' ? setTimeout(resolve, failure === 'late' ? 18 : 60) : undefined
           waitForAbort(() => {
             clearTimeout(timer)
             reject(new DOMException('The operation was aborted.', 'AbortError'))
@@ -1049,16 +1060,27 @@ for (const [network, state, received] of [
   })
 }
 
-test('initialization takes over a preload even after setup stopped scheduling work', async () => {
+test('initialization takes over the preload already in flight', async () => {
   const worker = await wasmWorker({
     network: (path) => (path === archivePath ? 'late' : undefined),
   })
   void worker.preload()
   await Promise.resolve()
   expect(worker.requests[archivePath]).toBe(1)
-  worker.send({ type: 'stop-preload' })
   expect((await worker.initialize())?.result).toBe('catalog-1')
   expect(worker.requests[archivePath]).toBe(1)
+})
+
+test('starting partway through a quiet preload keeps its request and gets a fresh idle window', async () => {
+  const worker = await wasmWorker({
+    network: (path) => (path === archivePath ? 'very-late' : undefined),
+  })
+  void worker.preload()
+  // On the scaled test clock the file answers at 60 s, after the preload's 50 s deadline.
+  await new Promise((resolve) => setTimeout(resolve, 30))
+  expect((await worker.initialize())?.result).toBe('catalog-1')
+  expect(worker.requests[archivePath]).toBe(1)
+  expect(waits(worker)).toEqual([{ state: 'waiting' }, { state: 'resumed' }])
 })
 
 test('initialization takes verified preload bytes even without HTTP cache', async () => {

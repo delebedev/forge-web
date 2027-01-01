@@ -5,7 +5,7 @@ import {
   type PodState,
   type PodView,
 } from '@contract/pod-wire'
-import { BrowserEngine, BrowserEngineFailure } from '@engine/worker/browser-engine'
+import { type BrowserEngine, BrowserEngineFailure } from '@engine/worker/browser-engine'
 import { sha256Hex } from '@engine/worker/release-asset'
 import { newSeed } from '@features/limited/course'
 
@@ -27,7 +27,7 @@ export class PodHost {
 
   private readonly create: () => Engine
 
-  constructor(create: () => Engine = () => new BrowserEngine(() => {})) {
+  constructor(create: () => Engine) {
     this.create = create
   }
 

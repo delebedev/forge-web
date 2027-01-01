@@ -38,6 +38,8 @@ type Download = {
   promise: Promise<Uint8Array<ArrayBuffer>>
   loaded: number
   waiting: boolean
+  networkRetries: number
+  renewDeadline?: () => void
   watch?: Watch
 }
 
@@ -71,10 +73,15 @@ export class ReleaseDownloads {
     }
     let download = this.inFlight.get(asset.url)
     if (!download) {
-      download = { loaded: 0, waiting: false, promise: this.download(asset) }
+      download = { loaded: 0, waiting: false, networkRetries: 0, promise: this.download(asset) }
       this.inFlight.set(asset.url, download)
     }
     if (watch) {
+      if (!download.watch) {
+        // A speculative request is still useful, but it cannot spend the player's start budget.
+        download.networkRetries = 0
+        download.renewDeadline?.()
+      }
       download.watch = watch
       if (download.loaded) {
         watch.bytes?.(download.loaded)
@@ -101,7 +108,6 @@ export class ReleaseDownloads {
     const download = this.inFlight.get(asset.url)!
     let cache: RequestCache = 'default'
     let retries = 0
-    let networkRetries = 0
     try {
       for (;;) {
         try {
@@ -115,7 +121,7 @@ export class ReleaseDownloads {
             throw error
           }
           const integrity = error.kind === 'integrity' || error.kind === 'decode'
-          if (integrity ? cache === 'reload' : networkRetries >= RETRY_DELAYS_MS.length) {
+          if (integrity ? cache === 'reload' : download.networkRetries >= RETRY_DELAYS_MS.length) {
             throw error
           }
           if (error.kind === 'http' && !RETRYABLE_STATUSES.includes(error.status!)) {
@@ -128,7 +134,7 @@ export class ReleaseDownloads {
             // A reload bypasses the HTTP cache and replaces its entry on success.
             cache = 'reload'
           } else {
-            const delay = RETRY_DELAYS_MS[networkRetries++]
+            const delay = RETRY_DELAYS_MS[download.networkRetries++]
             await new Promise((resolve) => setTimeout(resolve, delay))
           }
         }
@@ -149,17 +155,21 @@ export class ReleaseDownloads {
     let deadline: ReturnType<typeof setTimeout> | undefined
     let silence: Silence | undefined
     download.loaded = 0
-    const wait = () => {
-      clearTimeout(slow)
+    const renewDeadline = () => {
       clearTimeout(deadline)
-      slow = setTimeout(() => {
-        download.waiting = true
-        download.watch?.wait('waiting')
-      }, ASSET_SLOW_MS)
       deadline = setTimeout(() => {
         silence = download.loaded ? 'body' : 'first-byte'
         abort.abort()
       }, ASSET_DEAD_MS)
+    }
+    download.renewDeadline = renewDeadline
+    const wait = () => {
+      clearTimeout(slow)
+      slow = setTimeout(() => {
+        download.waiting = true
+        download.watch?.wait('waiting')
+      }, ASSET_SLOW_MS)
+      renewDeadline()
     }
     const resumed = () => {
       if (download.waiting) {
@@ -219,6 +229,7 @@ export class ReleaseDownloads {
     } finally {
       clearTimeout(slow)
       clearTimeout(deadline)
+      delete download.renewDeadline
       resumed()
     }
   }

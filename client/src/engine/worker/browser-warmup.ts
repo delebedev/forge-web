@@ -11,8 +11,8 @@ type Preload = {
   worker: Worker
   releaseId: string
   online?: BrowserEngineEvent
-  claimed: boolean
-  stopSpeculating: () => void
+  attachSetup: (signal: AbortSignal) => void
+  detachSetup: () => void
 }
 
 let preload: Preload | undefined
@@ -27,11 +27,15 @@ export function browserWarmupState(): Warmup {
 }
 
 export async function warmBrowserRelease(signal: AbortSignal): Promise<void> {
-  if (preload || warmup.status === 'complete') {
+  if (!preload && warmup.status === 'complete') {
     return
   }
   const release = await getBrowserRelease()
-  if (preload || signal.aborted) {
+  if (signal.aborted) {
+    return
+  }
+  if (preload) {
+    preload.attachSetup(signal)
     return
   }
   const path = selectEngineRuntime(release)?.entry.worker
@@ -41,34 +45,39 @@ export async function warmBrowserRelease(signal: AbortSignal): Promise<void> {
   }
   const started = performance.now()
   const worker = createBrowserWorker(asset.url)
-  // A cancelled setup stops scheduling speculative work, but does not cut off a request the
-  // game might need. Keep verified bodies until the player starts or leaves setup.
-  const stop = () => {
-    worker.postMessage({ type: 'stop-preload' })
+  let limit: ReturnType<typeof setTimeout> | undefined
+  let setup: AbortSignal | undefined
+  const leaveSetup = () => {
     clearTimeout(limit)
     limit = setTimeout(retire, HANDOFF_MS)
   }
-  const stopSpeculating = () => {
+  const detachSetup = () => {
     clearTimeout(limit)
-    signal.removeEventListener('abort', stop)
+    setup?.removeEventListener('abort', leaveSetup)
+  }
+  const attachSetup = (next: AbortSignal) => {
+    detachSetup()
+    setup = next
+    setup.addEventListener('abort', leaveSetup, { once: true })
+    if (!candidate.online) {
+      limit = setTimeout(failed, ENGINE_RUNTIME.initializationTimeoutMs)
+    }
   }
   const candidate: Preload = {
     worker,
     releaseId: release.releaseId,
-    claimed: false,
-    stopSpeculating,
+    attachSetup,
+    detachSetup,
   }
   const detach = () => {
     worker.removeEventListener('message', receive)
     worker.removeEventListener('error', failed)
   }
   const retire = () => {
-    stopSpeculating()
+    detachSetup()
     detach()
-    if (!candidate.claimed) {
-      worker.terminate()
-    }
     if (preload === candidate) {
+      worker.terminate()
       preload = undefined
     }
   }
@@ -79,7 +88,7 @@ export async function warmBrowserRelease(signal: AbortSignal): Promise<void> {
   const receive = ({ data }: MessageEvent<BrowserEngineEvent>) => {
     if (data.event === 'worker-online') {
       candidate.online = data
-      if (!signal.aborted) {
+      if (!setup?.aborted) {
         clearTimeout(limit)
       }
     } else if (data.event === 'preload-result') {
@@ -88,11 +97,10 @@ export async function warmBrowserRelease(signal: AbortSignal): Promise<void> {
       detach()
     }
   }
-  let limit = setTimeout(failed, ENGINE_RUNTIME.initializationTimeoutMs)
   preload = candidate
   worker.addEventListener('message', receive)
   worker.addEventListener('error', failed)
-  signal.addEventListener('abort', stop, { once: true })
+  attachSetup(signal)
   worker.postMessage({ type: 'preload', release })
 }
 
@@ -103,7 +111,6 @@ export function takePreloadedWorker(releaseId: string): Preload | undefined {
     return undefined
   }
   preload = undefined
-  candidate.claimed = true
-  candidate.stopSpeculating()
+  candidate.detachSetup()
   return candidate
 }
