@@ -5,6 +5,7 @@ import { liveMatchMarkers, type LiveMatchMarkers } from '@engine/runtime/browser
 import { greStore } from '@engine/runtime/gre-store'
 import { attemptVisibility } from '@engine/runtime/page-visibility'
 import { deckFormatFor, type TableFormat } from '@contract/table-wire'
+import type { AnswerIssue } from './guest-answers'
 import {
   ANALYTICS_RELEASE,
   statsId,
@@ -117,6 +118,10 @@ export class TablePageNote {
     if (this.context?.tableRole === 'guest') {
       this.trace?.interrupted()
     }
+  }
+
+  answerIssue(issue: AnswerIssue, waitMs?: number) {
+    this.trace?.answerIssue(issue, waitMs)
   }
 
   changed = (): void => {

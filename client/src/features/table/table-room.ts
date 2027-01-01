@@ -80,7 +80,11 @@ export class TableRoom implements TableSession {
       this.pageNote.changed,
       (downloadWaiting) => this.update({ downloadWaiting }),
     )
-    this.guest = new TableGuest(send)
+    this.guest = new TableGuest(
+      send,
+      () => this.link.rejoin(),
+      (issue, waitMs) => this.pageNote.answerIssue(issue, waitMs),
+    )
     // A result the relay has not heard still belongs to the game it ended.
     this.link = new Link(
       code,
@@ -363,6 +367,7 @@ export class TableRoom implements TableSession {
   /** The host's own board says when the game is over, and who won. */
   private watchGame(): void {
     if (greStore.gameOver || (this.guest.game && greStore.viewerOut)) {
+      this.guest.unanswered()
       this.pageNote.stop()
     }
     const { game } = this.host
@@ -501,6 +506,7 @@ export class TableRoom implements TableSession {
   }
 
   private disconnect(pagehide = false): void {
+    this.guest.unanswered()
     this.pageNote.stop(pagehide ? 'pagehide' : undefined)
     clearTimeout(this.finalBoard)
     this.stopWatching?.()

@@ -23,6 +23,7 @@ async function chooseDeck(page: Page, land: string) {
 
 function readGuestFrames(guest: Page) {
   const frames: Uint8Array[] = []
+  const receipts: number[] = []
   guest.on('websocket', (socket) => {
     if (new URL(socket.url()).pathname === FORWARD_SOCKET) {
       socket.on('framereceived', ({ payload }) => {
@@ -34,12 +35,14 @@ function readGuestFrames(guest: Page) {
           const { packet } = readTablePacket(data.slice().buffer)
           if (packet.kind === 'frame') {
             frames.push(packet.bytes)
+          } else if (packet.kind === 'receipt') {
+            receipts.push(packet.answer)
           }
         }
       })
     }
   })
-  return frames
+  return { frames, receipts }
 }
 
 async function expectPrivateHand(frames: readonly Uint8Array[], guestSeat: number) {
@@ -102,7 +105,7 @@ test('two friends exchange moves over a server restart without exposing the host
   await host.route(REPLAY_UPLOAD, (route) => (uploads++ ? route.continue() : route.abort()))
   try {
     const guest = await guestContext.newPage()
-    const guestFrames = readGuestFrames(guest)
+    const { frames: guestFrames, receipts } = readGuestFrames(guest)
     const guestUploads: string[] = []
     guest.on('request', (request) => {
       if (REPLAY_UPLOAD.test(request.url())) {
@@ -181,6 +184,7 @@ test('two friends exchange moves over a server restart without exposing the host
     restartServer()
     await expect.poll(() => guestFrames.length, { timeout: 30_000 }).toBeGreaterThan(received)
     await button(guest, 'Keep hand').click()
+    await expect.poll(() => receipts.length).toBeGreaterThan(0)
     await hostKeeps
     await expect(handZone(host).and(host.locator('[data-card="Forest"]'))).toHaveCount(7)
     await expect(handZone(guest).and(guest.locator('[data-card="Forest"]'))).toHaveCount(7)

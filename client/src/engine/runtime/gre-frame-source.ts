@@ -48,7 +48,8 @@ export interface GreFrameSource {
   start(sink: GreFrameSink): void
   stop(): void
   readonly isOpen: boolean
-  send(bytes: Uint8Array): void
+  /** False means the transport refused locally. Answers may request delivery confirmation. */
+  send(bytes: Uint8Array, answer?: boolean): void | false
   /**
    * Whether anything reaches a peer when `send` is called.
    *

@@ -6,6 +6,7 @@ import type { CardMeta } from '@engine/state/gre-view-types'
 import { deckFormatFor, type TablePeer } from '@contract/table-wire'
 import { localStore } from '@shared/browser-storage'
 import type { TablePacket } from './table-link'
+import { GuestAnswers, type AnswerIssue } from './guest-answers'
 
 const HOST_SEAT = 1
 const CATALOG_PAGE = 80
@@ -16,15 +17,22 @@ const CHECK_WAIT_MS = 90_000
 const COUNTED_KEY = 'forge-table-counted'
 
 export class TableGuest {
-  private readonly send: (packet: TablePacket) => void
+  private readonly send: (packet: TablePacket) => boolean
+  private readonly answers: GuestAnswers
   private source?: RemoteMatchSource
+  private held = true
   private request = 0
   private waiting = new Map<number, (answer: unknown) => void>()
   /** The game this page is in; 0 for none. */
   game = 0
 
-  constructor(send: (seat: number, packet: TablePacket) => void) {
+  constructor(
+    send: (seat: number, packet: TablePacket) => boolean,
+    rejoin: () => void,
+    answerIssue: (issue: AnswerIssue, waitMs?: number) => void,
+  ) {
     this.send = (packet) => send(HOST_SEAT, packet)
+    this.answers = new GuestAnswers(rejoin, answerIssue)
   }
 
   private ask(packet: (id: number) => TablePacket, wait: number): Promise<unknown> {
@@ -48,15 +56,25 @@ export class TableGuest {
   }
 
   join(
-    { game, player, format, matchId }: Extract<TablePeer, { kind: 'play' }>,
+    { game, player, format, matchId, receipts }: Extract<TablePeer, { kind: 'play' }>,
     attemptId: string,
   ): void {
     this.reset()
     this.game = game
+    this.held = false
     const seat = `${matchId}:${player}`
     const counted = localStore.getItem(COUNTED_KEY) === seat
     localStore.setItem(COUNTED_KEY, seat)
-    const source = new RemoteMatchSource((bytes) => this.send({ kind: 'frame', game, bytes }))
+    const source = new RemoteMatchSource((bytes, answer) => {
+      if (answer) {
+        return this.answers.send(
+          !!receipts,
+          (id) =>
+            !this.held && this.send({ kind: 'frame', game, bytes, ...(id && { answer: id }) }),
+        )
+      }
+      return this.send({ kind: 'frame', game, bytes }) ? undefined : false
+    })
     this.source = source
     greStore.connectSource(source, {
       matchId,
@@ -86,6 +104,11 @@ export class TableGuest {
 
   receive(packet: TablePacket): void {
     switch (packet.kind) {
+      case 'receipt':
+        if (packet.game === this.game) {
+          this.answers.received(packet.answer)
+        }
+        break
       case 'frame':
         if (packet.game === this.game) {
           this.source?.receiveFrame(packet.bytes)
@@ -101,6 +124,8 @@ export class TableGuest {
 
   /** The host's page or this one lost its connection, and what was asked over it. */
   unanswered(): void {
+    this.held = true
+    this.answers.interrupted()
     for (const answer of [...this.waiting.values()]) {
       answer(null)
     }

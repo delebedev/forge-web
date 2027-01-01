@@ -63,8 +63,9 @@ class Socket {
     game: number,
     matchId = 'browser-01234567-89ab-4def-8123-456789abcdef',
     format: TableState['format'] = 'constructed',
+    receipts?: true,
   ) {
-    const packet = { kind: 'play', game, player: 2, format, matchId } as const
+    const packet = { kind: 'play', game, player: 2, format, matchId, receipts } as const
     this.onmessage?.({ data: tablePacketBytes(HOST, packet).buffer })
   }
   drop(reason?: TableCloseReason) {
@@ -700,7 +701,7 @@ test('both real board sources share just the diagnostic game reference and a rem
     room.dispose()
     open()
     Socket.last.say(table(GUEST, 'playing'))
-    Socket.last.play(1, id)
+    Socket.last.play(1, id, 'constructed', true)
     await settle()
     const boards = () =>
       trace.mock.calls
@@ -721,6 +722,7 @@ test('both real board sources share just the diagnostic game reference and a rem
     })
     expect(guest!['page_ref']).not.toBe(host!['page_ref'])
     expect(JSON.stringify(trace.mock.calls)).not.toContain(id)
+    await greStore.concede()
     Socket.last.drop()
     await later()
     Socket.last.say(table(GUEST, 'playing'))
@@ -735,7 +737,9 @@ test('both real board sources share just the diagnostic game reference and a rem
       stage: 'returned',
       page_ref: guest!['page_ref'],
       seq: 3,
+      answer_issue: 'unconfirmed',
     })
+    expect((trace.mock.calls.at(-1)?.[0] as Record<string, unknown>)['answer_wait_ms']).toBeNumber()
     expect((trace.mock.calls.at(-1)?.[0] as Record<string, unknown>)['recovery_ms']).toBeNumber()
     Socket.last.play(1, id)
     hand(GUEST)

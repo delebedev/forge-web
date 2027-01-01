@@ -375,6 +375,30 @@ test('the host scopes a catalog request to the guest player even when the seat d
   expect(to(socket, 3).at(-1)).toEqual({ kind: 'cards', id: 1, cards: {} })
 })
 
+test('the host confirms only current attached answers, before engine work', async () => {
+  const { socket, engine } = await hosting()
+  const bytes = new Uint8Array([7])
+  socket.pass(3, { kind: 'frame', game: 2, answer: 1, bytes })
+  expect(engine.received).toEqual([])
+  expect(to(socket, 3).map(({ kind }) => kind)).toEqual(['play'])
+
+  const send = socket.send.bind(socket)
+  const checked = spyOn(socket, 'send').mockImplementation((data) => {
+    expect(engine.received).toEqual([])
+    send(data)
+  })
+  try {
+    socket.pass(3, { kind: 'frame', game: 1, answer: 2, bytes })
+    expect(to(socket, 3).at(-1)).toEqual({ kind: 'receipt', game: 1, answer: 2 })
+    expect(engine.received).toEqual([{ player: 2, bytes }])
+  } finally {
+    checked.mockRestore()
+  }
+  socket.pass(3, { kind: 'frame', game: 1, bytes })
+  expect(to(socket, 3).filter(({ kind }) => kind === 'receipt')).toHaveLength(1)
+  expect(engine.received).toHaveLength(2)
+})
+
 test('a guest records nothing', async () => {
   room = new TableRoom('g'.repeat(32))
   room.open()

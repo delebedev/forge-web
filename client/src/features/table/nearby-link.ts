@@ -170,10 +170,7 @@ export class NearbyLink {
         } else if (reason) {
           this.on.over(reason)
         } else {
-          this.detach(peer)
-          this.relay.close()
-          this.on.retrying(false)
-          this.relay.open()
+          this.rejoin()
         }
       },
     })
@@ -209,6 +206,15 @@ export class NearbyLink {
 
   send(peer: number, data: Uint8Array<ArrayBuffer>) {
     return this.routes.get(peer)?.send(data) ?? false
+  }
+
+  rejoin() {
+    if (!this.host && !this.leaving) {
+      this.detach(FORWARD_HOST)
+      this.relay.close()
+      this.on.retrying(false)
+      this.relay.open()
+    }
   }
 
   /** The page has detached. Finish any switch and wait for the host to release this seat.

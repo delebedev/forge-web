@@ -48,6 +48,7 @@ export class GameTrace {
   private longest = 0
   private frame?: number
   private stalled = false
+  private answer?: Pick<TableTraceMessage, 'answer_issue' | 'answer_wait_ms'>
 
   constructor(context: Context, board: Board, identity = context.matchId) {
     this.context = context
@@ -66,6 +67,13 @@ export class GameTrace {
     this.state = 'offline'
     this.disconnected = performance.now()
     this.tell('interrupted')
+  }
+
+  answerIssue(issue: NonNullable<TableTraceMessage['answer_issue']>, waitMs?: number) {
+    this.answer = {
+      answer_issue: issue,
+      answer_wait_ms: waitMs === undefined ? undefined : ms(waitMs),
+    }
   }
 
   rejoining(matchId = this.matchId) {
@@ -159,6 +167,7 @@ export class GameTrace {
       samples: Math.min(100000, this.samples),
       frame_delay_ms: this.samples ? this.longest : undefined,
       recovery_ms,
+      ...this.answer,
     }
     void this.ids
       .then((ids) => {

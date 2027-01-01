@@ -373,12 +373,14 @@ export class OwnedLink {
     }
   }
 
-  send(seat: number, packet: TablePacket) {
-    if (this.host) {
-      this.host.send(seat, packet)
-    } else {
-      this.link?.send(FORWARD_HOST, tablePacketBytes(HOST_SEAT, packet))
-    }
+  send(seat: number, packet: TablePacket): boolean {
+    return this.host
+      ? this.host.send(seat, packet)
+      : (this.link?.send(FORWARD_HOST, tablePacketBytes(HOST_SEAT, packet)) ?? false)
+  }
+
+  rejoin() {
+    this.link?.rejoin()
   }
 
   private end(reason: TableLinkEnd) {
