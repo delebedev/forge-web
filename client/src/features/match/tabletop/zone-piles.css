@@ -81,6 +81,8 @@
     .pile-stock b {font-size:11px; padding:2px 3px}
     [data-empty] .pile-stock svg {width:16px}
   }
+}
+
   /* The near and far markers face each other across the left edge. */
   .effect-pins {
     --size:clamp(32px,5dvh,44px);
@@ -108,6 +110,7 @@
     span {clip-path:polygon(0 0,100% 0,100% 68%,83% 85%,50% 100%,17% 85%,0 68%);border-radius:6px;background:var(--rim);border:0;padding:2px;box-sizing:border-box;color:var(--mat)}
     img {clip-path:inherit;border-radius:4px}
   }
+@media (min-width:920px) and (min-height:590px) {
   #game > .zone-piles .effect-pins {position:absolute; left:4px; right:4px}
   #own-piles .effect-pins {bottom:100%}
   #enemy-piles .effect-pins {top:100%}

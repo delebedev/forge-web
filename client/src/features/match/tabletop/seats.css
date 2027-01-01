@@ -270,6 +270,32 @@
     }
   }
 
+  &[data-archenemy] .opponent-field:not([data-teammate]) {
+    position: relative;
+    /* Keep the boss's effect pins clear of both battlefield rows. */
+    &:has(.effect-pins) {
+      --pin-rail: clamp(42px, 5dvh, 52px);
+      .score, .creature-lane { margin-left: var(--pin-rail) }
+      .effect-pins {
+        position: absolute;
+        grid-area: 2 / 1 / 4 / 2;
+        inset: 0 auto auto 0;
+        flex-direction: column;
+        max-height: 100%;
+        overflow: hidden auto;
+      }
+    }
+
+    /* Compact boards open piles through the hand button. Keep active effects tappable. */
+    @media (max-width: 919px), (max-height: 589px) {
+      .zone-piles:has(.effect-pins) {
+        display: contents;
+        > button { display: none }
+      }
+      .effect-pins { --size: 40px; z-index: 3 }
+    }
+  }
+
   @media (min-width: 920px) and (min-height: 590px) {
     #opponent-fields:not([hidden]) { display: contents }
     .opponent-field {
@@ -302,23 +328,8 @@
     &[data-archenemy] {
       .opponent-field:not([data-teammate]) {
         width: calc(100% + 2 * var(--rail) - var(--turn-clearance, 0px));
-        position: relative;
         .opponent-heading { grid-template-columns: auto 1fr auto; column-gap: 12px }
         .zones { justify-self: start }
-
-        /* Keep the boss's effect pins clear of both battlefield rows. */
-        &:has(.effect-pins) {
-          --pin-rail: clamp(42px, 5dvh, 52px);
-          .score, .creature-lane { margin-left: var(--pin-rail) }
-          .effect-pins {
-            position: absolute;
-            grid-area: 2 / 1 / 4 / 2;
-            inset: 0 auto auto 0;
-            flex-direction: column;
-            max-height: 100%;
-            overflow: hidden auto;
-          }
-        }
       }
       #near, .creature-lane:has(#blockers) { margin-right: 60% }
       [data-teammate] {
