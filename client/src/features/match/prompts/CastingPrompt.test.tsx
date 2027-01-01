@@ -40,7 +40,7 @@ test('costed casting modes render unavailable state without repeating localized 
           {
             index: 0,
             grpId: 44,
-            label: '+ {1} — Destroy target artifact.',
+            label: 'Destroy target artifact.',
             additionalCost: '{1}',
             available: true,
             selectable: true,
@@ -58,7 +58,7 @@ test('costed casting modes render unavailable state without repeating localized 
           {
             index: 0,
             grpId: 46,
-            label: '+ {1} — Destroy target enchantment.',
+            label: 'Destroy target enchantment.',
             additionalCost: '{1}',
             available: false,
             selectable: false,
@@ -74,7 +74,7 @@ test('costed casting modes render unavailable state without repeating localized 
     <CastingPrompt view={prompt as CastingPromptView} controls={controls} />,
   )
 
-  expect(html.match(/Additional cost \{1\}/g)).toBeNull()
+  expect(html.match(/Additional cost \{1\}/g)).toHaveLength(2)
   expect(html).toContain('Additional cost {3}')
   expect(html).toContain('Destroy target enchantment.</span><small')
   expect(html).toContain('>Unavailable</small>')

@@ -268,10 +268,16 @@ export const RetainedUntapTarget: Story = {
   },
 }
 
-async function openLoyaltyChoice(mount: Mount, rules: string, offered: string) {
+async function openLoyaltyChoice(
+  mount: Mount,
+  printed: [cost: string, text: string][],
+  offered: string,
+) {
+  const rules = printed.map(([cost, text]) => `[${cost}]: ${text}`).join('\n')
   const fixture = createFixture()
   const walker = {
     ...fixture.card('Jace', { type: 'Token Legendary Planeswalker — Jace', rules }),
+    loyaltyAbilities: printed.map(([cost, text], index) => ({ grpId: index + 1, cost, text })),
     counters: [{ type: 7, name: 'Loyalty', count: 2 }],
   }
   const action = fixture.action(`Jace — ${offered}`, {
@@ -298,11 +304,14 @@ export const LoyaltyChoice: Story = {
   play: async ({ mount }) => {
     const choice = await openLoyaltyChoice(
       mount,
-      '[−1]: Surveil 1.\n[−3]: Draw a card.',
+      [
+        ['−1', 'Surveil 1.'],
+        ['−3', 'Draw a card.'],
+      ],
       'Surveil 1. (Look at the top card of your library. You may put it into your graveyard.)',
     )
     await expect(within(choice).getByRole('button', { name: '−1: Surveil 1.' })).toBeEnabled()
-    await expect(within(choice).getByRole('button', { name: /^−3.*Loyalty is 2/ })).toBeDisabled()
+    await expect(within(choice).getByRole('button', { name: /^−3.*Unavailable/ })).toBeDisabled()
   },
 }
 
@@ -315,7 +324,18 @@ export const FourLoyaltyAbilities: Story = {
       'Look at the top card of target player’s library. You may put that card on the bottom of that player’s library.'
     const choice = await openLoyaltyChoice(
       mount,
-      `[+2]: ${look}\n[0]: Draw three cards, then put two cards from your hand on top of your library in any order.\n[−1]: Return target creature to its owner’s hand.\n[−12]: Exile all cards from target player’s library, then that player shuffles their hand into their library.`,
+      [
+        ['+2', look],
+        [
+          '0',
+          'Draw three cards, then put two cards from your hand on top of your library in any order.',
+        ],
+        ['−1', 'Return target creature to its owner’s hand.'],
+        [
+          '−12',
+          'Exile all cards from target player’s library, then that player shuffles their hand into their library.',
+        ],
+      ],
       look,
     )
     const row = choice.querySelector('.cast-versions')!

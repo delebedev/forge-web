@@ -318,7 +318,9 @@ export const Casting: Story = {
       ).toHaveAttribute('aria-live', 'polite')
     } else if (variant === 'multiple modes') {
       await expect(
-        canvas.getByRole('button', { name: '+ {1} — Destroy target enchantment. Unavailable' }),
+        canvas.getByRole('button', {
+          name: 'Destroy target enchantment. Unavailable Additional cost {1}',
+        }),
       ).toBeDisabled()
       const submit = canvas.getByRole('button', { name: 'Submit modes' })
       await expect(submit).toBeEnabled()
@@ -327,7 +329,7 @@ export const Casting: Story = {
       await expect(castingControls.submitModalOptions).toHaveBeenCalledTimes(1)
     } else {
       const option = canvas.getByRole('button', {
-        name: "Blizzard — {0} — Return target creature to its owner's hand.",
+        name: "Blizzard — Return target creature to its owner's hand.",
       })
       await expect(option).toHaveAttribute('data-cto-id', '9')
       await expect(option).toHaveAttribute('data-grp-id', '189134')
@@ -372,7 +374,7 @@ function ResizableModes({ onLegalAction }: Pick<DecisionStoryArgs, 'onLegalActio
       ...option,
       modalOptions: option.modalOptions.map((mode) => ({
         ...mode,
-        rulesText: mode.label,
+        rulesText: mode.rulesText ?? mode.label,
         selected: chosen.includes(mode.index),
       })),
     })),
@@ -1079,7 +1081,7 @@ function ModeComparison({
       modalOptions: option.modalOptions.map((mode, i) => ({
         ...mode,
         weight: repeat ? i + 1 : undefined,
-        rulesText: mode.label,
+        rulesText: mode.rulesText ?? mode.label,
         selected: counts[i]! > 0,
         selectedCount: counts[i]!,
         selectable: !repeat || spent + i + 1 <= 5,

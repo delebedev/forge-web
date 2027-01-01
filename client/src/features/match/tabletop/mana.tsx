@@ -91,6 +91,17 @@ export function offerAttributes({ action, key }: OfferMenu['offers'][number]) {
   }
 }
 
+function showsOnlyOutputGlyph(effect: string | undefined, symbol: string | undefined): boolean {
+  if (!effect || !symbol) {
+    return false
+  }
+  const tokens = manaText(effect).flatMap((part) => (typeof part === 'string' ? [] : part))
+  return (
+    tokens.length > 0 &&
+    tokens.every((token) => typeof token !== 'string' && token.label === symbol)
+  )
+}
+
 // Multiple grants can have identical text. Each ability keeps its own row,
 // each color its original offer key. Never collapse by label or amount.
 export function ManaAbilities({ menu }: { menu: OfferMenu }) {
@@ -104,11 +115,24 @@ export function ManaAbilities({ menu }: { menu: OfferMenu }) {
       groups.set(key, [offer])
     }
   }
+  const color = menu.offers[0]?.action.onlyManaColor
+  const sharedOutput =
+    color !== undefined &&
+    menu.offers.every((offer) => offer.manaColor == null && offer.action.onlyManaColor === color)
+      ? color
+      : undefined
   return (
     <div className="mana-abilities">
       {[...groups].map(([key, row]) => {
         const first = row[0]
         if (first.manaColor == null) {
+          // The engine supplies the output. Only the visible wording compares rendered glyphs.
+          const hideColor =
+            sharedOutput !== undefined &&
+            showsOnlyOutputGlyph(first.action.manaEffectText, symbols[sharedOutput])
+          const title = hideColor
+            ? actionTitle({ ...first.action, onlyManaColor: undefined })
+            : first.title
           return (
             <button
               className="cast-action"
@@ -116,7 +140,9 @@ export function ManaAbilities({ menu }: { menu: OfferMenu }) {
               {...offerAttributes(first)}
               onClick={() => menu.close(first.key)}
             >
-              <Cost text={[first.title, first.cost].filter(Boolean).join(' · ')} />
+              <Cost text={title} />
+              {hideColor && <span className="spoken"> ({manaColorLabel(sharedOutput)})</span>}
+              {first.cost && <Cost text={' · ' + first.cost} />}
             </button>
           )
         }

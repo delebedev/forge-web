@@ -74,9 +74,6 @@ export function createTable() {
         prompt?.message ||
         board.phaseName,
       mulligans,
-      decision === 'select' && prompt?.kind === 'selectN' && prompt.canCancel && !board.actionNotice
-        ? actions.paymentHint()
-        : undefined,
       next.spectator || next.replay,
       next.names,
     )

@@ -28,6 +28,8 @@ data class GreCardMetaDto(
     val mechanicHelp: List<GreMechanicHelpDto> = emptyList(),
     val linkedFaceGrpIds: List<Int> = emptyList(),
     val abilities: Map<Int, GreAbilityMetaDto> = emptyMap(),
+    /** Ordered loyalty abilities printed on this face. */
+    val loyaltyAbilityGrpIds: List<Int> = emptyList(),
 )
 
 @Serializable
@@ -37,4 +39,10 @@ data class GreAbilityMetaDto(
     val manaCost: String? = null,
     val modalChildGrpIds: List<Int> = emptyList(),
     val baseId: Int? = null,
+    val tapsSource: Boolean = false,
+    val otherActivationCost: String? = null,
+    val loyaltyCost: String? = null,
+    val roomName: String? = null,
+    val keywordTitle: String? = null,
+    val modeTitle: String? = null,
 )

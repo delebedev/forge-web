@@ -548,7 +548,8 @@ export function castingBoard(variant: CastingVariant): BoardSnapshot {
             {
               index: 0,
               grpId: 171743,
-              label: '+ {1} — Destroy target artifact.',
+              label: 'Destroy target artifact.',
+              rulesText: 'Destroy target artifact.',
               additionalCost: '{1}',
               available: true,
               selectable: true,
@@ -557,7 +558,8 @@ export function castingBoard(variant: CastingVariant): BoardSnapshot {
             {
               index: 1,
               grpId: 171745,
-              label: '+ {1} — Put a +1/+1 counter on each creature target player controls.',
+              label: 'Put a +1/+1 counter on each creature target player controls.',
+              rulesText: 'Put a +1/+1 counter on each creature target player controls.',
               additionalCost: '{1}',
               available: true,
               selectable: true,
@@ -566,7 +568,8 @@ export function castingBoard(variant: CastingVariant): BoardSnapshot {
             {
               index: 2,
               grpId: 171744,
-              label: '+ {1} — Destroy target enchantment.',
+              label: 'Destroy target enchantment.',
+              rulesText: 'Destroy target enchantment.',
               additionalCost: '{1}',
               available: false,
               selectable: false,
@@ -610,7 +613,9 @@ export function castingBoard(variant: CastingVariant): BoardSnapshot {
           {
             index: 0,
             grpId: 189134,
-            label: "Blizzard — {0} — Return target creature to its owner's hand.",
+            label: "Blizzard — Return target creature to its owner's hand.",
+            title: 'Blizzard',
+            rulesText: "Return target creature to its owner's hand.",
             additionalCost: '{0}',
             available: true,
             selectable: true,
@@ -620,7 +625,10 @@ export function castingBoard(variant: CastingVariant): BoardSnapshot {
             index: 1,
             grpId: 189135,
             label:
-              "Blizzara — {2} — Target creature's owner puts it on their choice of the top or bottom of their library.",
+              "Blizzara — Target creature's owner puts it on their choice of the top or bottom of their library.",
+            title: 'Blizzara',
+            rulesText:
+              "Target creature's owner puts it on their choice of the top or bottom of their library.",
             additionalCost: '{2}',
             available: true,
             selectable: true,
@@ -629,7 +637,9 @@ export function castingBoard(variant: CastingVariant): BoardSnapshot {
           {
             index: 2,
             grpId: 189136,
-            label: "Blizzaga — {5}{U} — Target creature's owner shuffles it into their library.",
+            label: "Blizzaga — Target creature's owner shuffles it into their library.",
+            title: 'Blizzaga',
+            rulesText: "Target creature's owner shuffles it into their library.",
             additionalCost: '{5}{U}',
             available: true,
             selectable: true,
