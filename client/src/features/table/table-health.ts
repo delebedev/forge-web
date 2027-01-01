@@ -56,6 +56,11 @@ export class TableHealth {
   number = 0
   link?: HealthGame['link']
   private game: HealthGame | null = null
+
+  get people() {
+    return this.game?.size?.people
+  }
+
   /** The board's `attemptId`, which joins its messages to this game. */
   attemptId = ''
 

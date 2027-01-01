@@ -29,7 +29,7 @@ const saved = (inputs: Uint8Array[], engineBuild = 'engine-a') =>
   ({ config: { engineBuild }, inputs }) as unknown as SavedMatch
 
 it('the solo copier respects the gate at game start and leaves private games to their host', () => {
-  const on = new GateAnswers<GateName>(new Map([['match_copies_2', { on: true, sent: 'on' }]]))
+  const on = new GateAnswers<GateName>(new Map([['match_copies_3', { on: true, sent: 'on' }]]))
   const next = spyOn(featureGates, 'nextGame').mockReturnValue(on)
   const game = spyOn(featureGates, 'forGame').mockImplementation((id) =>
     id === 'stats-a' ? on : new GateAnswers(),

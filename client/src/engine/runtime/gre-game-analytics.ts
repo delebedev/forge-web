@@ -314,6 +314,7 @@ export class GameAnalytics implements Required<
         durationSec: Math.max(0, Math.round((Date.now() - game.startAt) / 1000)),
         turn: turn > 0 ? turn : undefined,
         puzzle: false,
+        copies: copyFields(game.context.statsId),
       })
     }
   }
@@ -379,7 +380,8 @@ export class GameAnalytics implements Required<
     if (this.tableGame) {
       if (!this.tableGame.acted && actionType !== ActionType.Pass) {
         this.tableGame.acted = true
-        trackGameFirstAction({ ...this.tableGame.context, actionType })
+        const { context } = this.tableGame
+        trackGameFirstAction({ ...context, actionType, gate: copiesGate(context.statsId) })
       }
       return
     }

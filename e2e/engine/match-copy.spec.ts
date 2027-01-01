@@ -16,7 +16,7 @@ const commands = (page: Page) =>
 
 async function watchEngine(page: Page) {
   await page.addInitScript(() => {
-    localStorage.setItem('forge.gate.match_copies_2', 'on')
+    localStorage.setItem('forge.gate.match_copies_3', 'on')
     const seen: Command[] = []
     const workers: Worker[] = []
     Object.assign(window, { engineCommands: seen })
@@ -225,24 +225,38 @@ async function restoreSave(page: Page, stores: string) {
 }
 
 async function newCopy(page: Page, last: { key: string; stamp: number } | null) {
-  await expect
-    .poll(
-      async () => {
-        const now = await storedCopy(page)
-        return now !== null && (now.key !== last?.key || now.stamp !== last.stamp)
-      },
-      { timeout: 30_000 },
+  try {
+    await expect
+      .poll(
+        async () => {
+          const now = await storedCopy(page)
+          return now !== null && (now.key !== last?.key || now.stamp !== last.stamp)
+        },
+        { timeout: 30_000 },
+      )
+      .toBe(true)
+  } catch (error) {
+    // A copy slower than three seconds is the last of its game: say so, if that is why.
+    const copying = await page.evaluate(() => localStorage.getItem('forge:gre:copying'))
+    const made = (await commands(page)).filter(({ type }) => type === 'save-image')
+    console.log(
+      `no new copy: marked "${copying}", this page's copies took ${made.map(({ ms }) => ms ?? '?').join(', ')} ms`,
     )
-    .toBe(true)
+    throw error
+  }
   return (await storedCopy(page))!
 }
 
-async function playToTurn(page: Page, turn: number) {
+/** Returns whether it got there: with `mayEnd`, the game may end first, after at least one answer. */
+async function playToTurn(page: Page, turn: number, mayEnd = false) {
   for (let played = 0; played < 40; played++) {
     const now = await state(page)
+    if (now.gameOver && mayEnd && played > 0) {
+      return false
+    }
     expect(now.gameOver).toBe(false)
     if (now.turn >= turn) {
-      return
+      return true
     }
     await playOne(page)
   }
@@ -370,26 +384,42 @@ test('a match goes on from a copy of its engine, and from its inputs when the co
   expect((await state(page)).diagnostics.errorCount).toBe(0)
 })
 
-/** Drafts, lets the page build the deck, and starts the first game: the other picks are its sideboard. */
-async function startDraftGame(page: Page) {
+/** Opens or drafts a pool, builds a deck, and starts a game: the other cards are its sideboard. */
+async function startLimitedGame(page: Page, mode: 'draft' | 'sealed') {
   const press = (name: string) =>
     page.getByRole('button', { name, exact: true }).click({ timeout: 120_000 })
-  await page.goto('/play/limited?mode=draft')
+  await page.goto(`/play/limited?mode=${mode}`)
   await press('Change set')
   await page.getByRole('textbox', { name: 'Search sets' }).fill('FDN')
   await page.getByRole('button', { name: /FDN.*Foundations/ }).click()
-  await press('Start Draft')
-  await press('Auto-pick draft')
-  await press('Auto-build')
-  const deck = page.getByRole('region', { name: 'Draft deck', exact: true })
+  const name = mode === 'draft' ? 'Draft deck' : 'Sealed deck'
+  const deck = page.getByRole('region', { name, exact: true })
+  if (mode === 'draft') {
+    await press('Start Draft')
+    await press('Auto-pick draft')
+    await press('Auto-build')
+  } else {
+    await press('Open Packs')
+    // Only a draft has a suggested deck: take green cards, and let the page add the lands.
+    await press('Green')
+    for (let count = 1; count <= 10; count++) {
+      await deck
+        .getByRole('button', { name: /^Add (?!Plains|Island|Swamp|Mountain|Forest)/ })
+        .first()
+        .click()
+      await expect(deck.getByText(`${count}/40`, { exact: true })).toBeVisible()
+    }
+    await press('Green')
+    await deck.getByRole('button', { name: /^Fill with lands/ }).click()
+  }
   await expect(deck.getByText('40 cards', { exact: true })).toBeVisible()
   await deck.getByRole('button', { name: 'Play', exact: true }).click()
   await page.getByRole('button', { name: 'Keep hand', exact: true }).waitFor({ timeout: 120_000 })
   await horizon(page)
 }
 
-for (const game of ['duel', 'draft'] as const) {
-  test(`a ${game} goes on from its copy after a reload and after its page was killed`, async ({
+for (const game of ['duel', 'draft', 'sealed', '2 vs 2'] as const) {
+  test(`${game}: a game goes on from its copy after a reload and after its page was killed`, async ({
     page,
   }, info) => {
     test.setTimeout(900_000)
@@ -397,12 +427,16 @@ for (const game of ['duel', 'draft'] as const) {
     await signIn(page, 'match-copy')
     if (game === 'duel') {
       await startGame(page, { format: 'Constructed', seed: 42 }, '')
+    } else if (game === '2 vs 2') {
+      await startGame(page, { format: 'Commander', seed: 42, teams: true }, '')
+      const config = await page.evaluate(() => sessionStorage.getItem('forge:gre:lastMatchConfig'))
+      expect(JSON.parse(config!)).toMatchObject({ twoHeadedGiant: true })
     } else {
-      await startDraftGame(page)
+      await startLimitedGame(page, game)
     }
     await playToTurn(page, 3)
     let copy = await newCopy(page, null)
-    if (game === 'draft') {
+    if (game === 'draft' || game === 'sealed') {
       expect((await state(page)).counts.you.sideboard).toBeGreaterThan(0)
     }
     for (const how of ['reload', 'killed page'] as const) {
@@ -414,7 +448,12 @@ for (const game of ['duel', 'draft'] as const) {
       }
       await playOne(page)
       page = await backFromCopy(page, how, game)
-      await playToTurn(page, (await state(page)).turn + 1)
+      const back = (await state(page)).turn
+      // Nothing comes after the last return, and a drafted deck may lose at any turn.
+      if (!(await playToTurn(page, back + 1, how === 'killed page'))) {
+        console.log(`${game}, ${how}: played on from turn ${back} to the end of the game`)
+        break
+      }
       copy = await newCopy(page, copy)
     }
     await page.screenshot({ path: info.outputPath(`${game}.png`) })

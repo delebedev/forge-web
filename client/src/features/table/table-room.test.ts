@@ -753,22 +753,6 @@ test('a guest who is out no longer has an unfinished page note', () => {
   expect(guestNote()).toBeUndefined()
 })
 
-test("the host's page fixes the feature gates of a table's game before its engine deals", async () => {
-  const engine = new FakeEngine()
-  const dealt: number[] = []
-  const starts = spyOn(featureGates, 'startGame').mockImplementation(() => {
-    dealt.push(engine.people.length)
-  })
-  try {
-    await hosting(engine)
-    expect(starts.mock.calls).toEqual([[expect.stringMatching(/./)]])
-    expect(dealt).toEqual([0])
-    expect(engine.people).toHaveLength(3)
-  } finally {
-    starts.mockRestore()
-  }
-})
-
 test("a guest's page asks for stopped features in the lobby and drops them as a game begins", async () => {
   const check = spyOn(featureGates, 'check')
   const stops = spyOn(featureGates, 'applyStops')

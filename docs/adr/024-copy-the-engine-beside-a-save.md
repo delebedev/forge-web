@@ -153,7 +153,8 @@ Copies ran for a share of the browsers on 31 December 2026 and 1 January 2027, t
   its engine every time; what kept the memory is unknown.
 - **Tablets.** They never ran the check, yet lost 5 of 51 copied games and none of 48 others. Why is unknown.
 
-Not tested: real Safari after it ends a page, sealed, and the host of a friends' table who comes back from a copy.
+Not tested then: real Safari after it ends a page, sealed, 2 vs 2, and the host of a friends' table who comes back from a copy. Sealed and 2 vs 2
+have since joined the [browser test](../local-iteration.md#engine-copies).
 
 ## Costs
 
@@ -182,7 +183,7 @@ The design is for every browser and every kind of game that can run the engine.
 The code that copies, stores and resumes never asks which browser, device or
 game it serves: it tries, and goes on without a copy when something is missing.
 
-Three rules outside it narrow the first rollout:
+Three rules outside it narrow who gets them so far:
 
 | Not yet                   | Why                                                                                                                                                                                               | Where the rule is                                                                                  |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
@@ -190,7 +191,7 @@ Three rules outside it narrow the first rollout:
 | Firefox                   | The engine stands still far too long: 2.6 to 3.4 s a copy in CI, where Chromium took 0.5 to 0.9 s and WebKit 0.7 to 1.5 s, and 5 s on average in the first real game. Why is not known.           | `ALLOWED`, by browser engine                                                                       |
 | Games at a friends' table | A host-owned table keeps a separate multi-seat journal and takes its own copies when enabled. Guests, draft duels and older tables have no local copy. A private game never enters the solo save. | `copiesMatch` in [match-copies.ts](../../client/src/engine/runtime/match-copies.ts)                |
 
-Among the rest, the [feature gate](../feature-gates.md) `match_copies_2` gives
+Among the rest, the [feature gate](../feature-gates.md) `match_copies_3` gives
 copies to a share of the browsers and stops them again. Without a share they are
 off for everybody. A match keeps the answer it started or resumed with.
 

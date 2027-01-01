@@ -20,7 +20,7 @@ const deal: Deal = {
 
 for (const scenario of ['gate stopped', 'copy interrupted', 'resume with copies']) {
   test(`host worker selection after a deck check: ${scenario}`, async () => {
-    const on = new GateAnswers<GateName>(new Map([['match_copies_2', { on: true, sent: 'on' }]]))
+    const on = new GateAnswers<GateName>(new Map([['match_copies_3', { on: true, sent: 'on' }]]))
     const next = spyOn(featureGates, 'nextGame').mockReturnValue(on)
     const resume = scenario !== 'gate stopped'
     const enabled = scenario === 'resume with copies'
@@ -84,6 +84,36 @@ for (const scenario of ['gate stopped', 'copy interrupted', 'resume with copies'
       for (const spy of [next, gate, read, open, connect]) {
         spy.mockRestore()
       }
+    }
+  })
+}
+
+for (const code of ['a'.repeat(40), undefined]) {
+  test(`a table ${code ? 'fixes its gates before the save and the engine' : 'that keeps no game here meets no gate'}`, async () => {
+    const order: unknown[] = []
+    const start = spyOn(featureGates, 'startGame').mockImplementation((game) => {
+      order.push(game)
+    })
+    const open = spyOn(HostJournal, 'open').mockImplementation(async (_code, setup) => {
+      order.push('save')
+      return { setup, close: () => {}, skipCopies: () => {} } as unknown as HostJournal
+    })
+    const host = new TableHost(
+      () => {},
+      () => {},
+      () => {
+        order.push('engine')
+        throw new Error('Stop here')
+      },
+      code,
+    )
+    try {
+      await host.start(deal, 'match', 'current')
+      expect(order).toEqual(code ? ['stats-current', 'save', 'engine'] : [undefined, 'engine'])
+    } finally {
+      host.dispose()
+      start.mockRestore()
+      open.mockRestore()
     }
   })
 }

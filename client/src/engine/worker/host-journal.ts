@@ -220,6 +220,8 @@ export class HostJournal {
   }
 
   send(input: Input, apply: () => Promise<number | undefined>) {
+    // Now, for a copy under way that this input waits for, and again once every frame before it is in.
+    this.copier?.sent()
     return this.schedule(async () => {
       await this.decoding
       this.copier?.sent()

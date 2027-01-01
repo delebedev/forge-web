@@ -32,7 +32,7 @@ function browser(options: { full?: boolean } = {}) {
       let clock = 0
       const requests: { answer: (text: string | null) => void; fail: () => void }[] = []
       const gates = new FeatureGates<'example'>({
-        gates: { example: { removeBy: '2027-01-31' } },
+        gates: { example: { owner: 'somebody', removeBy: '2027-01-31' } },
         allowed: over.allowed === undefined ? {} : { example: () => over.allowed! },
         fetchShares: () =>
           new Promise((resolve, reject) => {
@@ -249,11 +249,11 @@ test.each([
         storage: pageStorage(() => visitor.native),
         device: () => DEVICE,
         smoke: () => false,
-        fetchShares: async () => '{"match_copies_2":100}',
+        fetchShares: async () => '{"match_copies_3":100}',
       })
       gates.start()
       await Bun.sleep(0)
-      expect(gates.isOn('match_copies_2')).toBe(may)
+      expect(gates.isOn('match_copies_3')).toBe(may)
     } finally {
       for (const [name, descriptor] of real) {
         if (descriptor) {

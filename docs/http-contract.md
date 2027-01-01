@@ -10,8 +10,9 @@ running server over HTTP.
 
 Private tables and pods keep their HTTP bodies alongside their socket messages
 in `server/contract/table-wire.ts` and `server/contract/pod-wire.ts` respectively.
-The body of `POST /api/game-health` is in
-`server/contract/game-health.ts`; unlike the others it rejects unknown fields.
+Both `POST /api/game-health` and `POST /api/table-trace` use
+`server/contract/game-health.ts` and reject unknown fields. Only the latter accepts
+`table.trace` and it accepts no other event. Each endpoint has its own rate limit.
 
 `responseSchemas` maps each `METHOD /path` and status to its JSON body schema.
 Empty and text responses have no entry. DTO schemas can also be used directly.
@@ -84,7 +85,7 @@ Operator routes take the bearer token of the replay export and answer 404 withou
 ## Feature gates
 
 The share of browsers, 0 to 100, that has each [gated feature](feature-gates.md). Every answer below is the whole list, such as
-`{ "match_copies_2": 10 }`.
+`{ "match_copies_3": 10 }`.
 
 - `GET /api/gates` is public, reads no cookie and does no work beyond memory. It is `no-cache` with an `ETag`, so an unchanged list is
   a 304.
