@@ -785,7 +785,7 @@ export class GreStore {
       continued?: boolean
     },
   ): void {
-    this.clearSession(undefined, config.matchId)
+    this.clearSession(undefined, config.traceMatchId ?? config.matchId)
     this.privateMatch = config.privateMatch === true
     const continued = recovered?.continued === true
     this.events.emit('sessionBegun', continued)
@@ -885,7 +885,7 @@ export class GreStore {
   }
 
   clearSession(reason?: 'interrupted', replacement?: string): void {
-    this.disconnect(reason, replacement === undefined ? undefined : { replacement })
+    this.disconnect(reason, replacement === undefined ? { leaving: true } : { replacement })
     this.privateMatch = false
     this.fetchCardMeta = noCardMeta
     this.cardMeta = new Map()

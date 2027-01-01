@@ -41,6 +41,8 @@ export type GreStartConfig = {
   turnLimit?: number
   gameType?: GreGameType
   matchId?: string
+  /** Recover game can replace the engine match ID; the original one still joins board reports. */
+  traceMatchId?: string
   deckId?: string
   /** The bundled Constructed deck the computer plays, if any. */
   opponentPreconId?: string

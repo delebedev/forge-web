@@ -151,6 +151,7 @@ function browserIdentity({
   autoRetry: _autoRetry,
   engineBuild: _engineBuild,
   replayAttemptId: _replayAttemptId,
+  traceMatchId: _traceMatchId,
   reloadStarted: _reloadStarted,
   ...config
 }: GreStartConfig): GreStartConfig {
@@ -901,6 +902,7 @@ export class GreSessionStore {
       ...browserIdentity(previous),
       engineBuild: previous.engineBuild,
       replayAttemptId: previous.replayAttemptId ?? previous.attemptId,
+      traceMatchId: previous.traceMatchId ?? previous.matchId,
     }
     this.config = config
     this.browserStatus = ''

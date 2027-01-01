@@ -155,11 +155,18 @@ test('a deal, a restored puzzle page, a retry and a private playable position tr
     receive = connect(puzzle)
     receive(hand(1), playOffer(1))
     store.disconnect('interrupted')
-    receive = connect(puzzle)
+    const recovered = {
+      ...puzzle,
+      matchId: 'recovered-deal',
+      traceMatchId: puzzle.matchId,
+      attemptId: 'recovered-page',
+      replayAttemptId: puzzle.attemptId,
+    }
+    receive = connect(recovered)
     receive(hand(1), playOffer(1))
-    store.clearSession()
+    store.clearSession('interrupted')
     store = offlineGreStore({ liveMatches })
-    receive = connect({ ...puzzle, attemptId: 'restore-page', replayAttemptId: puzzle.attemptId })
+    receive = connect({ ...recovered, attemptId: 'restore-page' })
     receive(hand(1), playOffer(1))
     store.disconnect('interrupted', { leaving: true })
     receive = connect({ ...puzzle, matchId: 'retry-deal', attemptId: 'retry-page' })
@@ -198,7 +205,7 @@ test('a deal, a restored puzzle page, a retry and a private playable position tr
       game_ref: gameRef('match-1'),
     })
     expect(new Set(boards.map(({ game_ref }) => game_ref)).size).toBe(4)
-    const puzzlePages = boards.filter(({ game_ref }) => game_ref === gameRef('puzzle-deal'))
+    const puzzlePages = boards.filter(({ game_ref }) => game_ref === gameRef(puzzle.matchId))
     expect(new Set(puzzlePages.map(({ page_ref }) => page_ref)).size).toBe(2)
     expect(
       puzzlePages.map((page) =>

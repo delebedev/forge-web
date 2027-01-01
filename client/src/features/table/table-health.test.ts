@@ -23,6 +23,7 @@ import { fullGameState } from '@engine/testing/gre-test-frames'
 import { BrowserDeckRejected, BrowserEngineFailure } from '@engine/worker/browser-engine'
 import { track } from '@shared/observability/analytics'
 import * as privatePath from '@shared/observability/private-path'
+import { featureGates } from '@shared/release/feature-gates'
 import { TableHealth } from './table-health'
 import type { HostEngine } from './table-host'
 import { tablePacketBytes } from './table-link'
@@ -699,6 +700,7 @@ test('both real board sources share just the diagnostic game reference and a rem
     expect(host).toMatchObject({ role: 'host', seat: 1, people: 2, seq: 1 })
     expect(guest).toMatchObject({
       role: 'guest',
+      play: 'friends',
       seat: 2,
       people: 2,
       seq: 1,
@@ -762,6 +764,8 @@ test('a knocked-out host losing the engine while others play reports a stop', as
 
 test('a Friends host with three bots is not sampled as a solo match', async () => {
   const trace = spyOn(reporting, 'sendGameHealth').mockImplementation(() => {})
+  const audience = spyOn(reporting, 'gameHealthAudience').mockReturnValue(true)
+  const share = spyOn(featureGates, 'observationShare').mockReturnValue(10)
   try {
     const seats = [seat(HOST), ...[2, 3, 4].map((i) => seat(i, { kind: 'computer' }))]
     await hostPlaying(undefined, { seats, format: 'commander' }, [HOST])
@@ -777,6 +781,8 @@ test('a Friends host with three bots is not sampled as a solo match', async () =
       }),
     ])
   } finally {
+    share.mockRestore()
+    audience.mockRestore()
     trace.mockRestore()
   }
 })

@@ -21,7 +21,7 @@ function sampleShare() {
 
 /** One local trace per playable browser deal. TableRoom owns both sides of a table. */
 export class SoloGameTrace implements GreStoreObserver {
-  private active?: { matchId: string; trace: GameTrace; release: () => void }
+  private active?: { identity: string; trace: GameTrace; release: () => void }
   private readonly board: GreStore
   private readonly interactive: () => boolean
 
@@ -31,6 +31,7 @@ export class SoloGameTrace implements GreStoreObserver {
   }
 
   gameStarted(config: GreStartConfig, matchId: string) {
+    const identity = config.traceMatchId ?? matchId
     if (
       config.execution !== 'browser' ||
       !this.interactive() ||
@@ -43,8 +44,8 @@ export class SoloGameTrace implements GreStoreObserver {
       this.stop()
       return
     }
-    if (this.active?.matchId === matchId) {
-      this.active.trace.rejoining()
+    if (this.active?.identity === identity) {
+      this.active.trace.rejoining(matchId)
       return
     }
     this.stop()
@@ -68,6 +69,7 @@ export class SoloGameTrace implements GreStoreObserver {
             : config.gameType,
       },
       this.board,
+      identity,
     )
     const unwatch = this.board.watchMatchNote(() => trace.observe())
     const unhide = attemptVisibility.onHidden(() => trace.hidden())
@@ -78,7 +80,7 @@ export class SoloGameTrace implements GreStoreObserver {
     }
     globalThis.window?.addEventListener?.('pagehide', pagehide)
     this.active = {
-      matchId,
+      identity,
       trace,
       release: () => {
         unwatch()
@@ -93,7 +95,7 @@ export class SoloGameTrace implements GreStoreObserver {
   }
 
   boardDetached(reason: 'completed' | 'left' | 'interrupted', trace?: TraceTeardown) {
-    if (trace?.replacement && trace.replacement === this.active?.matchId) {
+    if (trace?.replacement && trace.replacement === this.active?.identity) {
       return
     }
     if (reason === 'interrupted' && !trace?.leaving) {

@@ -23,8 +23,9 @@ Take the first answer that fits:
 A signal goes to one place. Game start and ending, sign-ins, deck imports and unsupported browsers are
 the exception: Better Stack needs a total that shows a bad release, once per page load for the last
 two, and Umami needs one that shows how people get on over weeks, attempt by attempt for imports. Table pages also
-report hiding, leaving and page closure to both. Umami counts page exits over time. A
-[table trace](#table-tracing) lets an operator compare the exits across one game’s seats.
+report leaving and page closure to both. Umami counts page exits over time, including hiding.
+A [table trace](#table-tracing) compares exits across one game’s seats and remembers hiding
+on the next observation, if there is one.
 Keep the diagnostic references out of Umami.
 
 ## Rules for all of them
@@ -39,8 +40,8 @@ Keep the diagnostic references out of Umami.
   `game.failed` may carry the browser's random id, so its player can be sent a letter about it, and
   the server adds the account from the session, never from the message. A refused start names neither
   browser nor account.
-  A game’s `table.trace` can also be linked to a stored game if it has one. An operator who
-  knows its match ID can derive the same `game_ref` ([ADR 026](adr/026-table-tracing.md)).
+  An operator who knows the identity of a game can derive the same `game_ref`
+  ([ADR 026](adr/026-table-tracing.md)). A table uses its stored match ID.
   Each page has a random `page_ref` for that game only.
 - `game.ready` brings the browser's random id only to count players. The server never logs it.
 - Except for the fixed-shape identifiers above, fields use short lists or numbers. No free text from the player.

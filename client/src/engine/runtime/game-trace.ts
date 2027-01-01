@@ -25,7 +25,7 @@ type Board = Pick<
 const STALL_MS = 500
 const ms = (value: number) => Math.min(MAX_HEALTH_MS, Math.max(0, Math.round(value)))
 
-/** Every board knows the same random match ID, including after restore. Keep it off these lines. */
+/** Keep the random identity that survives restore off the log lines. */
 async function reference(id: string) {
   const data = new TextEncoder().encode('forge-table:' + id)
   const hash = await crypto.subtle.digest('SHA-256', data)
@@ -36,6 +36,7 @@ async function reference(id: string) {
 export class GameTrace {
   private readonly context: Context
   private readonly board: Board
+  private matchId: string
   private readonly send = sendGameHealth
   private readonly started = performance.now()
   private readonly ids: Promise<{ game_ref: string; page_ref: string } | undefined>
@@ -48,10 +49,11 @@ export class GameTrace {
   private frame?: number
   private stalled = false
 
-  constructor(context: Context, board: Board) {
+  constructor(context: Context, board: Board, identity = context.matchId) {
     this.context = context
     this.board = board
-    this.ids = reference(context.matchId)
+    this.matchId = context.matchId
+    this.ids = reference(identity)
       .then((game_ref) => ({ game_ref, page_ref: crypto.randomUUID() }))
       .catch(() => undefined)
   }
@@ -66,7 +68,8 @@ export class GameTrace {
     this.tell('interrupted')
   }
 
-  rejoining() {
+  rejoining(matchId = this.matchId) {
+    this.matchId = matchId
     if (this.state === 'offline') {
       this.state = 'rejoining'
     }
@@ -77,7 +80,7 @@ export class GameTrace {
       this.state === 'offline' ||
       this.state === 'stopped' ||
       !this.board.isBrowserBoardReady ||
-      this.board.currentMatchId !== this.context.matchId ||
+      this.board.currentMatchId !== this.matchId ||
       this.board.gameOver ||
       (this.context.role === 'guest' && this.board.viewerOut)
     ) {
@@ -136,8 +139,8 @@ export class GameTrace {
   }
 
   private tell(stage: TableTraceMessage['stage'], recovery_ms?: number) {
-    const { matchId, route, ...context } = this.context
-    const current = this.board.currentMatchId === matchId
+    const { matchId: _id, route, ...context } = this.context
+    const current = this.board.currentMatchId === this.matchId
     const board = current ? this.board.matchBoardWeight : undefined
     const { hidden } = attemptVisibility.snapshot()
     this.wasHidden ||= hidden
