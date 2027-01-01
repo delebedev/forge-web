@@ -95,8 +95,8 @@ export const RecapAcrossTurns: Story = {
     await userEvent.click(step)
     const status = canvas.getByRole('status', { name: 'Match status' })
     await expect(status).toHaveTextContent('Turn 5')
-    await userEvent.click(canvas.getByRole('button', { name: 'Board options' }))
-    const options = within(canvas.getByRole('group', { name: 'Board options' }))
+    await userEvent.click(canvas.getByRole('button', { name: 'Game menu' }))
+    const options = within(canvas.getByRole('group', { name: 'Game menu' }))
     await userEvent.click(options.getByRole('button', { name: 'Replay resolution' }))
     await expect(status).toHaveTextContent('Replay · Turn 4')
     await expect(status).toHaveTextContent('Opponent’s turn')
@@ -107,9 +107,6 @@ export const RecapAcrossTurns: Story = {
     await expect(status).toHaveTextContent('Turn 5')
     await expect(status).toHaveTextContent('Your turn')
     await expect(status).not.toHaveTextContent('Replay')
-    await expect(rail.getByText('Main 1', { selector: 'summary' })).toHaveAttribute(
-      'aria-current',
-      'step',
-    )
+    await expect(rail.getByText('Main 1')).toHaveAttribute('aria-current', 'step')
   },
 }

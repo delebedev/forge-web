@@ -524,7 +524,7 @@ export const LateCardArt: Story = {
   },
 }
 
-/** A playmat chosen in Board options replaces the table background at once. */
+/** A playmat chosen in Game menu replaces the table background at once. */
 export const Playmat: Story = {
   name: 'Choosing a playmat',
   play: async ({ mount }) => {
@@ -533,7 +533,8 @@ export const Playmat: Story = {
     const surface = board.querySelector<HTMLElement>('.tabletop-surface')!
     const background = () => getComputedStyle(surface, '::before').backgroundImage
     const body = within(document.body)
-    await userEvent.click(await body.findByRole('button', { name: 'Board options' }))
+    await userEvent.click(await body.findByRole('button', { name: 'Game menu' }))
+    await userEvent.click(body.getByRole('button', { name: 'Settings' }))
     const choose = async (name: string) => {
       await userEvent.click(body.getByRole('radio', { name }))
       await waitFor(() => expect(board).toHaveAttribute('data-playmat', name))
@@ -709,10 +710,10 @@ export const SpellOnTheStackLeavesHandReachable: Story = {
         document.querySelectorAll('[data-zone="hand"][data-owner="self"] [data-card]'),
       ).toHaveLength(6),
     )
-    await waitFor(() => expect(outOfReach(['Resolve', 'Pass turn', 'Board options'])).toEqual([]))
-    const options = body.getByRole('button', { name: 'Board options' })
+    await waitFor(() => expect(outOfReach(['Resolve', 'Pass turn', 'Game menu'])).toEqual([]))
+    const options = body.getByRole('button', { name: 'Game menu' })
     await userEvent.click(options)
-    const control = body.getByRole('button', { name: 'Full control · On' })
+    const control = body.getByRole('button', { name: 'Full control' })
     await expect(control).toHaveAttribute('aria-pressed', 'true')
     await userEvent.click(options)
   },

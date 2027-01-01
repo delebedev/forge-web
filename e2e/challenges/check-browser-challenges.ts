@@ -215,7 +215,7 @@ async function qualifyEmbed(): Promise<void> {
     const firstOffer = position
       .getByRole('button', { name: 'Cast Defense Grid', exact: true })
       .first()
-    await expect(position.getByRole('button', { name: 'Board options' })).toHaveCount(0)
+    await expect(position.getByRole('button', { name: 'Game menu' })).toHaveCount(0)
     await firstOffer.click()
     await expect(firstOffer).toBeHidden()
     await page.getByRole('button', { name: 'Start over' }).click()

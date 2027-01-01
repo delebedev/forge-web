@@ -209,6 +209,10 @@ export class IndexedDbSavedMatches implements SavedMatchStorage {
     }
   }
 
+  hasSave(): Promise<boolean> {
+    return this.transact('readonly', async (tx) => !!(await this.current(tx)))
+  }
+
   load(): Promise<SavedMatch | null> {
     return this.transact('readonly', async (tx) => {
       const current = await this.current(tx)
@@ -575,4 +579,4 @@ export class MemorySavedMatches implements SavedMatchStorage {
   }
 }
 
-export const savedMatches: SavedMatchStorage = new IndexedDbSavedMatches()
+export const savedMatches = new IndexedDbSavedMatches()

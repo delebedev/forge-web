@@ -1,3 +1,4 @@
+import { OfflineFiles } from '@shared/pwa/use-offline-files'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import { useEffect, useState } from 'react'
@@ -147,8 +148,7 @@ export const Midgame: Story = {
         ).toBe(true)
       })
     }
-    await expect(canvas.getByRole('button', { name: 'Board options' })).toBeVisible()
-    await expect(canvas.queryByRole('button', { name: 'Report a bug' }) != null).toBe(desktop())
+    await expect(canvas.getByRole('button', { name: 'Game menu' })).toBeVisible()
     await expect(root.querySelector('#stack')).toHaveTextContent('Opt')
     await expect(visibleTargets(root, '[data-piece],#confirm,#player,#opponent')).toEqual([])
     const beast = root.querySelector<HTMLButtonElement>('[data-piece][data-card="Questing Beast"]')!
@@ -199,6 +199,52 @@ async function opponentCast(root: HTMLElement) {
   await expect(notice).toHaveStyle({ clipPath: 'inset(50%)' })
   await expect(root.querySelector('#stack button')).toHaveAccessibleName(/Resolves next.*Opponent/)
 }
+function menuStory(item?: string, section?: string, ready = false): Story {
+  return {
+    parameters: {
+      modes: { phonePortrait, phoneLandscape: modes.phoneLandscape, laptop: modes.laptop },
+    },
+    decorators: [
+      (Story) => {
+        let saved = false
+        return (
+          <OfflineFiles.Provider
+            value={{
+              status: async () => (saved ? 'ready' : 'unprepared'),
+              save: async () => {
+                saved = true
+              },
+            }}
+          >
+            <Story />
+          </OfflineFiles.Provider>
+        )
+      },
+    ],
+    play: async ({ canvasElement }) => {
+      const canvas = within(canvasElement)
+      const screen = within(canvasElement.ownerDocument.body)
+      await userEvent.click(await canvas.findByRole('button', { name: 'Game menu' }))
+      if (item) {
+        await userEvent.click(await canvas.findByRole('button', { name: item }))
+      }
+      if (section) {
+        await userEvent.click(await screen.findByRole('button', { name: section }))
+      }
+      if (ready) {
+        await userEvent.click(await screen.findByRole('button', { name: 'Download' }))
+        await expect(await screen.findByText('Ready on this device.')).toBeVisible()
+      }
+    },
+  }
+}
+export const GameMenu: Story = menuStory()
+export const TurnStops: Story = menuStory('Turn stops')
+export const OpponentStops: Story = menuStory('Turn stops', 'Opponents’ turns')
+export const SoundAndBoard: Story = menuStory('Settings', 'Sound & board')
+export const GameplaySettings: Story = menuStory('Settings', 'Gameplay')
+export const ThisDevice: Story = menuStory('Settings', 'This device')
+export const OfflineReady: Story = menuStory('Settings', 'This device', true)
 export const OpponentPlay: Story = {
   parameters: { modes: { reducedMotion } },
   play: async ({ canvasElement }) => opponentCast(canvasElement),

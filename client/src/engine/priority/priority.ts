@@ -3,6 +3,7 @@ import { fullControlOf, stopsOf, STOP_TYPES, yieldingOf, type StepKey } from './
 import { AutoPassOption, SettingScope, SettingStatus } from '@engine/generated/gre'
 
 export type PriorityUiState = {
+  defaultStops: Set<StepKey>
   stops: Set<StepKey>
   fullControl: boolean
   passing: boolean
@@ -27,6 +28,7 @@ export class PriorityController {
 
   uiSnapshot(): PriorityUiState {
     return {
+      defaultStops: stopsOf(this.store.initialPrioritySettings),
       stops: stopsOf(this.store.prioritySettings),
       fullControl: this.fullControlIntent,
       passing: this.passing,
@@ -62,6 +64,26 @@ export class PriorityController {
       },
       generation,
     )
+  }
+
+  async resetStops(scope: 'self' | 'opponent'): Promise<void> {
+    const { stops, defaultStops } = this.uiSnapshot()
+    const changes = Object.entries(STOP_TYPES).flatMap(([step, stopType]) => {
+      const key = scope + ':' + step
+      if (stops.has(key) === defaultStops.has(key)) {
+        return []
+      }
+      return [
+        {
+          stopType,
+          appliesTo: scope === 'self' ? SettingScope.Team : SettingScope.Opponents,
+          status: defaultStops.has(key) ? SettingStatus.Set : SettingStatus.Clear,
+        },
+      ]
+    })
+    if (changes.length) {
+      await this.store.setPrioritySettings({ stops: changes }, this.store.sessionGeneration)
+    }
   }
 
   async setFullControl(enabled: boolean): Promise<void> {

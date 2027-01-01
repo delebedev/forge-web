@@ -283,7 +283,7 @@ export function desktop(
         e.metaKey ||
         e.ctrlKey ||
         document.querySelector(
-          'dialog[open]:not([data-beside]), [aria-label="Board options"][aria-expanded="true"], [role="dialog"][aria-label="Game log"]',
+          'dialog[open]:not([data-beside]), [aria-label="Game menu"][aria-expanded="true"], [role="dialog"][data-compact], [role="dialog"][aria-label="Game log"]',
         ) ||
         (view.busy && !view.readOnly) ||
         ['done', 'bottom', 'mulligan', 'loading', 'error'].includes(view.phase)

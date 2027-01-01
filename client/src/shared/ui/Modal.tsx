@@ -7,7 +7,10 @@ export function Modal({
   zIndex = 120,
   title,
   ariaLabel,
-  maxWidth = '880px',
+  compact = false,
+  subtitle,
+  headerActions,
+  maxWidth = compact ? '784px' : '880px',
   children,
 }: {
   open: boolean
@@ -15,6 +18,9 @@ export function Modal({
   zIndex?: number
   title?: string
   ariaLabel?: string
+  compact?: boolean
+  subtitle?: string
+  headerActions?: ReactNode
   maxWidth?: string
   children: ReactNode
 }) {
@@ -29,20 +35,34 @@ export function Modal({
   }
   wasOpen.current = open
 
+  const heading = title && (ariaLabel ? <h2>{title}</h2> : <Dialog.Title>{title}</Dialog.Title>)
   return (
     <Dialog.Root open={open} onOpenChange={(nextOpen) => !nextOpen && onClose?.()}>
       <Dialog.Portal>
         <Dialog.Backdrop className={styles.modalBackdrop} style={{ zIndex }} />
-        <Dialog.Viewport className={styles.modalViewport} style={{ zIndex }}>
+        <Dialog.Viewport
+          className={styles.modalViewport}
+          data-compact={compact || undefined}
+          style={{ zIndex }}
+        >
           <Dialog.Popup
             className={`public-theme ${styles.modalPanel}`}
+            data-compact={compact || undefined}
             style={{ width: `min(${maxWidth}, 92vw)` }}
             aria-label={ariaLabel ?? (title ? undefined : 'Dialog')}
             finalFocus={focusReturnTarget}
           >
             {(title || onClose) && (
               <div className={styles.modalHeader}>
-                {title && (ariaLabel ? <h2>{title}</h2> : <Dialog.Title>{title}</Dialog.Title>)}
+                {subtitle ? (
+                  <div>
+                    {heading}
+                    <Dialog.Description className={styles.subtitle}>{subtitle}</Dialog.Description>
+                  </div>
+                ) : (
+                  heading
+                )}
+                {headerActions && <div className={styles.headerActions}>{headerActions}</div>}
                 {onClose && (
                   <Dialog.Close className={styles.modalClose} aria-label="Close">
                     &times;

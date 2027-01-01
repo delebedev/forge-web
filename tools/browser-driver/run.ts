@@ -351,7 +351,7 @@ export async function launchInput(
 export async function retireActiveMatch(page: Page, timeoutMs: number): Promise<void> {
   const timeout = Math.max(1, timeoutMs)
   const control = page
-    .getByRole('button', { name: /(?:Return to Challenges|Leave Match|End Match|Back to Play)$/ })
+    .getByRole('button', { name: /(?:Return to Challenges|Leave match|End match|Back to Play)$/ })
     .filter({ visible: true })
     .first()
   if (!(await control.isVisible())) {
@@ -361,7 +361,7 @@ export async function retireActiveMatch(page: Page, timeoutMs: number): Promise<
     if (await view.isVisible()) {
       await view.click({ timeout })
     }
-    const options = page.getByRole('button', { name: 'Board options', exact: true })
+    const options = page.getByRole('button', { name: 'Game menu', exact: true })
     if ((await options.isVisible()) && (await options.getAttribute('aria-expanded')) !== 'true') {
       await options.click({ timeout })
     }

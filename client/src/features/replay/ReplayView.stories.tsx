@@ -29,7 +29,7 @@ export const LoadedTranscript: Story = {
     const board = document.querySelector('[data-board]')!
     await expect(board).not.toHaveAttribute('data-watch-only')
     await expect(board.querySelector('.tabletop-surface')).not.toHaveAttribute('inert')
-    await expect(body.getByRole('button', { name: 'Board options' })).toBeInTheDocument()
+    await expect(body.getByRole('button', { name: 'Game menu' })).toBeInTheDocument()
     const stack = () => document.querySelector('[aria-label="Stack"]')
     await expect(stack()).not.toBeVisible()
     await userEvent.click(body.getByRole('button', { name: 'Stack ▸' }))

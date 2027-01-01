@@ -23,103 +23,99 @@
   color: var(--accent);
 }
 
-/* Keep the menu inside the board beside its top-right controls. */
+
 .menu {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  z-index: 200;
-  display: grid;
-  gap: 2px;
-  min-width: 230px;
-  max-height: min(680px, calc(100dvh - 140px));
-  overflow-y: auto;
-  max-width: min(280px, calc(100vw - 36px));
-  padding: 6px;
-  border: 1px solid var(--panel-border);
-  border-radius: 10px;
-  background: rgba(10, 12, 18, 0.96);
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+  position:absolute;
+  top:calc(100% + 8px);
+  right:0;
+  z-index:200;
+  box-sizing:border-box;
+  width:min(252px,calc(100vw - 32px));
+  max-height:calc(100dvh - 80px - var(--safe-top,0px) - var(--safe-bottom,0px));
+  overflow-y:auto;
+  padding:6px 12px;
+  border:1px solid var(--public-line);
+  border-radius:6px;
+  background:var(--public-bg);
+  box-shadow:0 18px 40px #0008;
+  font:500 15px/1.4 var(--public-body);
 }
-
-.group {
-  margin: 4px 8px 2px;
-  color: var(--faint);
-  font-family: 'IBM Plex Mono', monospace;
-  font-size: 9px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+.links {display:flex;flex-direction:column}
+.openSettings {padding:0;border:0;background:none;color:var(--public-text);font:inherit;cursor:pointer}
+.openSettings:hover {color:var(--public-accent)}
+.prefs {
+  display:grid;
+  grid-template-columns:200px minmax(0,1fr);
+  min-height:0;
+  height:var(--panel-content-height);
+  text-align:left;
 }
-
-.choices {
-  display: flex;
-  gap: 3px;
-  padding: 0 5px 3px;
+.prefs nav {
+  padding:var(--inset) calc(var(--inset) - 8px);
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+  border-right:1px solid var(--public-line);
+  overflow:auto;
+  font-weight:500;
 }
-.choice {
-  flex: 1 1 auto;
-  border: 1px solid transparent;
-  border-radius: 7px;
-  padding: 6px 8px;
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--muted);
-  font-size: 11.5px;
-  cursor: pointer;
+@media(min-width:601px) {
+.prefs nav > div {flex-direction:column;gap:4px;font-size:inherit}
+.prefs nav button {border-radius:var(--public-radius);text-align:left;padding-inline:8px}
+.prefs nav button[aria-pressed=true] {
+  color:var(--public-accent);
+  background:var(--accent-bg);
+  box-shadow:inset 3px 0 var(--public-accent);
 }
-.choice:hover { color: var(--ink); }
-.slider {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 2px 8px 4px;
 }
-.slider input {
-  flex: 1 1 auto;
-  min-width: 0;
-  accent-color: var(--accent);
-  cursor: pointer;
+.prefs section {min-width:0;min-height:0;overflow:auto;padding:var(--inset)}
+.row,.prefs section>label,.row label,.saved {
+  display:flex;
+  align-items:center;
+  gap:12px;
+  min-height:44px;
 }
-.reset {
-  flex: 0 0 auto;
-  border: 1px solid var(--panel-border);
-  border-radius: 6px;
-  padding: 3px 7px;
-  background: none;
-  color: var(--muted);
-  font-size: 10px;
-  cursor: pointer;
+.row,.saved {flex-wrap:wrap}
+.prefs label,.prefs input {cursor:pointer}
+.prefs input {margin:0;accent-color:var(--public-accent)}
+.prefs input[type=checkbox] {width:19px;height:19px}
+.prefs input[type=range] {flex:1;min-width:56px;height:44px}
+.prefs output {min-width:38px;text-align:right;font-variant-numeric:tabular-nums}
+.prefs fieldset {
+  margin:16px 0 12px;
+  gap:10px;
+  border-top:1px solid var(--public-line);
+  padding:16px 0;
+  border-bottom:1px solid var(--public-line);
 }
-.reset:hover:not(:disabled) { color: var(--ink); border-color: var(--accent-hover); }
-.reset:disabled { opacity: 0.35; cursor: default; }
-
-.rule {
-  height: 1px;
-  margin: 5px 6px;
-  background: var(--panel-border);
+.prefs fieldset legend {float:left;grid-column:1/-1;color:inherit;font:inherit;padding:0;margin:0}
+.prefs fieldset span {height:68px;margin:2px 2px 8px}
+.prefs fieldset label {font-size:13px;color:var(--public-muted)}
+.prefs fieldset label:has(:checked),.prefs strong {color:var(--public-accent)}
+.prefs h3 {font:600 20px/1.3 var(--public-body);margin:0}
+.prefs p,.prefs small,.saved span {color:var(--public-muted);font-size:14px}
+.prefs p {margin:10px 0 16px}
+.saved {justify-content:space-between;border-top:1px solid var(--public-line);padding-top:12px}
+.prefs section button {min-height:44px}
+.prefs section [role=group] {width:fit-content}
+@media(max-height:500px),(max-width:780px) {
+  .prefs {grid-template-columns:172px minmax(0,1fr)}
+  .prefs nav {padding-block:8px;gap:0}
+  .prefs section {padding-block:8px}
+  .prefs fieldset {margin:8px 0 4px;padding:8px 0;gap:8px}
+  .prefs fieldset span {height:clamp(40px,14dvh,56px)}
+  .prefs p {margin:6px 0 8px}
+  .saved {padding-top:4px}
 }
-
-.option {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 7px 8px;
-  border-radius: 7px;
-  color: var(--ink);
-  font-size: 12.5px;
-  cursor: pointer;
+@media(max-width:600px) {
+  .prefs {display:flex;flex-direction:column;height:464px}
+  .prefs nav {flex:none;flex-direction:row;border-right:none;border-bottom:1px solid var(--public-line);padding:0 6px}
+  .prefs nav > div {width:100%}
+  .prefs section {padding:var(--inset)}
+  .row {gap:8px}
+  .row:has(input[type=range]) label {flex-basis:100%}
+  .prefs fieldset {grid-template-columns:repeat(3,minmax(0,1fr));row-gap:12px;margin:8px 0;padding:12px 0}
+  .prefs fieldset span {height:52px}
+  .prefs p {margin:12px 0 16px}
+  .saved {align-items:start;flex-direction:column;gap:4px;padding-top:16px}
 }
-.option:hover { background: rgba(255, 255, 255, 0.05); }
-.option input { accent-color: var(--accent); cursor: pointer; }
-
-/* A puzzle on an upright phone keeps its help links here, out of the way of play; elsewhere they sit in the header. */
-.links { display:grid; gap:6px }
-
-.menu { width:min(320px,calc(100vw - 32px)); max-width:none; background:var(--public-surface,#262422); padding:12px; box-sizing:border-box; border-radius:6px }
-.group {font:500 13px var(--public-body); letter-spacing:0; color:var(--muted); text-transform:none}
-.choice,.option { min-height:40px; font-size:14px }
-.openSettings { padding:0; border:0; background:none; color:var(--public-text); font:inherit; cursor:pointer }
-.openSettings:hover { color:var(--public-accent) }
-.content { display:grid; gap:4px; padding:16px; overflow-y:auto }
-.content section + section, .menu section + section { margin-top:8px; border-top:1px solid var(--panel-border); padding-top:8px }
-.section { margin:6px 8px 0; color:var(--ink); font:600 16px/1.25 var(--public-body) }
-.hint { margin:0 8px 8px 31px; font:13px/1.45 var(--public-body); color:var(--muted) }

@@ -117,7 +117,7 @@ test('the landing board shows only the game: nothing to press, focus or type at'
   await expect(board.locator('.pile-toggle, .token-toggle').filter({ visible: true })).toHaveCount(
     0,
   )
-  for (const name of ['Game log', 'Board options']) {
+  for (const name of ['Game log', 'Game menu']) {
     await expect(page.getByRole('button', { name })).toHaveCount(0)
   }
   // The cards stay in the page, under an inert table.

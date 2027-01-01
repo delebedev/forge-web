@@ -42,7 +42,7 @@ export function useReviewNavigation(
         event.target instanceof HTMLSelectElement ||
         event.target instanceof HTMLInputElement ||
         document.querySelector(
-          'dialog[open], :popover-open, [aria-label="Board options"][aria-expanded="true"], [role="dialog"][aria-label="Game log"]',
+          'dialog[open], :popover-open, [aria-label="Game menu"][aria-expanded="true"], [role="dialog"][data-compact], [role="dialog"][aria-label="Game log"]',
         )
       ) {
         return

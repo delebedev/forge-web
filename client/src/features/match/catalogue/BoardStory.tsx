@@ -42,6 +42,19 @@ export function BoardStory({
   visitor,
   timeline,
 }: BoardStoryProps) {
+  const [defaults] = useState(
+    () =>
+      new Set([
+        'self:main1',
+        'self:main2',
+        'opponent:end',
+        ...['self', 'opponent'].flatMap((s) =>
+          ['begincombat', 'declareattack', 'declareblock', 'firststrike'].map((k) => s + ':' + k),
+        ),
+      ]),
+  )
+  const [stops, setStops] = useState(defaults)
+  const [control, setControl] = useState(fullControl)
   useEffect(() => {
     const previous = boardView.snapshot()
     boardView.setHideCardArt(BOARD_VIEW_DEFAULTS.hideCardArt)
@@ -70,11 +83,29 @@ export function BoardStory({
                 }
               : undefined
           }
-          stops={new Set<string>()}
-          onToggleStop={() => {}}
+          stops={stops}
+          defaultStops={defaults}
+          onResetStops={(scope) =>
+            setStops(
+              (prev) =>
+                new Set([
+                  ...Array.from(prev).filter((k) => !k.startsWith(scope + ':')),
+                  ...Array.from(defaults).filter((k) => k.startsWith(scope + ':')),
+                ]),
+            )
+          }
+          onToggleStop={(key) =>
+            setStops((prev) => {
+              const next = new Set(prev)
+              if (!next.delete(key)) {
+                next.add(key)
+              }
+              return next
+            })
+          }
           onStopPassing={onStopPassing}
-          fullControl={fullControl}
-          onFullControl={() => {}}
+          fullControl={control}
+          onFullControl={setControl}
           outcomeExtra={
             privateTable && (
               <button type="button" data-primary="">

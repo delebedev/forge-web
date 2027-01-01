@@ -123,7 +123,7 @@ test('a replacement source never receives the previous match yield pass', async 
   expect(replacement.sent).toHaveLength(0)
 })
 
-test('a rail stop is a lasting stop: acknowledged, kept past its step, restored on reconnect', async () => {
+test('a turn stop is a lasting stop: acknowledged, kept past its step, restored on reconnect', async () => {
   const { source, controller } = priorityHarness()
   let publications = 0
   controller.subscribe(() => {
@@ -385,4 +385,35 @@ test('priority reads the newest stack while presentation is holding an older ste
   expect(store.authoritativeSnapshot().stack).toHaveLength(1)
   expect(canRespondOf(store.authoritativeSnapshot())).toBe(true)
   store.setDwellPolicy(NO_DWELL)
+})
+
+test('restore only the selected side in one request and wait for acknowledgement', async () => {
+  const { source, controller } = priorityHarness()
+  const upkeep = {
+    stopType: StopType.UpkeepStep,
+    appliesTo: SettingScope.Team,
+    status: SettingStatus.Set,
+  }
+  const end = {
+    stopType: StopType.EndStep,
+    appliesTo: SettingScope.Team,
+    status: SettingStatus.Set,
+  }
+  const opponent = { ...end, appliesTo: SettingScope.Opponents }
+  source.sink!.onBatch({
+    byteLength: 0,
+    messages: [
+      { type: GREMessageType.ConnectResp, connectResp: { settings: { stops: [upkeep] } } },
+    ],
+  })
+  acknowledgeSettings(source, { stops: [end, opponent] })
+  await controller.resetStops('self')
+  await expectSettingsRequest(source, 0, {
+    settings: { stops: [upkeep, { ...end, status: SettingStatus.Clear }] },
+  })
+  expect(controller.uiSnapshot().stops).toEqual(new Set(['self:end', 'opponent:end']))
+  acknowledgeSettings(source, { stops: [upkeep, opponent] })
+  await controller.resetStops('self')
+  expect(source.sent).toHaveLength(1)
+  expect(controller.uiSnapshot().stops).toEqual(new Set(['self:upkeep', 'opponent:end']))
 })

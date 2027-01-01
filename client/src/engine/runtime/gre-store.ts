@@ -380,6 +380,7 @@ export class GreStore {
   private pendingMeta = new Set<number>()
   private inFlightMeta = new Set<number>()
   private metaFetchTimer: ReturnType<typeof setTimeout> | null = null
+  initialPrioritySettings: SettingsMessage = {}
   prioritySettings: SettingsMessage = {}
   /** The player's own choice. A yield replaces the acknowledged setting until it ends. */
   wantsFullControl = () => false
@@ -659,7 +660,7 @@ export class GreStore {
    */
   attachSource(source: GreFrameSource, recovering = false, bootstrap = true): void {
     if (bootstrap) {
-      this.prioritySettings = {}
+      this.initialPrioritySettings = this.prioritySettings = {}
     }
     this.cursor.snapPresentationToLive()
     this.source?.stop()
@@ -1029,7 +1030,7 @@ export class GreStore {
     }
     this.metaFetchTimer = null
     this.dispatch.reset()
-    this.prioritySettings = {}
+    this.initialPrioritySettings = this.prioritySettings = {}
   }
 
   /** The browser engine cut an AI decision off at its time limit in `matchId`. */
@@ -1184,7 +1185,7 @@ export class GreStore {
         break
       case GREMessageType.ConnectResp:
         this.log('ConnectResp')
-        this.prioritySettings = message.connectResp?.settings ?? {}
+        this.initialPrioritySettings = this.prioritySettings = message.connectResp?.settings ?? {}
         break
       case GREMessageType.SetSettingsResp:
         if (message.setSettingsResp?.settings) {
