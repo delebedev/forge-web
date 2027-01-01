@@ -40,7 +40,8 @@ whole catalog (Web `4a7d1aef6`, Leyline `2f597f6b576`, Forge `a0c9d4a4d2d`):
    is missing, show less or use the neutral wording. Never fill the gap with a guess.
 4. **Wording last.** Carry structured facts through to the view and format them at display time.
    Keep complete labels when the producer supplies only text. Never recover a price, reason,
-   face, permission or identity from that wording.
+   face, permission or identity from that wording. Card faces may lay out their own rules text
+   for reading.
 
 Definitions supply printed facts keyed by face and ability ID. An engine request supplies
 the current choices, fee and payment options. The page can group and label those choices

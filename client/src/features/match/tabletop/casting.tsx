@@ -199,7 +199,7 @@ function spellVersions(source: Card, { view, controls, note }: CastProps): Versi
           .filter(Boolean)
           .join(' · '),
         title,
-        face: withRules(face, mode.rulesText ?? mode.label),
+        face: mode.rulesText ? withRules(face, mode.rulesText) : face,
         cost: cost ? '+ ' + cost : undefined,
         unavailable: !mode.selectable && !mode.selected && !mode.selectedCount,
         selected: first.maxSelect > 1 ? !!(mode.selectedCount || mode.selected) : undefined,
