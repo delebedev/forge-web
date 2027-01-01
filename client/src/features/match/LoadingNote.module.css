@@ -1,0 +1,20 @@
+.note {
+  position: absolute;
+  top: calc(100% + clamp(16px, 4vh, 40px));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(420px, calc(100vw - 48px));
+  color: #e1dfd9;
+  font: italic 17px/1.45 Georgia, serif;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  animation: appear 420ms ease-in both;
+}
+@keyframes appear { from { opacity: 0; } to { opacity: 1; } }
+@media (max-height: 480px) {
+  .note { top: calc(100% + 4px); font-size: 15px; line-height: 19px; width: min(560px, calc(100vw - 40px)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .note { animation: none; }
+}

@@ -446,7 +446,9 @@ export function GrePlay({
           </section>
         )}
 
-        {showEmptyPlaymat && privateTable && !privateTable.closed && <TableLoading />}
+        {showEmptyPlaymat && privateTable && !privateTable.closed && (
+          <TableLoading format={initialConfig?.gameType} />
+        )}
         {!onEmbedState &&
           showEmptyPlaymat &&
           !privateTable &&
@@ -454,6 +456,7 @@ export function GrePlay({
           !launchError &&
           !leaveError && (
             <GameLoading
+              format={initialConfig?.gameType}
               recovering={browserPhase === 'recovering'}
               position={!!initialConfig?.challengeId && !!initialConfig.privateMatch}
               puzzle={browserPhase === 'opening-puzzle' || initialConfig?.gameType === 'puzzle'}

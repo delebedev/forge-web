@@ -1,14 +1,16 @@
 import type { GreSessionSnapshot } from '@engine/runtime/gre-session'
 import { LoadingStatus } from '@shared/ui/LoadingStatus'
+import { LoadingNote } from './LoadingNote'
 import { useTablePeople } from './people'
 import { listNames } from './tabletop/player-names'
 
-export function TableLoading() {
+export function TableLoading({ format }: { format?: string | undefined }) {
   const people = useTablePeople()
   const away = people ? [...people.away].flatMap((id) => people.names.get(id) ?? []) : []
   return (
     <LoadingStatus
       overlay
+      note={<LoadingNote when="friends" format={format} suppressed={!!away.length} />}
       title="Dealing opening hands"
       detail={
         away.length ? `Waiting for ${listNames(away)} to reconnect.` : 'Waiting for the table.'
@@ -18,6 +20,7 @@ export function TableLoading() {
 }
 
 export function GameLoading({
+  format,
   recovering,
   puzzle,
   position,
@@ -25,6 +28,7 @@ export function GameLoading({
   status,
   onCancel,
 }: {
+  format?: string | undefined
   recovering: boolean
   puzzle: boolean
   position: boolean
@@ -47,6 +51,13 @@ export function GameLoading({
   return (
     <LoadingStatus
       overlay
+      note={
+        <LoadingNote
+          when={recovering ? 'resume' : 'start'}
+          format={puzzle ? 'puzzle' : format}
+          suppressed={position || !!status}
+        />
+      }
       title={title}
       progress={measured ? { label, percent } : undefined}
       detail={

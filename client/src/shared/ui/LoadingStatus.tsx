@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import styles from './LoadingStatus.module.css'
 
 type LoadingStatusProps = {
+  note?: ReactNode
   title: string
   detail?: string | undefined
   slowDetail?: string | undefined
@@ -12,6 +13,7 @@ type LoadingStatusProps = {
 }
 
 export function LoadingStatus({
+  note,
   title,
   detail,
   slowDetail,
@@ -54,6 +56,7 @@ export function LoadingStatus({
             {action.label}
           </button>
         )}
+        {note}
       </div>
     </div>
   )
