@@ -6,11 +6,15 @@ import kotlin.test.assertEquals
 class BrowserRuntimeConfigTest {
     @Test
     fun `a hero guest and an AI ally can share an Archenemy game`() {
-        val config = BrowserRuntime.runtimeConfig(
-            "heroes", "host", "ally", "commander-archenemy",
-            people = setOf(1, 3),
-            additionalDecks = listOf("guest", "boss"),
-        )
+        val config =
+            BrowserRuntime.runtimeConfig(
+                "heroes",
+                "host",
+                "ally",
+                "commander-archenemy",
+                people = setOf(1, 3),
+                additionalDecks = listOf("guest", "boss"),
+            )
         assertEquals("commander-archenemy", config.gameVariant)
         assertEquals(setOf(1, 3), config.people)
         assertEquals(2, config.additionalAiDecks.size)
