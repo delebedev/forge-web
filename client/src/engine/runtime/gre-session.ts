@@ -34,13 +34,14 @@ import type { TranscriptBundle } from '@engine/replay/gre-transcript'
 import { browserWarmupState, type BrowserRelease } from '../worker/browser-release'
 import type { BrowserEngineEvent } from '../worker/browser-match-source'
 import { BrowserProgressWatchdog } from '../worker/browser-progress-watchdog'
-import { greStore, type GreStore } from './gre-store'
+import { greStore, type GreStore, type MatchExitState } from './gre-store'
 import { liveMatchMarkers, type LiveMatchMarkers } from './browser-match-marker'
 import { browserContext, browserHealthGame } from './browser-context'
 import { attemptVisibility } from './page-visibility'
 import { reactNavigate } from '@shared/router'
 import {
   ANALYTICS_RELEASE,
+  MATCH_ENGINE_WORK,
   statsId,
   trackBrowserLifecycle,
   trackGameRecovery,
@@ -49,6 +50,7 @@ import {
   type BrowserAnalyticsContext,
   type BrowserFailureDiagnostic,
   type BrowserFailureStage,
+  type MatchNoteFacts,
 } from '@shared/observability/analytics'
 import { reportBrowserFailure } from '@shared/observability/reporting'
 import { browserFailureDetails } from '@shared/observability/browser-failure-details'
@@ -719,6 +721,14 @@ export class GreSessionStore {
   }
 
   private onBrowserEvent = (event: BrowserEngineEvent): void => {
+    if (event.event === 'command-start') {
+      this.markers.noteChanged()
+      return
+    }
+    if (event.event === 'reply') {
+      // Replies reach this callback before the worker host marks the command finished.
+      queueMicrotask(this.markers.noteChanged)
+    }
     gameHealth.engineEvent(event)
     const recovery = this.browserRecoveryClock
     if (recovery && (event.event === 'module-verified' || event.event === 'module-compiling')) {
@@ -2381,11 +2391,13 @@ export class GreSessionStore {
     } else {
       this.pageExits.hidden += 1
     }
+    const state = this.store.matchExitState()
     trackBrowserLifecycle('page-exit', context, {
       via,
-      ...this.store.matchExitState(),
+      ...state,
+      ...this.matchNoteFacts(state),
       board: this.store.matchBoardWeight,
-      ...attemptVisibility.snapshot(),
+      ...this.markers.pageFacts(),
     })
   }
 
@@ -2412,16 +2424,43 @@ export class GreSessionStore {
 
   /** The attempt's match is live: a page load that finds its marker reports it `lost`. */
   private markLiveMatch(context: BrowserAnalyticsContext): void {
-    this.markers.set({
-      attemptId: context.attemptId,
-      matchId: context.matchId,
-      ...(context.statsId ? { statsId: context.statsId } : {}),
-      gameType: context.gameType,
-      ...(context.engineBuild ? { engineBuild: context.engineBuild } : {}),
-      ...(context.frontendBuild ? { frontendBuild: context.frontendBuild } : {}),
-      ...(context.deckId ? { deckId: context.deckId } : {}),
-      ...featureGates.forGame(context.statsId).message(),
-    })
+    this.markers.set(
+      {
+        attemptId: context.attemptId,
+        matchId: context.matchId,
+        ...(context.statsId ? { statsId: context.statsId } : {}),
+        gameType: context.gameType,
+        ...(context.engineBuild ? { engineBuild: context.engineBuild } : {}),
+        ...(context.frontendBuild ? { frontendBuild: context.frontendBuild } : {}),
+        ...(context.deckId ? { deckId: context.deckId } : {}),
+        ...featureGates.forGame(context.statsId).message(),
+      },
+      {
+        read: () => this.matchNoteFacts(),
+        subscribe: (listener) => this.store.watchMatchNote(listener),
+      },
+    )
+  }
+
+  private matchNoteFacts(
+    state: MatchExitState | undefined = this.store.isBrowserBoardReady && !this.store.gameOver
+      ? this.store.matchExitState()
+      : undefined,
+  ): MatchNoteFacts {
+    const active = this.browserEngine?.activeOperation?.() ?? 'none'
+    const workingOn = MATCH_ENGINE_WORK.find((operation) => operation === active) ?? 'other'
+    if (!state) {
+      return { workingOn }
+    }
+    const { turn, waitingOn, idleMs } = state
+    return {
+      turn,
+      waitingOn,
+      workingOn,
+      idleMs,
+      permanents: this.store.matchPermanents,
+      peakPermanents: this.store.matchBoardWeight?.peakPermanents,
+    }
   }
 
   private trackBrowserCancellation(context: BrowserAnalyticsContext, reason: string): void {

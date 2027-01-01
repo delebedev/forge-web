@@ -2,7 +2,7 @@ import type { GateAnswer } from '@contract/feature-gates'
 import { deviceClass } from '@engine/worker/browser-runtime'
 import type { DeckListSource } from './analytics-deck-import'
 import type { BrowserFailureSnapshot } from './browser-failure-snapshot'
-import { privateDocument } from './private-path'
+import { positionDocument } from './private-path'
 import { deviceId, deviceIdOrigin } from '../device-id'
 import { browserEnvironment } from './browser-environment'
 /**
@@ -455,6 +455,36 @@ export function trackGameResume(
   })
 }
 
+export const MATCH_ENGINE_WORK = [
+  'none',
+  'send',
+  'save-image',
+  'advice',
+  'metadata',
+  'memory',
+  'random-position',
+  'other',
+] as const
+
+export type MatchEngineWork = (typeof MATCH_ENGINE_WORK)[number]
+
+export type MatchPageFacts = {
+  hidden: boolean
+  hiddenMs: number
+  visibilityAgeMs: number
+  pageAgeMs: number
+  zoomed: boolean
+}
+
+export type MatchNoteFacts = {
+  turn?: number
+  waitingOn?: 'player' | 'opponent' | 'engine'
+  workingOn?: MatchEngineWork
+  idleMs?: number
+  permanents?: number
+  peakPermanents?: number
+}
+
 export function trackBrowserLifecycle(
   stage:
     | 'attempt'
@@ -482,59 +512,52 @@ export function trackBrowserLifecycle(
     | 'page-freeze'
     | 'page-resume',
   context: BrowserAnalyticsContext,
-  detail: {
-    durationMs?: number
-    /** `runtime-ready`: how long the browser took to compile and instantiate the engine module. */
-    compileMs?: number
-    /** Total time the page was hidden during the attempt. */
-    hiddenMs?: number
-    /** The page was hidden when the event was sent. */
-    hidden?: boolean
-    cause?: 'reload' | 'discarded' | 'restored' | 'closed'
-    /** Time since the lost match started. */
-    ageMs?: number
-    /** The lost match's engine build is the current release's. */
-    sameBuild?: boolean
-    /** `page-exit`: the page closed (`pagehide`) or was hidden (`hidden`). */
-    via?: 'pagehide' | 'hidden'
-    /** `page-exit` and `left`: the match's turn. */
-    turn?: number
-    /** `page-exit` and `left`: the match had sent its first non-pass action. */
-    hadFirstAction?: boolean
-    /** `page-exit` and `left`: a decision is the player's, the AI acts, or a response is unanswered. */
-    waitingOn?: 'player' | 'opponent' | 'engine'
-    /** `page-exit` and `left`: since the last response or board-ready; whole seconds, capped. */
-    idleMs?: number
-    /** `page-exit` and `left`: the prompt family facing the player, `priority`, or `none`. */
-    prompt?: string
-    reason?: string
-    cold?: boolean
-    operation?: BrowserFailureOperation
-    kind?: BrowserFailureKind
-    lastStage?: BrowserFailureStage
-    commandPhase?: BrowserFailureDiagnostic['commandPhase']
-    commandDeadline?: BrowserFailureDiagnostic['commandDeadline']
-    queueDurationMs?: number
-    timerLatenessMs?: number
-    heartbeatState?: BrowserFailureDiagnostic['heartbeatState']
-    downloadedBytes?: number
-    downloadIdleMs?: number
-    exception?: string
-    /** An engine crash's normalized name, the same in every match and build. */
-    crash?: string
-    aiTimeouts?: number
-    /** The startup step a failed start reached; absent when the failure came after the start. */
-    failedStage?: 'worker-load' | 'manifest' | 'module-compile' | 'catalog-init'
-    recoveryReason?: BrowserRecoveryReason
-    warmup?: 'none' | 'partial' | 'complete' | 'failed'
-    warmupBytes?: number
-    warmupDurationMs?: number
-    /** `game-complete`'s board fields, on `left`, `page-exit` and `failed` once the board was ready. */
-    board?: BoardWeightAnalytics
-    /** `busy-wait`: the battlefield's permanents and tokens as the long step ended. */
-    permanents?: number
-    tokens?: number
-  } = {},
+  detail: Partial<MatchPageFacts> &
+    MatchNoteFacts & {
+      durationMs?: number
+      /** `runtime-ready`: how long the browser took to compile and instantiate the engine module. */
+      compileMs?: number
+      cause?: 'reload' | 'discarded' | 'restored' | 'closed'
+      /** Time since the lost match started. */
+      ageMs?: number
+      /** The lost match's engine build is the current release's. */
+      sameBuild?: boolean
+      /** `lost`: whether the original page fired pagehide, and the note's age at the next load. */
+      pagehide?: boolean
+      noteAgeMs?: number
+      /** `page-exit`: the page closed (`pagehide`) or was hidden (`hidden`). */
+      via?: 'pagehide' | 'hidden'
+      /** `page-exit` and `left`: the match had sent its first non-pass action. */
+      hadFirstAction?: boolean
+      /** `page-exit` and `left`: the prompt family facing the player, `priority`, or `none`. */
+      prompt?: string
+      reason?: string
+      cold?: boolean
+      operation?: BrowserFailureOperation
+      kind?: BrowserFailureKind
+      lastStage?: BrowserFailureStage
+      commandPhase?: BrowserFailureDiagnostic['commandPhase']
+      commandDeadline?: BrowserFailureDiagnostic['commandDeadline']
+      queueDurationMs?: number
+      timerLatenessMs?: number
+      heartbeatState?: BrowserFailureDiagnostic['heartbeatState']
+      downloadedBytes?: number
+      downloadIdleMs?: number
+      exception?: string
+      /** An engine crash's normalized name, the same in every match and build. */
+      crash?: string
+      aiTimeouts?: number
+      /** The startup step a failed start reached; absent when the failure came after the start. */
+      failedStage?: 'worker-load' | 'manifest' | 'module-compile' | 'catalog-init'
+      recoveryReason?: BrowserRecoveryReason
+      warmup?: 'none' | 'partial' | 'complete' | 'failed'
+      warmupBytes?: number
+      warmupDurationMs?: number
+      /** `game-complete`'s board fields, on `left`, `page-exit` and `failed` once the board was ready. */
+      board?: BoardWeightAnalytics
+      /** `busy-wait`: the battlefield's tokens as the long step ended. */
+      tokens?: number
+    } = {},
 ): void {
   const stuck =
     (stage === 'left' || (stage === 'page-exit' && detail.via === 'pagehide')) &&
@@ -573,15 +596,22 @@ export function trackBrowserLifecycle(
     ...(detail.cause ? { cause: detail.cause } : {}),
     ...(detail.ageMs != null ? { age_ms: detail.ageMs } : {}),
     ...(detail.sameBuild != null ? { same_build: detail.sameBuild } : {}),
+    ...(detail.pagehide != null ? { pagehide: detail.pagehide } : {}),
+    ...(detail.noteAgeMs != null ? { note_age_ms: detail.noteAgeMs } : {}),
+    ...(detail.visibilityAgeMs != null ? { visibility_age_ms: detail.visibilityAgeMs } : {}),
+    ...(detail.pageAgeMs != null ? { page_age_ms: detail.pageAgeMs } : {}),
+    ...(detail.zoomed != null ? { zoomed: detail.zoomed } : {}),
     ...(detail.via ? { via: detail.via } : {}),
     ...(detail.turn != null ? { turn: detail.turn } : {}),
     ...(detail.hadFirstAction != null ? { had_first_action: detail.hadFirstAction } : {}),
     ...(detail.waitingOn ? { waiting_on: detail.waitingOn } : {}),
+    ...(detail.workingOn ? { working_on: detail.workingOn } : {}),
     ...(detail.idleMs != null ? { idle_ms: detail.idleMs } : {}),
     ...(detail.prompt ? { prompt: detail.prompt } : {}),
     ...(detail.permanents != null ? { permanents: detail.permanents } : {}),
     ...(detail.tokens != null ? { tokens: detail.tokens } : {}),
     ...boardWeightData(detail.board),
+    ...(detail.peakPermanents != null ? { peak_permanents: detail.peakPermanents } : {}),
   })
 }
 
@@ -665,7 +695,7 @@ export function analyticsTraffic(page?: TrafficPage): 'smoke' | 'production' {
 
 export function syncAnalyticsIdentity(): void {
   if (
-    privateDocument ||
+    positionDocument ||
     typeof window === 'undefined' ||
     !window.umami ||
     identifiedAccountId === accountId
@@ -704,8 +734,7 @@ if (typeof window !== 'undefined') {
 }
 
 export function track(name: string, data: AnalyticsProps = {}): void {
-  // A private document sends a table's game events only; `analytics-filter.js` holds the same rule.
-  if ((privateDocument && !data['table_role']) || typeof window === 'undefined' || !window.umami) {
+  if (positionDocument || typeof window === 'undefined' || !window.umami) {
     return
   }
   try {
@@ -1028,7 +1057,7 @@ export function trackChallengeEvent(props: {
   track(props.event, data)
 }
 
-/** The public entry point only. Private table pages stay out of analytics. */
+/** The public entry point only. */
 export function trackFriendClick(source: 'landing' | 'navigation' | 'setup') {
   track(EVENTS.PLAY_FRIEND_CLICK, { source })
 }

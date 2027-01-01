@@ -237,6 +237,23 @@ export class GreStore {
   get matchBoardWeight(): BoardWeightAnalytics | undefined {
     return this.analytics.boardWeight
   }
+  get matchPermanents(): number | undefined {
+    return this.analytics.permanents
+  }
+  /** Invalidate the note on decision changes without deriving a board on each publication. */
+  watchMatchNote(changed: () => void): () => void {
+    const key = () =>
+      `${this.isBrowserBoardReady}:${this.turnNumber}:${this.analytics.awaitingEngine}:` +
+      `${this.state.pendingActionsMsgId}:${this.dispatch.decisionHorizon?.promptKey ?? ''}`
+    let last = key()
+    return this.subscribe(() => {
+      const next = key()
+      if (last !== next) {
+        last = next
+        changed()
+      }
+    })
+  }
   /** The match's waits so far, for `game.ended`. */
   get matchWaits(): Readonly<GameWaits> {
     return this.analytics.gameWaits

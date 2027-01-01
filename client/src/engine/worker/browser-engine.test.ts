@@ -1216,11 +1216,19 @@ describe('BrowserEngine', () => {
     }
     expect(engine.diagnostics().failed).toBe(false)
     expect(events.filter((event) => event.event === 'busy').length).toBe(16)
+    expect(events).toContainEqual(
+      expect.objectContaining({
+        event: 'command-start',
+        data: expect.objectContaining({ type: 'send' }),
+      }),
+    )
+    expect(engine.activeOperation()).toBe('send')
     await stateFrame(worker, match.matchId, 1)
     await match.source.flush()
     const id = worker.commands.find((command) => command.type === 'send')!.id
     worker.emit({ event: 'reply', data: { id }, at: 0 })
     await send
+    expect(engine.activeOperation()).toBeNull()
     const waits = events.filter((event) => event.event === 'busy-wait')
     expect(waits).toHaveLength(1)
     expect((waits[0]!.data as { durationMs: number }).durationMs).toBeGreaterThanOrEqual(140)

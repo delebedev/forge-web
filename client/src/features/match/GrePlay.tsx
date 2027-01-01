@@ -17,6 +17,7 @@ import {
   UPDATE_BROWSER_STEPS,
 } from '@engine/worker/browser-support'
 import { greSession, type GreSessionSnapshot } from '@engine/runtime/gre-session'
+import { liveMatchMarkers } from '@engine/runtime/browser-match-marker'
 import { launchFailure, type LaunchError } from './launch-failure'
 import { greStore } from '@engine/runtime/gre-store'
 import { boardCommands } from './board-commands'
@@ -549,6 +550,7 @@ export function GrePlay({
             showOptions={!onEmbedState}
             board={board}
             interactive={interactive}
+            onZoom={liveMatchMarkers.setZoom}
             commands={commands}
             stops={priorityState.stops}
             onStopPassing={
