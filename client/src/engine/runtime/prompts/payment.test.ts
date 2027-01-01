@@ -667,6 +667,69 @@ test('a payment that abandons the spell on cancel is not optional and cannot be 
   expect(viewFor(dispatch, 'payCosts').message).toBe('Cancelling…')
 })
 
+test.each([ActionType.MakePayment, ActionType.ActivateMana])(
+  'one permanent can be chosen as a helper or for its mana in a casting payment (%s)',
+  async (role) => {
+    const sent: ClientToGREMessage[] = []
+    const instanceId = 101
+    const grpId = 201
+    const helper: Action = {
+      actionType: ActionType.MakePayment,
+      instanceId,
+      grpId,
+      abilityGrpId: 301,
+      manaPaymentOptions: [{ mana: [{ manaId: 7, color: ManaColor.Colorless, count: 1 }] }],
+    }
+    const mana: Action = {
+      actionType: ActionType.ActivateMana,
+      instanceId,
+      grpId,
+      abilityGrpId: 302,
+      manaPaymentOptions: [{ mana: [{ manaId: 8, color: ManaColor.Colorless, count: 2 }] }],
+    }
+    const dispatch = new GreDispatch(
+      dispatchHost({
+        tables: () => ({
+          objects: new Map([[instanceId, { instanceId, grpId }]]),
+          zones: new Map(),
+          players: new Map(),
+        }),
+        cardMeta: () => new Map([[grpId, { grpId, name: 'Sol Ring' }]]),
+        sendGreResponse: (_, payload) => {
+          sent.push(payload)
+          return Promise.resolve(true)
+        },
+      }),
+    )
+    dispatch.applyFamilyRequest({
+      type: 36,
+      msgId: 70,
+      gameStateId: 80,
+      allowCancel: AllowCancel.Abort,
+      payCostsReq: {
+        manaCost: [{ color: [ManaColor.Generic], count: 2, objectId: 102 }],
+        paymentActions: { actions: [helper, mana] },
+      },
+    })
+    const bound = bindingFor(dispatch, 'payCosts')
+    const candidates = bound.view.payCostCandidates!
+    expect(candidates).toHaveLength(2)
+    expect(new Set(candidates.map(({ name }) => name)).size).toBe(2)
+    const selected = candidates.find(({ actionType }) => actionType === role)!
+    expect(await bound.controls.pay({ ...selected, actionIndex: 1 - selected.actionIndex })).toBe(
+      false,
+    )
+    expect(await bound.controls.pay(selected)).toBe(true)
+    expect(sent).toEqual([
+      {
+        gameStateId: 80,
+        respId: 70,
+        performActionResp: { actions: [role === ActionType.MakePayment ? helper : mana] },
+      },
+    ])
+  },
+)
+
 test.each<[string, PayCostsReq]>([
   ['no cost is left', { manaCost: [], paymentActions: { actions: [{ actionType: 4 }] } }],
   ['no action is offered', { manaCost: [{ color: [7], count: 1 }], paymentActions: {} }],

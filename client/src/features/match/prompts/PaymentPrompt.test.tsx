@@ -1,5 +1,6 @@
 import { createFixture } from '../catalogue/fixture-builder'
 import { bindingFor, encodedPromptHarness } from '@engine/testing/prompt-test-harness'
+import { ActionType, ManaColor } from '@engine/generated/gre'
 import { buttons, describedMarkers } from './prompt-renderer-test-helpers'
 import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -52,11 +53,21 @@ test('payment renderer invokes bound offers and keeps waiting and read-only cont
     type: 36,
     msgId: 1,
     gameStateId: 4,
-    payCostsReq: { paymentActions: { actions: [{ actionType: 12, instanceId: 101 }] } },
+    payCostsReq: {
+      manaCost: [{ color: [ManaColor.Generic], count: 2 }],
+      paymentActions: {
+        actions: [
+          { actionType: ActionType.MakePayment, instanceId: 101, abilityGrpId: 201 },
+          { actionType: ActionType.ActivateMana, instanceId: 101, abilityGrpId: 202 },
+        ],
+      },
+    },
   })
   const bound = bindingFor(h.owner, 'payCosts')
   const active = buttons(PaymentPrompt({ view: bound.view, controls: bound.controls }))
-  active.find((button) => button.props['data-instance-id'] === 101)!.props.onClick()
+  const offers = active.filter((button) => button.props['data-instance-id'] === 101)
+  expect(offers).toHaveLength(2)
+  offers[1]!.props.onClick()
   await Bun.sleep(0)
   expect(h.sent).toHaveLength(1)
   const waiting = bindingFor(h.owner, 'payCosts')

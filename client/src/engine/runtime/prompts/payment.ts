@@ -96,6 +96,8 @@ export function paymentPrompt(message: GREToClientMessage): PromptFamily | null 
       const payingFor = costObject || (optional ? ([...stackObjectIds(tables)][0] ?? 0) : 0)
       const ability = resolvingAbility(payingFor, tables)
       const { source } = requestSource(payingFor, tables, cardMeta)
+      const mana = manaCandidates(cost ? actions : [], interactionKey, tables, cardMeta)
+      const manaSources = new Set(mana.map(({ instanceId }) => instanceId))
       const view: PaymentPromptView = {
         kind: 'payCosts',
         interactionKey,
@@ -117,24 +119,28 @@ export function paymentPrompt(message: GREToClientMessage): PromptFamily | null 
         canCancel: canTakeBack,
         payCostCandidates:
           optional || attack
-            ? manaCandidates(cost ? actions : [], interactionKey, tables, cardMeta)
-            : actions.flatMap((action, actionIndex) => {
-                if (action.actionType !== ActionType.MakePayment) {
-                  return []
-                }
-                const instanceId = action.instanceId ?? 0
-                return [
-                  {
-                    interactionKey,
-                    actionIndex,
-                    instanceId,
-                    actionType: ActionType.MakePayment,
-                    grpId: action.grpId ?? 0,
-                    abilityGrpId: action.abilityGrpId ?? 0,
-                    name: objectLabel(instanceId, tables, cardMeta, 'Payment source'),
-                  },
-                ]
-              }),
+            ? mana
+            : [
+                ...actions.flatMap((action, actionIndex) => {
+                  if (action.actionType !== ActionType.MakePayment) {
+                    return []
+                  }
+                  const instanceId = action.instanceId ?? 0
+                  const name = objectLabel(instanceId, tables, cardMeta, 'Payment source')
+                  return [
+                    {
+                      interactionKey,
+                      actionIndex,
+                      instanceId,
+                      actionType: ActionType.MakePayment,
+                      grpId: action.grpId ?? 0,
+                      abilityGrpId: action.abilityGrpId ?? 0,
+                      name: manaSources.has(instanceId) ? `Use ${name} as a helper` : name,
+                    },
+                  ]
+                }),
+                ...mana,
+              ],
       }
       const effect = optional ? resolvingText(payingFor, ability, tables, cardMeta) : ''
       return {
@@ -146,7 +152,7 @@ export function paymentPrompt(message: GREToClientMessage): PromptFamily | null 
       if (view.kind !== 'payCosts') {
         return null
       }
-      const useMana = optional || !!view.attackCost
+      const manaOnly = optional || !!view.attackCost
       return {
         kind: 'payCosts',
         view,
@@ -154,12 +160,12 @@ export function paymentPrompt(message: GREToClientMessage): PromptFamily | null 
           pay: (candidate) =>
             scope.continue(() => {
               const action = actions[candidate.actionIndex]
+              const useMana = action?.actionType === ActionType.ActivateMana
               if (
                 gather ||
                 candidate.interactionKey !== view.interactionKey ||
                 !action ||
-                action.actionType !==
-                  (useMana ? ActionType.ActivateMana : ActionType.MakePayment) ||
+                (useMana ? !cost : manaOnly || action.actionType !== ActionType.MakePayment) ||
                 candidate.actionType !== action.actionType ||
                 (action.instanceId ?? 0) !== candidate.instanceId ||
                 (action.grpId ?? 0) !== candidate.grpId ||
@@ -233,7 +239,7 @@ export function paymentPrompt(message: GREToClientMessage): PromptFamily | null 
   }
 }
 
-/** The mana a player can make toward an optional payment instead of letting Pay choose. */
+/** The mana a player can make during the open payment. */
 function manaCandidates(
   actions: Action[],
   interactionKey: number,
