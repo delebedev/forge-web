@@ -148,7 +148,7 @@ Copies ran for a share of the browsers on 31 December 2026 and 1 January 2027, t
 - **A check after each game, since removed.** The page opened the last copy of a finished game in a second engine and compared the
   ends: 238 the same, none different. It never asked that engine for the full board again, as a return does, so it could not see the
   difference above.
-- **Why the check went.** It lost the page. In Chromium in CI, five of five runs with it held 4.2 to 4.8 GB after five games in a row
+- **Why the check went.** It lost the page on computers. In Chromium in CI, five of five runs with it held 4.2 to 4.8 GB after five games in a row
   and crashed on the way into the sixth. Nine games passed with copies alone and without copies, at 1.7 GB each. The check had closed
   its engine every time; what kept the memory is unknown.
 - **Tablets.** They never ran the check, yet lost 5 of 51 copied games and none of 48 others. Why is unknown.

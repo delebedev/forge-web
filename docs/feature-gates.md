@@ -106,7 +106,7 @@ add it to every event. A page without an event for that moment uses the first on
 
 ### Engine copies: what decides the share
 
-`match_copies_2` keeps [a copy of the engine](adr/024-copy-the-engine-beside-a-save.md) beside a saved game. It goes to 10 first, then 50, then 100.
+`match_copies_2` keeps [a copy of the engine](adr/024-copy-the-engine-beside-a-save.md) beside a saved game. A try goes to 10 first, then 50, then 100.
 Each step waits for 300 games and 50 returns with it, and at least two days. Compare `on` with `off` on the same release, and look at each
 `browser` by itself. Only computers get copies, and not in Firefox.
 
@@ -121,6 +121,7 @@ Each step waits for 300 games and 50 returns with it, and at least two days. Com
 
 `match_copies` was its first name, stopped on 31 December 2026 over the pause in Firefox. Its share stays 0 for the tabs that still know it.
 `match_copies_2` went back to 0 on 1 January 2027, when copied games lost their page more often: [what was found](adr/024-copy-the-engine-beside-a-save.md#tried-with-players).
+Its share stays 0 as well: tabs from those two days still hold the check that loses the page. The next try needs a new gate name, and the steps above are for that gate.
 
 One confirmed game that came back wrong and did not say so means 0 at once, whatever the numbers say. `game-complete` misses the
 games nobody finished, and of a game that was reloaded it knows only the last page.
