@@ -693,8 +693,8 @@ test('linked face grpIds join the existing metadata fetch queue once', async () 
       return { 7: httpCardMeta(7, { name: 'Room', linkedFaceGrpIds: [70, 71] }) }
     }
     return {
-      70: httpCardMeta(70, { name: 'Left', linkedFaceGrpIds: [7] }),
-      71: httpCardMeta(71, { name: 'Right', linkedFaceGrpIds: [7] }),
+      70: httpCardMeta(70, { name: 'Left', linkedFaceGrpIds: [71] }),
+      71: httpCardMeta(71, { name: 'Right', linkedFaceGrpIds: [70] }),
     }
   })
   try {

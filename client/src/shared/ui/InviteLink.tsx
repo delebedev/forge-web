@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { trackInviteAction, type InviteKind } from '@shared/observability/invite-analytics'
 import { Button } from './Button'
 import { TextField } from './Field'
 import { Modal } from './Modal'
@@ -7,11 +8,12 @@ import styles from './InviteLink.module.css'
 type Code =
   { link: string; status: 'loading' | 'failed' } | { link: string; status: 'ready'; image: string }
 
-export function InviteLink({ link }: { link: string }) {
+export function InviteLink({ link, kind }: { link: string; kind: InviteKind }) {
   const [status, setStatus] = useState<'ready' | 'copied' | 'manual'>('ready')
   const [code, setCode] = useState<Code>()
   const [shareFailed, setShareFailed] = useState(false)
   const sharing = useRef(false)
+  const shown = useRef<Code>(undefined)
   const open = code?.link === link
   const canShare =
     typeof navigator !== 'undefined' &&
@@ -22,6 +24,7 @@ export function InviteLink({ link }: { link: string }) {
     try {
       await navigator.clipboard.writeText(link)
       setStatus('copied')
+      trackInviteAction(kind, 'copy')
     } catch {
       setStatus('manual')
     }
@@ -48,6 +51,7 @@ export function InviteLink({ link }: { link: string }) {
     try {
       setShareFailed(false)
       await navigator.share({ title: 'Forge invite', url: link })
+      trackInviteAction(kind, 'share')
     } catch (error) {
       if (!(error instanceof DOMException && error.name === 'AbortError')) {
         setShareFailed(true)
@@ -95,7 +99,18 @@ export function InviteLink({ link }: { link: string }) {
           <div className={styles.dialog}>
             <div className={styles.code}>
               {code.status === 'ready' ? (
-                <img width="240" height="240" src={code.image} alt="QR code for the invite" />
+                <img
+                  width="240"
+                  height="240"
+                  src={code.image}
+                  alt="QR code for the invite"
+                  onLoad={() => {
+                    if (shown.current !== code) {
+                      shown.current = code
+                      trackInviteAction(kind, 'qr')
+                    }
+                  }}
+                />
               ) : (
                 <p role="status">
                   {code.status === 'loading'

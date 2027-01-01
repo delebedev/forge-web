@@ -52,6 +52,7 @@ const page = {
     'constructed',
     'commander',
     'commander-2hg',
+    'commander-archenemy',
     'puzzle',
     'draft',
     'sealed',

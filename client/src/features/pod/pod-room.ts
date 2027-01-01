@@ -10,6 +10,7 @@ import {
 } from '@contract/pod-wire'
 import { TableCodeSchema, tableCloseReason, type TableCloseReason } from '@contract/table-wire'
 import { readJson } from '@shared/api/decoding'
+import { trackTableCreated } from '@shared/observability/invite-analytics'
 import type { CreateTableResult } from '@features/table/session'
 import { ReturnCheck, triesEvery } from '@features/table/relay-return'
 import { newRelayPageId } from '@features/table/table-link'
@@ -23,7 +24,9 @@ export async function createPod(name: string): Promise<CreateTableResult> {
       body: JSON.stringify({ name }),
     })
     if (response.ok) {
-      return await readJson(response, TableCodeSchema)
+      const result = await readJson(response, TableCodeSchema)
+      trackTableCreated('pod')
+      return result
     }
     if (response.status === 409) {
       return { problem: 'busy', ...(await readJson(response, TableCodeSchema)) }

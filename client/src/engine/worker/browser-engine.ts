@@ -201,7 +201,12 @@ export class BrowserEngine implements BrowserMatchHost {
     deck1: string,
     deck2: string,
     seed: number,
-    gameType: 'constructed' | 'commander' | 'commander-2hg' | 'puzzle' = 'constructed',
+    gameType:
+      | 'constructed'
+      | 'commander'
+      | 'commander-2hg'
+      | 'commander-archenemy'
+      | 'puzzle' = 'constructed',
     matchId?: string,
     puzzle?: { id: string; text: string },
     /** A replay's recorded AI cuts; see `liveAiClock`. */
@@ -477,7 +482,8 @@ export class BrowserEngine implements BrowserMatchHost {
     deck1: string,
     deck2: string,
     seed: number,
-    gameType: 'constructed' | 'commander' | 'commander-2hg' | 'draft' | 'puzzle',
+    gameType:
+      'constructed' | 'commander' | 'commander-2hg' | 'commander-archenemy' | 'draft' | 'puzzle',
     matchId?: string,
     puzzle?: { id: string; text: string },
     friend?: FriendMatchState,

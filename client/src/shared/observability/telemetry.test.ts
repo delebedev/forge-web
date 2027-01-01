@@ -109,16 +109,19 @@ test('solo game events carry the table size through the production analytics ada
   }
 })
 
-test('solo setup sends the Two-Headed Giant choice and start under the same format', () => {
-  const { events } = captureAnalytics()
-  for (const action of ['change-table', 'start'] as const) {
-    trackSetupAction(action, { format: 'commander-2hg', players: 4 })
-  }
-  expect(events).toMatchObject([
-    { name: 'setup-action', data: { action: 'change-table', format: 'commander-2hg', players: 4 } },
-    { name: 'setup-action', data: { action: 'start', format: 'commander-2hg', players: 4 } },
-  ])
-})
+test.each(['commander-2hg', 'commander-archenemy'] as const)(
+  'solo setup sends the choice and start under %s',
+  (format) => {
+    const { events } = captureAnalytics()
+    for (const action of ['change-table', 'start'] as const) {
+      trackSetupAction(action, { format, players: 4 })
+    }
+    expect(events).toMatchObject([
+      { name: 'setup-action', data: { action: 'change-table', format, players: 4 } },
+      { name: 'setup-action', data: { action: 'start', format, players: 4 } },
+    ])
+  },
+)
 
 test('Constructed starts and results identify only a built-in computer deck', () => {
   const { events } = captureAnalytics()

@@ -46,6 +46,12 @@ function settled(root: HTMLElement, id: number) {
   return el
 }
 
+async function waitForFinalPositions(root: HTMLElement) {
+  // Give the renderer its next frame after a fixture or focus change.
+  await new Promise(requestAnimationFrame)
+  await waitFor(() => expect(root.querySelector('#board[data-moving="true"]')).toBeNull())
+}
+
 /** Presses a point and returns the cards that took the pointer. */
 async function press(el: HTMLElement, clientX: number, clientY: number) {
   const at = { clientX, clientY, button: 0, isPrimary: true, pointerId: 1 }
@@ -70,7 +76,7 @@ export const PressRaisedAttachment: Story = {
     const strip = await waitFor(() => settled(root, 103))
     strip.focus({ focusVisible: true } as FocusOptions)
     await waitFor(() => expect(strip).toHaveAttribute('data-spread'))
-    await new Promise((resolve) => setTimeout(resolve, 400))
+    await waitForFinalPositions(root)
     const box = strip.getBoundingClientRect()
     await expect(await press(strip, box.left + box.width / 2, box.bottom - 3)).toEqual([strip])
   },
@@ -94,7 +100,7 @@ export const PressTappedHostEdge: Story = {
   play: async ({ canvasElement: root }) => {
     const piece = (id: number) => waitFor(() => settled(root, id))
     const [host, strip] = [await piece(101), await piece(102)]
-    await new Promise((resolve) => setTimeout(resolve, 400))
+    await waitForFinalPositions(root)
     const box = strip.getBoundingClientRect()
     await expect(await press(strip, box.right - 3, box.top + box.height / 2)).toEqual([host])
   },

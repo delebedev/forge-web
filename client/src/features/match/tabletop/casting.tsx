@@ -1,4 +1,4 @@
-import { currentFace, parsePlaneswalkerRulesText } from '@shared/cards/card-faces'
+import { currentFace } from '@shared/cards/card-faces'
 import { castFace } from './cast-face'
 import type { Scene } from './projection'
 import { Decision, DecisionSource, Stepper } from './decision'
@@ -55,7 +55,6 @@ export type OfferMenu = { card: Card; offers: Offer[]; close: (key?: string) => 
 export type CastProps = {
   view: CastingPromptView
   controls: CastingControls | null
-  note: (text: string) => void
 }
 type Face = Card['face']
 type Version = {
@@ -69,8 +68,7 @@ type Version = {
   delta?: string
   /** What allows this cast, when no keyword names it. */
   reason?: string
-  /** Shown on what can't be chosen; true for a plain "Unavailable". */
-  unavailable?: boolean | string
+  unavailable?: boolean
   selected?: boolean
   choose: () => void
 }
@@ -88,62 +86,48 @@ function optionAttributes(option: NonNullable<Version['option']>, group = option
   }
 }
 
-/** Rules text without its reminders, which an offer spells out and the card leaves to its help. */
-function withoutReminders(text: string): string {
-  return text
-    .replace(/\s*\([^()]*\)/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-}
-
-/** The printed loyalty abilities an offered one can be. */
-function printedAs(face: Face, ability = '') {
-  const [line] = parsePlaneswalkerRulesText(withoutReminders(ability))
-  return face.layout === 'planeswalker'
-    ? face.abilities.filter(
-        ({ label, text }) =>
-          label && line?.text === withoutReminders(text) && (!line.label || line.label === label),
-      )
-    : []
-}
-
-/**
- * Every loyalty ability of a planeswalker with its cost, in printed order, those that can't be
- * activated now included. Null when the menu offers anything else, or an ability whose cost the
- * card does not tell.
- */
-export function loyaltyVersions({ card: { face }, offers, close }: OfferMenu): Version[] | null {
-  if (face.layout !== 'planeswalker') {
+/** Compare the shown definition's printed abilities in order, keyed to the current offers. */
+export function loyaltyVersions({
+  card: { face, view },
+  offers,
+  close,
+}: OfferMenu): Version[] | null {
+  const printed = view.faceDown ? undefined : view.loyaltyAbilities
+  if (!printed?.length || !offers.length) {
     return null
   }
-  const left = [...offers]
-  const versions = face.abilities.flatMap((printed): Version[] => {
-    const { label: title, text } = printed
-    if (!title) {
-      return []
-    }
-    const at = left.findIndex(({ ability }) => printedAs(face, ability).includes(printed))
+  const byId = new Map(offers.map((offer) => [offer.action.abilityGrpId, offer]))
+  if (
+    byId.size !== offers.length ||
+    offers.some(
+      (offer) =>
+        offer.actionType !== Action.Activate ||
+        offer.id !== view.instanceId ||
+        offer.handAbility ||
+        !printed.some(({ grpId }) => grpId === offer.action.abilityGrpId),
+    )
+  ) {
+    return null
+  }
+  return printed.map(({ grpId, cost: title, text }) => {
+    const offer = byId.get(grpId)
     const version = { title, face: withRules(face, text), label: `${title}: ${text}` }
-    if (at >= 0) {
-      const [offer] = left.splice(at, 1)
-      const { cost, key } = offer
-      const label = [version.label, cost].filter(Boolean).join(' · ')
-      return [{ ...version, label, offer, cost, choose: () => close(key) }]
-    }
-    const spent = Number(/^−(\d+)$/.exec(title)?.[1])
-    // The printed cost is not a threshold: other cards change it. The loyalty is a fact.
-    const short = face.loyalty !== undefined && spent > Number(face.loyalty)
-    const reason = short ? `Loyalty is ${face.loyalty}` : 'Unavailable'
-    return [
-      {
+    if (!offer) {
+      return {
         ...version,
-        label: `${version.label} ${reason}`,
-        unavailable: reason,
+        label: `${version.label} · Unavailable`,
+        unavailable: true,
         choose: () => {},
-      },
-    ]
+      }
+    }
+    return {
+      ...version,
+      label: [version.label, offer.cost].filter(Boolean).join(' · '),
+      offer,
+      cost: offer.cost,
+      choose: () => close(offer.key),
+    }
   })
-  return left.length ? null : versions
 }
 
 export function offeredVersions({ card, offers, close }: OfferMenu): Version[] {
@@ -158,19 +142,17 @@ export function offeredVersions({ card, offers, close }: OfferMenu): Version[] {
           .filter(Boolean)
           .join(' · ')
       if (offer.ability) {
-        const ability = offer.ability
-        const loyaltyOffer = face.layout === 'planeswalker' && !offer.handAbility
-        const printed = loyaltyOffer ? printedAs(face, ability) : []
-        const lines = loyaltyOffer ? parsePlaneswalkerRulesText(ability) : []
-        const explicit = lines.length === 1 && lines[0].label ? lines[0] : undefined
-        const loyalty = explicit?.label ?? (printed.length === 1 ? printed[0].label : undefined)
+        const { activationDescription, abilityText, loyaltyCost } = offer.action
         return {
           offer,
-          title: loyalty || 'Activate',
+          title: loyaltyCost || (activationDescription ? title : 'Activate'),
           label: spoken(),
           cost,
           choose,
-          face: withRules(face, explicit?.text ?? ability),
+          face: withRules(
+            face,
+            activationDescription ?? (loyaltyCost ? (abilityText ?? offer.ability) : offer.ability),
+          ),
         }
       }
       if (part) {
@@ -198,36 +180,26 @@ export function offeredVersions({ card, offers, close }: OfferMenu): Version[] {
     })
 }
 
-function spellVersions(source: Card, { view, controls, note }: CastProps): Version[] {
+function spellVersions(source: Card, { view, controls }: CastProps): Version[] {
   const face = source.face
   const options = view.castingOptions
   const [first] = options
   if (options.length === 1 && first.modalOptions.length) {
     return first.modalOptions.map((mode, i) => {
-      const named = /^([^—\n]{1,40}) — (.+)$/s.exec(mode.label)
       const weight = first.weighted ? mode.weight : undefined
-      // A named tier can repeat its supplied surcharge in the rules line.
-      const effect = mode.rulesText && (named?.[2] ?? mode.rulesText)
-      const cost = mode.additionalCost
-      const prefix = cost && cost + ' — '
-      const rules = prefix && effect?.startsWith(prefix) ? effect.slice(prefix.length) : effect
-      const name = named?.[1] === '+ ' + cost ? '' : named?.[1]
+      const cost = mode.additionalCost !== '{0}' ? mode.additionalCost : null
       const title = weight
         ? weight + (weight === 1 ? ' paw' : ' paws')
-        : (name ?? (cost ? '' : 'Mode ' + (i + 1)))
+        : (mode.title ?? (cost ? '' : 'Mode ' + (i + 1)))
       return {
         option: first,
         group: mode.grpId,
-        label: [
-          weight ? title : '',
-          mode.label,
-          cost && cost !== '{0}' && !mode.label.includes(cost) ? 'Additional cost ' + cost : '',
-        ]
+        label: [weight ? title : '', mode.label, cost ? 'Additional cost ' + cost : '']
           .filter(Boolean)
           .join(' · '),
         title,
-        face: rules ? withRules(face, rules) : face,
-        cost: cost && cost !== '{0}' ? '+ ' + cost : undefined,
+        face: mode.rulesText ? withRules(face, mode.rulesText) : face,
+        cost: cost ? '+ ' + cost : undefined,
         unavailable: !mode.selectable && !mode.selected && !mode.selectedCount,
         selected: first.maxSelect > 1 ? !!(mode.selectedCount || mode.selected) : undefined,
         choose: () =>
@@ -246,23 +218,14 @@ function spellVersions(source: Card, { view, controls, note }: CastProps): Versi
   }
   return options.map((option) => {
     const plain = option.optionType === Option.Done
-    const [name, detail] = option.label.split(/\s+[–—-]\s+(.+)/)
-    const mana = detail && /^(\{[^}]+\}\s*)+$/.test(detail)
     const effect = castEffectLabel(option.effect, source.view.faceDown ? undefined : source.id)
-    const cost = plain ? (effect ? 'No added cost' : undefined) : mana ? '+ ' + detail : detail
-    const title = plain ? 'Cast' : (name ?? option.label)
     return {
-      title,
-      cost,
+      title: plain ? 'Cast' : option.label,
+      cost: plain && effect ? 'No added cost' : undefined,
       option,
       delta: effect,
       face,
-      choose: () => {
-        if (detail && !mana) {
-          note(detail)
-        }
-        void controls?.chooseCastingOption(option)
-      },
+      choose: () => void controls?.chooseCastingOption(option),
     }
   })
 }
@@ -307,12 +270,7 @@ export function CastSheet({
       ? () => void cast.controls?.cancel()
       : undefined
   function instruction() {
-    if (
-      loyaltyMenu &&
-      source.face.layout === 'planeswalker' &&
-      !actions &&
-      menu.offers.some((o) => o.ability)
-    ) {
+    if (loyalty) {
       return 'Activate a loyalty ability'
     }
     if (actions) {
@@ -488,11 +446,7 @@ export function CastSheet({
                   <div className="cast-face">
                     <ComposedCardBody card={face} showFaceRules />
                   </div>
-                  {unavailable && (
-                    <span className="unavailable">
-                      {unavailable === true ? 'Unavailable' : unavailable}
-                    </span>
-                  )}
+                  {unavailable && <span className="unavailable">Unavailable</span>}
                 </button>
                 {draft?.repeatsAllowed && (
                   <Stepper
@@ -513,23 +467,17 @@ export function CastSheet({
       {actions && <ManaAbilities menu={menu} />}
       {cast &&
         either &&
-        either.selectNOptions.map((choice) => {
-          const cost = choice.label.match(/\(Additional cost: (.+)\)$/)?.[1] ?? choice.label
-          return (
-            <button
-              className="cast-action"
-              key={choice.id}
-              {...optionAttributes(either)}
-              data-choice-id={choice.id}
-              onClick={() => {
-                cast.note(cost)
-                void cast.controls?.chooseCastingOptionSelect(either, choice)
-              }}
-            >
-              <Cost text={cost} />
-            </button>
-          )
-        })}
+        either.selectNOptions.map((choice) => (
+          <button
+            className="cast-action"
+            key={choice.id}
+            {...optionAttributes(either)}
+            data-choice-id={choice.id}
+            onClick={() => void cast.controls?.chooseCastingOptionSelect(either, choice)}
+          >
+            <Cost text={choice.label} />
+          </button>
+        ))}
       {cast && mana && <Payments {...cast} />}
       {cast && complex && <CastingPrompt view={cast.view} controls={cast.controls} />}
     </Decision>

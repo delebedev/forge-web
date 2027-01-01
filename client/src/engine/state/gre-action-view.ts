@@ -22,8 +22,12 @@ export type LegalAction = {
   abilityText?: string
   /** The keyword named by the offered activated ability's metadata, when supplied. */
   activationKeyword?: string
-  /** `abilityText` already states `manaCost`, as "Equip {3}" does. */
+  /** The supplied rules for an activated keyword whose label uses the current price. */
+  activationDescription?: string
+  /** The label was composed from a keyword title and the current mana fee. */
   costInText?: boolean
+  /** Printed loyalty cost on this ability definition. */
+  loyaltyCost?: string
   label: string
   cardName: string
   shouldStop: boolean
@@ -31,6 +35,8 @@ export type LegalAction = {
   manaColor?: number
   /** The one color a mana ability without a color choice makes. Not part of the action's identity. */
   onlyManaColor?: number
+  /** The effect of a mana ability whose source cost is supplied separately. */
+  manaEffectText?: string
   /** Permanents the engine's proposed automatic payment taps (`autoTapSolution`), in its order. */
   payWith?: number[]
 }

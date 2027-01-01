@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, jest, mock, spyOn, test } from 'bun:test
 import { GameHealthInputSchema } from '@contract/game-health'
 import {
   TABLE_CLOSE,
+  teamTable,
   type TableCloseReason,
   type TableSeat,
   type TableState,
@@ -47,7 +48,7 @@ class Socket {
     this.onmessage?.({ data: JSON.stringify({ type: 'table', table }) })
   }
   deal(game: number, format: TableState['format'] = 'constructed', people = [HOST, GUEST]) {
-    const seats = format.startsWith('commander') ? [HOST, GUEST, 3, 4] : [HOST, GUEST]
+    const seats = format === 'commander' || teamTable(format) ? [HOST, GUEST, 3, 4] : [HOST, GUEST]
     const players = seats.map((seat) => ({
       seat,
       person: people.includes(seat),
@@ -603,15 +604,16 @@ test('a guest’s game counts in statistics at its first board, not again after 
 test.each([
   ['constructed', 'constructed'],
   ['commander-2hg', 'commander'],
+  ['commander-archenemy', 'commander'],
 ] as const)(
-  'a %s table page sends each player’s own game and ordinary usage to statistics',
+  'a %s table page sends each player’s own game, observations and ordinary usage',
   async (format, gameType) => {
     const path = { ...privatePath }
     const page = globalThis as { umami?: unknown }
     const events: [string, Record<string, unknown>][] = []
     const tableSetup = {
       format,
-      ...(format === 'commander-2hg'
+      ...(teamTable(format)
         ? {
             seats: [
               seat(HOST),
@@ -637,15 +639,26 @@ test.each([
       track: (name: string, data: Record<string, unknown>) => void events.push([name, data]),
       identify: () => undefined,
     }
+    const trace = spyOn(reporting, 'sendGameHealth').mockImplementation(() => {})
     try {
       await hostPlaying(undefined, tableSetup)
       playThrough()
+      await settle()
       room.dispose()
       open()
       Socket.last.say(table(GUEST, 'starting', 1, tableSetup))
       Socket.last.play(1, `browser-${crypto.randomUUID()}`, format)
       playThrough()
+      await settle()
+      const boards = trace.mock.calls
+        .map(([line]) => GameHealthInputSchema.parse({ ...line, page_release: 'abcdef1' }))
+        .filter((line) => line.event === 'table.trace' && line.stage === 'board')
+      expect(boards).toMatchObject([
+        { role: 'host', game_type: format, people: 2, seats: teamTable(format) ? 4 : 2 },
+        { role: 'guest', game_type: format, people: 2, seats: teamTable(format) ? 4 : 2 },
+      ])
     } finally {
+      trace.mockRestore()
       delete page.umami
       await mock.module('@shared/observability/private-path', () => path)
     }
@@ -665,7 +678,7 @@ test.each([
     }
     const [host, guest] = [events[0]![1], events[5]![1]]
     expect([host['table_size'], guest['table_size']]).toEqual([
-      format === 'commander-2hg' ? 4 : 2,
+      teamTable(format) ? 4 : 2,
       undefined,
     ])
     expect(events[6]![1]).toEqual({ attempt_id: guest['attempt_id'] })

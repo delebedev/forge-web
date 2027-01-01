@@ -5,6 +5,7 @@ import { objectLabel } from './gre-tables'
 import type { CardMeta } from './gre-view-types'
 import {
   AnnotationType,
+  CardType,
   GameObjectType,
   GameStateType,
   ZoneType,
@@ -306,4 +307,26 @@ test('the monarch emblem stays on its displayed holder when the engine is ahead'
   expect(settled.emblems).toEqual([])
   expect(settled.opponentEmblems.map((card) => card.instanceId)).toEqual([131])
   expect(settled.opponent?.markers).toEqual([])
+})
+
+test('only a public face-up scheme in command is inspectable as an effect', () => {
+  const scheme = {
+    ...emblem(131),
+    type: GameObjectType.Card,
+    grpId: 1000,
+    cardTypes: [CardType.Scheme],
+  }
+  const live = applyGsm(EMPTY_GAME_STATE, {
+    ...frame,
+    gameObjects: [
+      scheme,
+      { ...scheme, instanceId: 132, isFacedown: true },
+      { ...scheme, instanceId: 133, visibility: 3 },
+    ],
+  })
+  const board = buildBoardProjection(live, metadata, false)
+  expect(board.pendingEffects).toMatchObject([
+    { label: 'Scheme', source: { instanceId: 131, rulesText: 'Creator rules' } },
+  ])
+  expect(board.commandZone).toEqual([])
 })

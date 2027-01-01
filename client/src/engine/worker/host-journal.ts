@@ -12,7 +12,7 @@ import { HostReplay, hostFrame, type Entry, type Input } from './host-journal-re
 
 type Setup = {
   game: number
-  format: 'commander' | 'commander-2hg' | 'constructed' | 'draft'
+  format: 'commander' | 'commander-2hg' | 'commander-archenemy' | 'constructed' | 'draft'
   seats: number[]
   decks: string[]
   people: number[]

@@ -44,9 +44,10 @@ board has the game's match id, so a bug report from the host or a guest leads to
 no match id. A concession answers no prompt, so one made while the engine is working can land a few
 messages earlier or later when the game is run again. Games at `/play/position` are not stored.
 
-Umami's page views show visits to the table pages. Tables and joins are
-counted only from the relay's server log. A table appears as a random id made
-only for these lines. Its `host` is the first 12 hex digits of a SHA-256 of its
+Umami's page views show visits to the table pages. The [invitation events](#invitations)
+count actions in the browser; relay logs separately report the lobbies they manage.
+In those logs a table appears as a random id made only for these lines. Its `host`
+is the first 12 hex digits of a SHA-256 of its
 relay cookie, so returning browsers are countable. If signed in, the host's
 account UUID appears as `hostAccount`. Lines never carry invite codes, socket
 paths, browser session cookies, client addresses or game content.
@@ -191,14 +192,14 @@ creates, completes or recovers server match outcomes during startup.
 
 The authenticated player UUID is the stable opaque account identifier. Session
 restore, login, guest creation, logout, and account replacement update the
-analytics identity at the auth store boundary. Custom events also carry the UUID
+analytics identity at the auth store boundary. Most custom events also carry the UUID
 as `account_id`. Browser and request-bound server error reports retain only the
-account UUID as their user ID. Every custom event also carries `device_id`, a
+account UUID as their user ID. Most custom events also carry `device_id`, a
 random UUID the browser keeps in localStorage, so players without an account
 can be counted and joined to their reports. Profile fields, email addresses and IP
 addresses are never sent. Custom events carry no deck names either.
 
-Every custom event carries `release`, `rollout`, `traffic`, and `device_id`, and the
+Unless noted below, custom events carry `release`, `rollout`, `traffic`, and `device_id`, and the
 browser and OS it came from: `browser_family` (`Chrome`, `Safari`, `Firefox`, `Edge`,
 `Opera` or `unknown`), `browser_version` (major only), `os_family` (`Android`, `iOS`,
 `macOS`, `Windows`, `ChromeOS`, `Linux` or `unknown`) and `os_version` (at most
@@ -209,9 +210,10 @@ events carry `match_id`, a [statistics id](#which-game-an-event-is-about), and `
 ready-made or pasted deck launched the match. Every pasted deck is
 sent as `pasted`: its id is a hash of its cards, which would lead to the stored game with that deck.
 Releases before this sent the hash, and before 26 December 2026 the deck's name.
-Two-Headed Giant Commander matches carry `gameType=commander` and `format=commander-2hg`.
+Commander team matches carry `gameType=commander`. Two-Headed Giant uses
+`format=commander-2hg` and Archenemy uses `format=commander-archenemy`.
 Filter `game-start`, `game-first-action` or `game-complete` on that format for solo and friends' games.
-Solo `setup-action` uses the same format when a player chooses 2 vs 2 or presses Play for that format.
+Solo `setup-action` uses the same format when a player chooses a team matchup or starts it.
 Solo Constructed `game-start` and `game-complete` also carry `opponent_deck_id`
 when the computer uses a built-in deck. It is the public `precon:<name>` ID.
 Saved and pasted opponent decks have no such field.
@@ -264,6 +266,30 @@ tab resets the timer. The event carries `message_id`, `priority`, `context` (sta
 or friends) and `device_class`. Use the standard browser, OS and display mode fields.
 An iPad requesting desktop sites matches `ios` messages and is counted as `macOS` with a non-desktop device class.
 Count impressions separately from distinct players. A visible message cannot prove it was read.
+
+### Invitations
+
+- `table-created` (`kind=table|pod`): the host opens a new invite-ready lobby.
+  Reusing or restoring a lobby, starting a rematch, and pairing two drafters do not count.
+- `invite-action` (`kind=table|pod`, `method=copy|share|qr`): the clipboard write
+  or native share promise succeeds, or the QR image loads in its dialog. Repeat
+  actions count. Failed or cancelled actions and rerenders do not. A share action
+  does not tell us whether the invite arrived.
+- `guest-joined` (`kind=table`): a guest takes a new seat at a browser-hosted
+  friends’ table, including via Nearby. This counts new seats, not distinct
+  guests: someone who leaves and takes a new seat, or takes another seat by
+  scanning a new Nearby invite, counts again. Hosts, refusals, reconnects, and
+  saved-seat restores do not count. Draft pod seats, reserved draft duels, and
+  older relay-hosted table seats are not counted: their client does not get a
+  fresh-seat signal.
+
+Only the data above and the standard filter's `traffic` and `display_mode` are
+sent as event properties. These events omit the account and device IDs, invite
+code and URL, seat data, and player names, and add no correlation key. The filter keeps the ordinary
+route pattern (not the query or fragment) and smoke tag. Read daily production
+totals across routes, not just `/play/table`. Do not compare pod invite actions
+with the guest series. The three events count different things, not a conversion
+rate.
 
 ### Games at a table
 
@@ -890,11 +916,12 @@ follow an installation:
   on Android when Chrome's install window is not available. It measures interest only.
 - `install-prompt`: a player answered Chrome's install window on Android. `outcome` is `accepted`
   or `dismissed`. A window left unanswered sends nothing.
-- `app-installed`: Chrome on Android installed the app. Safari reports no installation, and
-  desktop Chrome's is not counted.
+- `app-installed`: Chrome on Android installed the app. Count only the first notification per
+  page load. Earlier releases could report the same installation twice, inflating counts.
+  Safari and desktop Chrome installs are not counted.
 
 `source` says where the player asked: `menu`, `four-player-setup` or `after-game`. The last is the
 one-time suggestion after leaving a playable puzzle, finishing a game or reaching turn 3. It waits for
-a lobby without a save to resume. `app-installed` takes the last request on that page, or `browser`
-when there was none and the player used Chrome's own menu. A Home Screen launch on iPhone can have
-a different device ID from the Safari visit.
+a lobby without a save to resume. `app-installed` takes the most recent request when the first
+installation notification arrives, or `browser` when there was no request on that page. A Home
+Screen launch on iPhone can have a different device ID from the Safari visit.

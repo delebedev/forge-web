@@ -20,7 +20,7 @@ test('only opening decisions replace the generic replay prompt with the deal', (
   const board = openingHandBoard()
   function replay() {
     const phase = turnDecision(board, 'replay')
-    return project(board, phase, '', 0, undefined, true)
+    return project(board, phase, '', 0, true)
   }
   expect(replay()).toMatchObject({ phase: 'mulligan', recordedPrompt: null })
   const group = {

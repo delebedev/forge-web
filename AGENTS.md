@@ -4,7 +4,8 @@ Make the default experience require fewer clicks, with competitive-level precisi
 
 Forge and Leyline run in a Web Worker. Forge decides which moves are legal.
 The React board submits the exact actions the engine offers. Never infer
-legality from card text, mana or board state.
+legality from card text, mana or board state. Keep [structured facts with their producer](docs/adr/020-card-facts.md#decision).
+Format them at display time and never parse them back out of display text.
 
 The Bun server in `server/` handles accounts, decks and replays. It builds
 without Leyline and never runs a match.

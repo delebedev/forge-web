@@ -4,7 +4,7 @@ import { GameTrace } from './game-trace'
 import type { GreStore } from './gre-store'
 import type { GreStoreObserver, TraceTeardown } from './gre-store-events'
 import { attemptVisibility } from './page-visibility'
-import { gameSize, type GreStartConfig } from './start'
+import { gameFormat, gameSize, type GreStartConfig } from './start'
 
 function sampleShare() {
   if (
@@ -63,10 +63,7 @@ export class SoloGameTrace implements GreStoreObserver {
         seat: 1,
         people: 1,
         seats: puzzle ? undefined : gameSize(config).seats,
-        game_type:
-          config.gameType === 'commander' && config.twoHeadedGiant
-            ? 'commander-2hg'
-            : config.gameType,
+        game_type: gameFormat(config.gameType, config),
       },
       this.board,
       identity,

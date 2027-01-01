@@ -179,6 +179,15 @@ test('a deal, a restored puzzle page, a retry and a private playable position tr
     })
     receive(hand(1), playOffer(1))
     store.clearSession()
+    receive = connect({
+      gameType: 'commander',
+      archenemy: true,
+      additionalAiDecks: ['60 Mountain', '60 Island'],
+      matchId: 'archenemy-deal',
+      attemptId: 'archenemy-board-trace',
+    })
+    receive(hand(1), playOffer(1))
+    store.clearSession()
     const beforeExcluded = health.mock.calls.length
     receive = connect(
       { ...puzzle, matchId: 'read-only', privateMatch: true, attemptId: undefined },
@@ -192,19 +201,20 @@ test('a deal, a restored puzzle page, a retry and a private playable position tr
     await new Promise((resolve) => setTimeout(resolve, 15))
     const boards = lines.filter(({ stage }) => stage === 'board')
     expect(boards.map(({ game_type }) => game_type).sort()).toEqual([
+      'commander-archenemy',
       'constructed',
       'puzzle',
       'puzzle',
       'puzzle',
       'puzzle',
     ])
-    expect(lines).toHaveLength(12)
+    expect(lines).toHaveLength(14)
     const gameRef = (id: string) =>
       createHash('sha256').update(`forge-table:${id}`).digest('hex').slice(0, 32)
     expect(lines.find(({ stage }) => stage === 'ended')).toMatchObject({
       game_ref: gameRef('match-1'),
     })
-    expect(new Set(boards.map(({ game_ref }) => game_ref)).size).toBe(4)
+    expect(new Set(boards.map(({ game_ref }) => game_ref)).size).toBe(5)
     const puzzlePages = boards.filter(({ game_ref }) => game_ref === gameRef(puzzle.matchId))
     expect(new Set(puzzlePages.map(({ page_ref }) => page_ref)).size).toBe(2)
     expect(
@@ -220,6 +230,14 @@ test('a deal, a restored puzzle page, a retry and a private playable position tr
     const position = boards.find(({ game_ref }) => game_ref === gameRef('position-deal'))
     expect(position).toMatchObject({ role: 'solo', play: 'solo', sample_share: 10, people: 1 })
     expect(position?.seats).toBeUndefined()
+    const archenemy = boards.find(({ game_ref }) => game_ref === gameRef('archenemy-deal'))
+    expect(archenemy).toMatchObject({
+      game_type: 'commander-archenemy',
+      role: 'solo',
+      play: 'solo',
+      seats: 4,
+      people: 1,
+    })
     for (const line of lines) {
       expect(GameHealthInputSchema.safeParse(line).error).toBeUndefined()
       expect(JSON.stringify(line)).not.toMatch(/some-content|puzzle-deal|position-deal|deck-1/)

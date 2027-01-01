@@ -516,7 +516,7 @@ test('a title that is no rename leaves the printed name', () => {
   const room: CardMeta = {
     grpId: 30,
     titleId: 30,
-    name: 'Kitchen // Cellar',
+    name: 'Kitchen and Cellar',
     types: 'Enchantment',
     subtypes: 'Room',
     linkedFaceGrpIds: [31, 32],
@@ -527,6 +527,7 @@ test('a title that is no rename leaves the printed name', () => {
     [30, room],
     [31, { grpId: 31, titleId: 31, name: 'Kitchen' }],
     [32, { grpId: 32, titleId: 32, name: 'Cellar' }],
+    [33, { grpId: 33, titleId: 33, name: 'SP//dr, Piloted by Peni', linkedFaceGrpIds: [] }],
     // Metadata saved before the page kept title IDs.
     [40, { grpId: 40, name: 'Old Save' }],
   ])
@@ -535,7 +536,8 @@ test('a title that is no rename leaves the printed name', () => {
     [{ name: 0 }, 'Serra Angel'],
     [{ name: undefined }, 'Serra Angel'],
     // A Room is titled by its open door.
-    [{ grpId: 30, name: 31 }, 'Kitchen // Cellar'],
+    [{ grpId: 30, name: 31 }, 'Kitchen and Cellar'],
+    [{ grpId: 33, name: 20 }, 'Grizzly Bears'],
     [{ grpId: 40 }, 'Old Save'],
     [{ grpId: 3, isFacedown: true }, 'Card'],
     [{ grpId: 10, isFacedown: true }, 'Serra Angel'],

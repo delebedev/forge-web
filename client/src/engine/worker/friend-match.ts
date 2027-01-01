@@ -25,7 +25,7 @@ export type FriendsDeal = [
   decks: string[],
   people: number[],
   seed: number,
-  gameType: 'constructed' | 'commander' | 'commander-2hg' | 'draft',
+  gameType: 'constructed' | 'commander' | 'commander-2hg' | 'commander-archenemy' | 'draft',
   onGuestFrame: FriendMatchState['onGuestFrame'],
   matchId?: string,
   journal?: HostJournal,

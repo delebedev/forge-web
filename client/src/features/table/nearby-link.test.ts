@@ -7,7 +7,7 @@ import { TableRoom } from './table-room'
 import { triesEvery } from './relay-return'
 import { NearbyPair, type PairAttempt, type PairProgress } from './nearby-pair'
 import { makeCode, readCode, CodeReader } from './nearby-code'
-import { OwnedLink } from './owned-link'
+import { OwnedLink, createOwnedTable } from './owned-link'
 import { confirmSeat, createHost, guestTicket, loadHost } from './owned-save'
 import { lobbyBytes } from './owned-lobby'
 import { NearbyLink } from './nearby-link'
@@ -81,6 +81,7 @@ const platform = [
   'location',
   'localStorage',
   'navigator',
+  'window',
 ] as const
 let previous: (PropertyDescriptor | undefined)[]
 const links: NearbyLink[] = []
@@ -102,9 +103,11 @@ const told = (): object[] =>
     GameHealthInputSchema.parse({ ...message, page_release: 'abcdef1' }),
   )
 let sent: ReturnType<typeof spyOn<typeof gameHealth, 'send'>>
+const tracked = mock<NonNullable<Window['umami']>['track']>(() => {})
 
 beforeEach(() => {
   sent = spyOn(gameHealth, 'send').mockImplementation(() => {})
+  tracked.mockClear()
   jest.useFakeTimers()
   Peer.peers = []
   const values = {
@@ -119,11 +122,25 @@ beforeEach(() => {
     WebSocket: Socket,
     document: new EventTarget(),
     location: new URL('https://forge.test'),
+    window: { umami: { track: tracked } },
   }
   previous = platform.map((key) => Object.getOwnPropertyDescriptor(globalThis, key))
   for (const key of platform) {
     Object.defineProperty(globalThis, key, { configurable: true, value: values[key] })
   }
+})
+
+test('only a newly created table counts, even when tracking fails', async () => {
+  tracked.mockImplementationOnce(() => {
+    throw new Error('Tracker unavailable')
+  })
+  const result = await createOwnedTable('constructed', 'Ann')
+  if ('problem' in result) {
+    throw new Error(`Could not create a table: ${result.problem}`)
+  }
+  expect(loadHost()?.code).toBe(result.code)
+  expect(await createOwnedTable('constructed', 'Ann')).toEqual({ ...result, problem: 'busy' })
+  expect(tracked.mock.calls).toEqual([['table-created', { kind: 'table' }]])
 })
 
 afterEach(() => {
@@ -668,6 +685,7 @@ test('a fresh nearby scan seats a guest and confirms their ticket without the re
     { ...scan, role: 'guest' },
     { ...seated, route: 'direct' },
   ])
+  expect(tracked.mock.calls).toEqual([['guest-joined', { kind: 'table' }]])
   expect(Socket.last).toBe(socket)
   expect(socket.sent).toBeEmpty()
 })
@@ -689,6 +707,7 @@ test('a fresh nearby scan fails if the last seat fills before the channel opens'
   expect(guestEvent).not.toHaveBeenCalled()
   expect(hostEvent).toHaveBeenCalledTimes(notices)
   expect(loadHost()?.lobby.seats).toEqual(seats)
+  expect(tracked).not.toHaveBeenCalled()
 })
 
 async function guestRoom() {
@@ -750,6 +769,15 @@ test('a guest tells of each wait for a seat, each try for a direct route and the
     { event: 'game.failed', reason: 'connection', route: 'forwarded' },
     { ...again, result: 'left' },
   ])
+  expect(tracked.mock.calls).toEqual([['guest-joined', { kind: 'table' }]])
+})
+
+test('restoring a saved guest seat does not count a join', async () => {
+  confirmSeat(scope.table, 1, await guestTicket(scope.table, 1))
+  await guestRoom()
+  hostSays('lobby')
+  expect(told()).toMatchObject([{ purpose: 'return', result: 'seated' }])
+  expect(tracked).not.toHaveBeenCalled()
 })
 
 test('leaving during a try for a direct route ends the try', async () => {
@@ -784,6 +812,7 @@ test('a guest tells why a new seat or a saved seat was refused', async () => {
     { event: 'nearby.seat', purpose: 'join', result: 'failed', reason: 'full' },
     { event: 'nearby.seat', purpose: 'return', result: 'failed', reason: 'removed' },
   ])
+  expect(tracked).not.toHaveBeenCalled()
 })
 
 test('a guest tells why reconnecting to a seat failed', async () => {
