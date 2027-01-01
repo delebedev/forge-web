@@ -9,6 +9,7 @@ export function fakeOrigin() {
     getItem: (key: string) => items.get(key) ?? null,
     setItem: (key: string, value: string) => void items.set(key, value),
     removeItem: (key: string) => void items.delete(key),
+    keys: (prefix: string) => [...items.keys()].filter((key) => key.startsWith(prefix)),
   }
   const tabs: { listeners: ((message: Message) => void)[]; open: boolean }[] = []
   let now = 1_000_000
@@ -33,6 +34,7 @@ export function fakeOrigin() {
       onPageHide: (listener) => void hides.push(listener),
       onPageShow: (listener) => void shows.push(listener),
       now: () => now,
+      pageAge: () => now - 1_000_000,
       wait: () => new Promise((resolve) => setTimeout(resolve, 0)),
     }
     return {

@@ -55,6 +55,11 @@ two, and Umami needs one that shows how people get on over weeks, attempt by att
 Some of today's Umami events break these rules, mostly the engine startup steps. They move or go
 once their alerts read Better Stack.
 
+The [browser lifecycle note](analytics.md#browser-local-lifecycle) extends the existing
+Umami `lost` and `page-exit` comparison for page loss. It adds only bounded game
+and page state, with no card names, prompt text or new identifier. It is not
+copied into the health log.
+
 ## Sign-in messages
 
 The server writes one line for each outcome, with only `event` in it: no address, account or device. A

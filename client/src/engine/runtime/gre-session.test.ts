@@ -1505,6 +1505,10 @@ it('reports a live match whose page closes or hides, capped, and where Leave lef
       prompt: 'targets',
       hiddenMs: expect.any(Number),
       hidden: false,
+      visibilityAgeMs: expect.any(Number),
+      pageAgeMs: expect.any(Number),
+      zoomed: false,
+      workingOn: 'none',
     },
   ]
   try {

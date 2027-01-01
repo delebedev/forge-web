@@ -12,6 +12,66 @@ const countLoads = (page: Page) =>
   )
 const loads = (page: Page) => page.evaluate(() => Number(sessionStorage.getItem('test:loads')))
 
+test('a renderer crash without pagehide reports the match note on the next load', async ({
+  page,
+  context,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'Crashing an individual renderer needs CDP')
+  await context.route('**/api/**', (route) => route.fulfill({ status: 204 }))
+  await context.route('**/browser-engine/release.json', (route) => route.abort())
+  await page.goto('/play')
+  await page.evaluate(async (moduleURL) => {
+    const { liveMatchMarkers } = await import(moduleURL)
+    window.addEventListener('pagehide', () => localStorage.setItem('test:pagehide', 'yes'))
+    liveMatchMarkers.set(
+      { attemptId: 'lost-note', matchId: 'lost-note', gameType: 'constructed' },
+      {
+        read: () => ({
+          turn: 8,
+          waitingOn: 'engine',
+          workingOn: 'send',
+          permanents: 19,
+          peakPermanents: 40,
+        }),
+        subscribe: () => () => {},
+      },
+    )
+  }, '/src/engine/runtime/browser-match-marker.ts')
+  const cdp = await context.newCDPSession(page)
+  const crashed = page.waitForEvent('crash')
+  void cdp.send('Page.crash').catch(() => {})
+  await crashed
+
+  const next = await context.newPage()
+  const report = next.waitForRequest('**/test-lost-note')
+  await next.route('**/test-lost-note', (route) => route.fulfill({ status: 204 }))
+  await next.addInitScript(() => {
+    window.umami = {
+      identify() {},
+      track(name, data) {
+        if (name === 'browser-lifecycle' && data?.['stage'] === 'lost') {
+          void fetch('/test-lost-note', { method: 'POST', body: JSON.stringify(data) })
+        }
+      },
+    }
+  })
+  await next.goto('/play')
+  expect((await report).postDataJSON()).toMatchObject({
+    stage: 'lost',
+    pagehide: false,
+    turn: 8,
+    waiting_on: 'engine',
+    working_on: 'send',
+    permanents: 19,
+    peak_permanents: 40,
+    zoomed: false,
+    page_age_ms: expect.any(Number),
+    note_age_ms: expect.any(Number),
+  })
+  expect(await next.evaluate(() => localStorage.getItem('test:pagehide'))).toBeNull()
+})
+
 test('a move takes the new release once, on the chosen page, with history intact', async ({
   page,
 }) => {
