@@ -26,7 +26,7 @@ export const ReplayDecision: Story = {
     const board = canvas.getByRole('region', { name: 'Battlefield' })
     await expect(board).toHaveAttribute('data-replay', 'true')
     await expect(
-      canvas.queryByRole('button', { name: /Pass|End turn|End Match|Leave Match/ }),
+      canvas.queryByRole('button', { name: /Pass|End turn|End match|Leave match/ }),
     ).not.toBeInTheDocument()
     await expect(board.querySelector('[data-action-key]')).not.toBeInTheDocument()
     await userEvent.click(await canvas.findByRole('button', { name: /^Your zones,/ }))

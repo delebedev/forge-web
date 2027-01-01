@@ -351,7 +351,9 @@ export async function launchInput(
 export async function retireActiveMatch(page: Page, timeoutMs: number): Promise<void> {
   const timeout = Math.max(1, timeoutMs)
   const control = page
-    .getByRole('button', { name: /(?:Return to Challenges|Leave match|End match|Back to Play)$/ })
+    .getByRole('button', {
+      name: /(?:Return to Challenges|Leave [Mm]atch|End match|Back to Play)$/,
+    })
     .filter({ visible: true })
     .first()
   if (!(await control.isVisible())) {
