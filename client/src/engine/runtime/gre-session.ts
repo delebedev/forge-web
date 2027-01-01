@@ -1832,7 +1832,9 @@ export class GreSessionStore {
           )
         }
       }
-      this.store.disconnect(trackLeave && this.browserPhase === 'active' ? 'left' : 'interrupted')
+      this.store.disconnect(trackLeave && this.browserPhase === 'active' ? 'left' : 'interrupted', {
+        leaving: true,
+      })
       if (trackLeave || this.browserPhase === 'recovering') {
         this.disposeBrowserEngine()
       }

@@ -97,6 +97,7 @@ export class OwnedLink {
   private upgrading?: number
   private release?: () => void
   private clearing?: Promise<void>
+  guestEntry: 'friends' | 'nearby' | 'unknown' = 'unknown'
 
   constructor(
     code: string,
@@ -140,6 +141,7 @@ export class OwnedLink {
       this.close()
       return false
     }
+    this.guestEntry = 'nearby'
     return true
   }
 
@@ -241,6 +243,7 @@ export class OwnedLink {
     if (generation !== this.generation) {
       return
     }
+    this.guestEntry = ticket.confirmed ? 'unknown' : 'friends'
     this.guestLink(ticket).open()
   }
 

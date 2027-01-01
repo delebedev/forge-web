@@ -68,6 +68,17 @@ type HealthPage = TrafficPage & {
   navigator: Pick<Navigator, 'sendBeacon'>
 }
 
+export function gameHealthAudience(
+  page: TrafficPage & { location: Pick<Location, 'href' | 'hostname'> },
+  production = import.meta.env.PROD,
+): boolean {
+  return productionAudience({
+    production,
+    hostname: page.location.hostname,
+    smoke: analyticsTraffic(page) === 'smoke',
+  })
+}
+
 /** In the background, also from a closing page; a message that does not arrive is dropped. */
 export function sendGameHealth(
   message: object,
@@ -75,9 +86,7 @@ export function sendGameHealth(
   production: boolean = import.meta.env.PROD,
 ): void {
   try {
-    const { hostname } = page.location
-    const smoke = analyticsTraffic(page) === 'smoke'
-    if (productionAudience({ production, hostname, smoke })) {
+    if (gameHealthAudience(page, production)) {
       const trace = 'event' in message && message.event === 'table.trace'
       page.navigator.sendBeacon(
         trace ? '/api/table-trace' : '/api/game-health',

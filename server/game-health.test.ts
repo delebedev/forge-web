@@ -349,3 +349,39 @@ test('exhausting the trace allowance leaves game starts and failures available',
   expect(await post(READY)).toBe(204)
   expect(await post(FAILED)).toBe(204)
 })
+
+test('a sampled solo puzzle reaches the same validated receipt without exposing a match or counting a player', async () => {
+  const players = new PlayerCounts(':memory:')
+  const server = testServer({ players })
+  stop = server.stop
+  const { cookie } = await server.signIn()
+  const { route, recovery_ms: _recovery, seats: _seats, ...trace } = TRACE
+  const puzzle = {
+    ...trace,
+    game_type: 'puzzle',
+    stage: 'board',
+    role: 'solo',
+    play: 'solo',
+    seat: 1,
+    people: 1,
+    sample_share: 10,
+  }
+  const post = (body: unknown) => server.post('/api/table-trace', body, { Cookie: cookie })
+  info.mockClear()
+  expect((await post(puzzle)).status).toBe(204)
+  expect(info.mock.calls).toEqual([['Table observation', puzzle]])
+  expect(players.counts().day).toEqual({ registered: 0, guest: 0 })
+  for (const extra of [
+    { route },
+    { sample_share: 0 },
+    { sample_share: 101 },
+    { play: 'friends' },
+    { role: 'host' },
+    { seat: 2 },
+    { challenge_id: 'private' },
+    { url: '#private' },
+  ]) {
+    expect((await post({ ...puzzle, ...extra })).status).toBe(400)
+  }
+  expect(info).toHaveBeenCalledTimes(1)
+})

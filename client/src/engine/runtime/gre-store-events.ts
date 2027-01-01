@@ -18,6 +18,9 @@ export type RebuiltSave =
     }
   | { priorAttempt: string }
 
+/** Board tracing distinguishes retirement and source replacement from a broken live board. */
+export type TraceTeardown = { replacement?: string; leaving?: true }
+
 /**
  * What `GreStore` tells the modules that watch it: game analytics, diagnostics and
  * replay collection. The store folds frames and sends; observers never write back
@@ -75,6 +78,8 @@ export interface GreStoreObserver {
   failureRetained?(snapshot: BrowserFailureSnapshot): void
   /** The source is finished, including interruptions that keep the saved match. */
   sessionFinished?(reason: 'completed' | 'left' | 'interrupted'): void
+  /** A local board's source is being detached, possibly to replace it in the same game. */
+  boardDetached?(reason: 'completed' | 'left' | 'interrupted', trace?: TraceTeardown): void
   /** The session was torn down; per-session handles are dropped. */
   sessionCleared?(): void
   /** The game state was reset, by a new session or a source restart. */

@@ -45,11 +45,11 @@ class Socket {
   say(table: TableState) {
     this.onmessage?.({ data: JSON.stringify({ type: 'table', table }) })
   }
-  deal(game: number, format: TableState['format'] = 'constructed') {
-    const seats = format === 'commander-2hg' ? [HOST, GUEST, 3, 4] : [HOST, GUEST]
+  deal(game: number, format: TableState['format'] = 'constructed', people = [HOST, GUEST]) {
+    const seats = format.startsWith('commander') ? [HOST, GUEST, 3, 4] : [HOST, GUEST]
     const players = seats.map((seat) => ({
       seat,
-      person: seat === HOST || seat === GUEST,
+      person: people.includes(seat),
       deck: { name: 'Goblins', list: '60 Mountain' },
     }))
     this.onmessage?.({
@@ -193,7 +193,11 @@ function guestPlaying() {
   hand(GUEST)
 }
 
-async function hostPlaying(refuse?: Error, tableSetup: Partial<TableState> = {}) {
+async function hostPlaying(
+  refuse?: Error,
+  tableSetup: Partial<TableState> = {},
+  people?: number[],
+) {
   let broken: (error?: unknown) => void = () => undefined
   open((crashed) => {
     broken = crashed
@@ -217,7 +221,7 @@ async function hostPlaying(refuse?: Error, tableSetup: Partial<TableState> = {})
   })
   Socket.last.say(lobby(HOST))
   Socket.last.say(table(HOST, 'starting', 1, tableSetup))
-  Socket.last.deal(1, tableSetup.format)
+  Socket.last.deal(1, tableSetup.format, people)
   await settle()
   return (error?: unknown) => broken(error)
 }
@@ -751,6 +755,27 @@ test('a knocked-out host losing the engine while others play reports a stop', as
     crash()
     await settle()
     expect(trace.mock.calls.at(-1)?.[0]).toMatchObject({ role: 'host', stage: 'stopped' })
+  } finally {
+    trace.mockRestore()
+  }
+})
+
+test('a Friends host with three bots is not sampled as a solo match', async () => {
+  const trace = spyOn(reporting, 'sendGameHealth').mockImplementation(() => {})
+  try {
+    const seats = [seat(HOST), ...[2, 3, 4].map((i) => seat(i, { kind: 'computer' }))]
+    await hostPlaying(undefined, { seats, format: 'commander' }, [HOST])
+    hand(HOST)
+    await settle()
+    expect(trace.mock.calls.map(([line]) => line)).toEqual([
+      expect.objectContaining({
+        role: 'host',
+        play: 'friends',
+        people: 1,
+        seats: 4,
+        stage: 'board',
+      }),
+    ])
   } finally {
     trace.mockRestore()
   }
