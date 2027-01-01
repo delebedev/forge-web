@@ -25,7 +25,7 @@ a ready guest back to the board, even after a reconnect.
 Keeping only the socket in a route component would start the host's disconnect
 timer on each trip to Decks. Measure usage and performance as in solo play.
 Keep invite and seat details out of analytics. Restrict error reports to script
-locations and build metadata throughout the connected document, even on Decks,
+locations, build metadata and fixed API diagnostics throughout the connected document, even on Decks,
 since a lobby error may include a name or an invite. Automatic release updates
 wait until the player leaves. Separate activities such as daily puzzles open
 in another tab so they can use their own board.

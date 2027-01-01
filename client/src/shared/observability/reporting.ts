@@ -1,5 +1,6 @@
 import * as Sentry from '@sentry/react'
 import type { ErrorEvent } from '@sentry/react'
+import { responseSchemas } from '@contract/wire-schemas'
 import {
   analyticsTraffic,
   type BrowserAnalyticsContext,
@@ -216,9 +217,59 @@ export function reportBootstrapFailure(error: unknown): void {
   }
 }
 
-/** A table stays connected on other pages. Keep release stack locations only.
- * Error text, DOM breadcrumbs and request paths can all contain player input. */
+const API_OPERATIONS = new Set(['unknown', ...Object.keys(responseSchemas)])
+const API_ROUTES = new Set([
+  'unknown',
+  ...Object.keys(responseSchemas).map((key) => key.split(' ')[1]!),
+])
+const DEBUG_ID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i
+
+function tableAsset(value: string | undefined, origin: string): string | undefined {
+  const file = value?.split(/[?#]/)[0]
+  const prefix = `${origin}/assets/`
+  return file?.startsWith(prefix) && /^[\w.-]+\.m?js$/.test(file.slice(prefix.length))
+    ? file
+    : undefined
+}
+
+function tableApiTags(tags: ErrorEvent['tags']): ErrorEvent['tags'] {
+  const {
+    failure_category: category,
+    failure_phase: phase,
+    api_operation: operation,
+    api_route: route,
+    http_status: status,
+    backend_release: release,
+  } = tags ?? {}
+  if (category !== 'api-network' && category !== 'api-http' && category !== 'api-response') {
+    return undefined
+  }
+  return {
+    failure_category: category,
+    failure_phase: phase === 'json' || phase === 'schema' ? phase : undefined,
+    api_operation:
+      typeof operation === 'string' && API_OPERATIONS.has(operation) ? operation : undefined,
+    api_route: typeof route === 'string' && API_ROUTES.has(route) ? route : undefined,
+    http_status:
+      typeof status === 'number' && Number.isInteger(status) && status >= 100 && status <= 599
+        ? status
+        : undefined,
+    backend_release:
+      typeof release === 'string' && /^(?:[a-f0-9]{7,40}|unknown)$/.test(release)
+        ? release
+        : undefined,
+  }
+}
+
+/** A table stays connected on other pages. Error text, breadcrumbs and request paths can contain player input. */
 export function tableError(event: ErrorEvent, origin = location.origin): ErrorEvent {
+  const images = event.debug_meta?.images?.flatMap((image) => {
+    if (image.type !== 'sourcemap' || !DEBUG_ID.test(image.debug_id)) {
+      return []
+    }
+    const file = tableAsset(image.code_file, origin)
+    return file ? [{ type: image.type, debug_id: image.debug_id, code_file: file }] : []
+  })
   return {
     type: undefined,
     event_id: event.event_id,
@@ -227,6 +278,8 @@ export function tableError(event: ErrorEvent, origin = location.origin): ErrorEv
     release: event.release,
     environment: event.environment,
     platform: event.platform,
+    ...(images?.length && { debug_meta: { images } }),
+    tags: tableApiTags(event.tags),
     exception: {
       values: [
         {
@@ -237,10 +290,8 @@ export function tableError(event: ErrorEvent, origin = location.origin): ErrorEv
               event.exception?.values?.flatMap(
                 (value) =>
                   value.stacktrace?.frames?.flatMap(({ filename, lineno, colno }) => {
-                    const file = filename?.split(/[?#]/)[0]
-                    return file?.startsWith(origin + '/assets/') && /\.m?js$/.test(file)
-                      ? [{ filename: file, lineno, colno }]
-                      : []
+                    const file = tableAsset(filename, origin)
+                    return file ? [{ filename: file, lineno, colno }] : []
                   }) ?? [],
               ) ?? [],
           },
