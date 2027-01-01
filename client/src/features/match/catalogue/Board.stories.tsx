@@ -32,6 +32,7 @@ type BoardStoryArgs = {
 const meta = {
   title: 'Gameplay/Board',
   id: 'board',
+  tags: ['check-render'],
   parameters: { layout: 'fullscreen' },
   args: { board: midgameBoard(), crowdedVariant: 'hand and stack', onLegalAction: fn() },
   argTypes: {
