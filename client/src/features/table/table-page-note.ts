@@ -1,3 +1,5 @@
+import { TableTrace } from './table-trace'
+import type { TableHealth } from './table-health'
 import { liveMatchMarkers, type LiveMatchMarkers } from '@engine/runtime/browser-match-marker'
 import { greStore } from '@engine/runtime/gre-store'
 import { attemptVisibility } from '@engine/runtime/page-visibility'
@@ -21,30 +23,37 @@ export class TablePageNote {
   private activeOperation: () => BrowserFailureOperation | null = () => null
   private readonly markers: LiveMatchMarkers
 
-  constructor(markers = liveMatchMarkers) {
+  private trace?: TableTrace
+  private readonly health: TableHealth
+
+  constructor(health: TableHealth, markers = liveMatchMarkers) {
+    this.health = health
     this.markers = markers
   }
 
   start(
     {
       ownedHost,
+      seat,
       format,
-      ...facts
+      ...deal
     }: {
-      attemptId: string
       matchId: string
       format: TableFormat
       tableRole: TableRole
       tableSize?: number
       engineBuild?: string
       ownedHost?: true
+      seat: number
     },
     activeOperation: () => BrowserFailureOperation | null = () => null,
   ): void {
-    if (greStore.gameOver || (facts.tableRole === 'guest' && greStore.viewerOut)) {
+    if (greStore.gameOver || (deal.tableRole === 'guest' && greStore.viewerOut)) {
       return
     }
+    const facts = { ...deal, attemptId: this.health.attemptId }
     if (this.context?.attemptId === facts.attemptId) {
+      this.trace?.rejoining()
       this.markers.tableLinkReclaimed(facts.attemptId)
       return
     }
@@ -61,6 +70,16 @@ export class TablePageNote {
       statsId: statsId(facts),
       frontendBuild: ANALYTICS_RELEASE,
     }
+    this.trace = new TableTrace({
+      matchId: facts.matchId,
+      role: facts.tableRole,
+      game_type: format,
+      seat,
+      people: this.health.people,
+      seats: facts.tableSize,
+      route: () => this.health.link?.route,
+    })
+    this.trace.observe()
     this.markers.set(
       {
         ...facts,
@@ -72,14 +91,23 @@ export class TablePageNote {
       },
       {
         read: () => greStore.matchNoteFacts(this.activeOperation()),
-        subscribe: (listener) => greStore.watchMatchNote(listener),
+        subscribe: (listener) =>
+          greStore.watchMatchNote(() => {
+            this.trace?.observe()
+            listener()
+          }),
       },
     )
     this.stopHidden = attemptVisibility.onHidden(() => {
+      this.trace?.hidden()
       if (this.hiddenExits < HIDDEN_EXITS_PER_MATCH && this.report('hidden')) {
         this.hiddenExits++
       }
     })
+  }
+
+  interrupted() {
+    this.trace?.interrupted()
   }
 
   changed = (): void => {
@@ -116,6 +144,8 @@ export class TablePageNote {
     if (via) {
       this.report(via)
     }
+    this.trace?.stop(via)
+    this.trace = undefined
     this.stopHidden?.()
     this.stopHidden = undefined
     this.context = undefined

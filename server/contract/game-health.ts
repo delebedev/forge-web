@@ -122,7 +122,43 @@ const downloadWait = z.enum(['slow', 'no-data', 'interrupted']).optional()
 const nearby = { ...browser, elapsed_ms: ms }
 
 /** Every field is a number, a value from a fixed list, or an id of a fixed shape. */
+export const TableTraceSchema = z.strictObject({
+  event: z.literal('table.trace'),
+  ...browser,
+  game_type: page.game_type,
+  game_ref: z.string().regex(/^[a-f0-9]{32}$/),
+  page_ref: z.string().uuid(),
+  role: z.enum(['host', 'guest']),
+  seat: z.number().int().min(1).max(8),
+  seats: page.seats,
+  people: page.people,
+  route,
+  stage: z.enum([
+    'board',
+    'interrupted',
+    'returned',
+    'stall',
+    'hidden',
+    'ended',
+    'left',
+    'pagehide',
+    'stopped',
+  ]),
+  seq: z.number().int().min(1).max(10000),
+  elapsed_ms: ms,
+  hidden: z.boolean(),
+  turn: z.number().int().min(0).max(MAX_HEALTH_TURN),
+  peak_permanents: z.number().int().min(0).max(100000).optional(),
+  peak_tokens: z.number().int().min(0).max(100000).optional(),
+  max_wait_ms: ms,
+  samples: z.number().int().min(0).max(100000),
+  frame_delay_ms: ms.optional(),
+  recovery_ms: ms.optional(),
+})
+export type TableTraceMessage = z.infer<typeof TableTraceSchema>
+
 const gameHealthInputs = z.discriminatedUnion('event', [
+  TableTraceSchema,
   /** The board can be played, once per game; a resumed game sends none. */
   z.strictObject({
     event: z.literal('game.ready'),

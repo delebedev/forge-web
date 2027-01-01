@@ -78,14 +78,18 @@ export function sendGameHealth(
     const { hostname } = page.location
     const smoke = analyticsTraffic(page) === 'smoke'
     if (productionAudience({ production, hostname, smoke })) {
-      page.navigator.sendBeacon('/api/game-health', JSON.stringify(message))
+      const trace = 'event' in message && message.event === 'table.trace'
+      page.navigator.sendBeacon(
+        trace ? '/api/table-trace' : '/api/game-health',
+        JSON.stringify(message),
+      )
     }
   } catch {
     // Health messages must never interrupt a game.
   }
 }
 
-function browserFields() {
+export function browserFields() {
   const { browser_family, browser_version, os_family } = browserEnvironment()
   return {
     page_release: ANALYTICS_RELEASE,

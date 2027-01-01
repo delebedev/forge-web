@@ -689,11 +689,11 @@ test('a game over before its first decision is no start', async () => {
 })
 
 test('only a production visit that is no smoke test sends, as one beacon', () => {
-  const visit = (href: string, production = true) => {
+  const visit = (href: string, production = true, event = 'game.ready') => {
     const beacons: unknown[][] = []
     const items = new Map<string, string>()
     sendGameHealth(
-      { event: 'game.ready' },
+      { event },
       {
         location: { href, hostname: new URL(href).hostname },
         sessionStorage: {
@@ -708,6 +708,9 @@ test('only a production visit that is no smoke test sends, as one beacon', () =>
   }
   expect(visit('https://forgeweb.app/match/constructed')).toEqual([
     ['/api/game-health', '{"event":"game.ready"}'],
+  ])
+  expect(visit('https://forgeweb.app/match/constructed', true, 'table.trace')).toEqual([
+    ['/api/table-trace', '{"event":"table.trace"}'],
   ])
   expect(visit('https://forgeweb.app/match/constructed?traffic=smoke')).toEqual([])
   expect(visit('https://preview.forgeweb.app/match/constructed')).toEqual([])

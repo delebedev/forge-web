@@ -47,7 +47,7 @@ export class TableRoom implements TableSession {
   private readonly host: TableHost
   private readonly guest: TableGuest
   private readonly health = new TableHealth()
-  private readonly pageNote = new TablePageNote()
+  private readonly pageNote = new TablePageNote(this.health)
   private joins = 0
   private named = false
   private reported = 0
@@ -99,9 +99,7 @@ export class TableRoom implements TableSession {
       },
       page,
     )
-    if (this.link instanceof OwnedLink) {
-      this.health.link = this.link
-    }
+    this.health.link = this.link instanceof OwnedLink ? this.link : undefined
     if (this.link instanceof OwnedLink && cameraPairingSupported()) {
       const saved = savedGuest()
       if (saved?.code === code && saved.as === as) {
@@ -159,6 +157,7 @@ export class TableRoom implements TableSession {
 
   private retrying(hostUnavailable = false): void {
     this.guest.unanswered()
+    this.pageNote.interrupted()
     if (this.view.link !== 'over') {
       this.update({ link: 'retrying', hostUnavailable, rejoining: this.guest.game !== 0 })
     }
@@ -311,9 +310,9 @@ export class TableRoom implements TableSession {
     this.pageNote.start(
       {
         matchId: this.host.matchId ?? matchId,
-        attemptId: this.health.attemptId,
         format: deal.format,
         tableRole: 'host',
+        seat: 1,
         tableSize: deal.players.length,
         engineBuild: this.host.engineBuild,
         ...(this.link instanceof OwnedLink && { ownedHost: true }),
@@ -347,10 +346,10 @@ export class TableRoom implements TableSession {
       this.health.stored(packet.matchId)
       this.guest.join(packet, this.health.attemptId)
       this.pageNote.start({
-        attemptId: this.health.attemptId,
         matchId: packet.matchId,
         format: packet.format,
         tableRole: 'guest',
+        seat: packet.player,
         tableSize: sizeOf(this.view.table)?.seats,
       })
       this.enterGame(packet.game)
