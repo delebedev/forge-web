@@ -915,11 +915,12 @@ follow an installation:
   on Android when Chrome's install window is not available. It measures interest only.
 - `install-prompt`: a player answered Chrome's install window on Android. `outcome` is `accepted`
   or `dismissed`. A window left unanswered sends nothing.
-- `app-installed`: Chrome on Android installed the app. Safari reports no installation, and
-  desktop Chrome's is not counted.
+- `app-installed`: Chrome on Android installed the app. Count only the first notification per
+  page load. Earlier releases could report the same installation twice, inflating counts.
+  Safari and desktop Chrome installs are not counted.
 
 `source` says where the player asked: `menu`, `four-player-setup` or `after-game`. The last is the
 one-time suggestion after leaving a playable puzzle, finishing a game or reaching turn 3. It waits for
-a lobby without a save to resume. `app-installed` takes the last request on that page, or `browser`
-when there was none and the player used Chrome's own menu. A Home Screen launch on iPhone can have
-a different device ID from the Safari visit.
+a lobby without a save to resume. `app-installed` takes the most recent request when the first
+installation notification arrives, or `browser` when there was no request on that page. A Home
+Screen launch on iPhone can have a different device ID from the Safari visit.
