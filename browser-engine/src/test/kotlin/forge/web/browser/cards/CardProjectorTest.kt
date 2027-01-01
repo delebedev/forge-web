@@ -49,7 +49,10 @@ class CardProjectorTest {
     fun `granted cycling has a price-free title and keeps its rules description`() {
         val enchantment = assertNotNull(cards.findGrpIdByName("Tectonic Reformation"))
         val meta = cards.cardPresentation(enchantment, true)
-        val cycling = meta.abilities.values.single { it.keywordTitle == "Cycling" }
+        val grantId = assertNotNull(cards.findGrantedKeywordAbilityGrpId(enchantment, "Cycling:R"))
+        val cycling = meta.abilities.getValue(grantId)
+        assertEquals("Cycling", cycling.keywordTitle)
+        assertEquals("{R}", cycling.manaCost)
         assertTrue(cycling.text.contains("discard", ignoreCase = true))
         assertTrue(cycling.text.contains("draw a card", ignoreCase = true))
     }
