@@ -1,4 +1,11 @@
-import { GameObjectType } from '@engine/generated/gre'
+import {
+  ActionType,
+  AllowCancel,
+  GREMessageType,
+  GameObjectType,
+  ManaColor,
+} from '@engine/generated/gre'
+import { bindingFor, decodeGre, encodedPromptHarness } from '@engine/testing/prompt-test-harness'
 import { createFixture } from '../catalogue/fixture-builder'
 import type { PromptBinding } from '@engine/runtime/prompts/family'
 import { buttons } from '../prompts/prompt-renderer-test-helpers'
@@ -134,3 +141,121 @@ test('the printed X cost keeps the offered range and never borrows another card�
     'Printed cost',
   )
 })
+
+test('improvise shows the current request’s outstanding generic and colored mana', async () => {
+  const h = encodedPromptHarness()
+  const artifact = {
+    actionType: ActionType.MakePayment,
+    instanceId: 101,
+    grpId: 351,
+  }
+  for (const generic of [3, 2, 1]) {
+    h.owner.applyFamilyRequest({
+      type: GREMessageType.PayCostsReq,
+      msgId: 20 - generic,
+      gameStateId: 30 - generic,
+      allowCancel: AllowCancel.Abort,
+      payCostsReq: {
+        manaCost: [
+          { objectId: 110, color: [ManaColor.Blue], count: 1 },
+          { objectId: 110, color: [ManaColor.Generic], count: generic },
+        ],
+        paymentActions: { actions: [artifact] },
+      },
+    })
+    const binding = bindingFor(h.owner, 'payCosts')
+    const html = renderToStaticMarkup(<Amounts binding={binding} cards={[]} inspect={() => {}} />)
+    expect(html).toMatch(new RegExp(`aria-label="${generic}".*aria-label="U".*left to pay`))
+    expect(await binding.controls.pay(binding.view.payCostCandidates![0]!)).toBe(true)
+    expect(await decodeGre(h.sent.at(-1))).toMatchObject({
+      respId: 20 - generic,
+      gameStateId: 30 - generic,
+      performActionResp: { actions: [artifact] },
+    })
+  }
+})
+
+test.each([false, true])(
+  'payment options keep the exact enchanted Forest in either order (reversed=%s)',
+  async (reverse) => {
+    const h = encodedPromptHarness({ viewerSeatId: () => (reverse ? 2 : 1) })
+    const { card } = createFixture()
+    const blueForest = card('Forest', { id: 101, grpId: 201, type: 'Basic Land — Forest' })
+    const redForest = card('Forest', { id: 102, grpId: 201, type: 'Basic Land — Forest' })
+    const cards = [
+      blueForest,
+      redForest,
+      ...(
+        [
+          ['Blue', blueForest],
+          ['Red', redForest],
+        ] as const
+      ).map(([label, forest]) => ({
+        ...card('Utopia Sprawl', { id: forest.instanceId + 20 }),
+        attachedTo: { kind: 'permanent' as const, instanceId: forest.instanceId },
+        chosenValues: [{ kind: 'color' as const, label }],
+      })),
+    ]
+    h.tables.objects.set(102, { instanceId: 102, grpId: 201 })
+    h.cardMeta.set(201, { grpId: 201, name: 'Forest' })
+    const actions = (reverse ? [redForest, blueForest] : [blueForest, redForest]).map(
+      ({ instanceId, grpId }) => ({
+        actionType: ActionType.ActivateMana,
+        instanceId,
+        grpId,
+        abilityGrpId: 7,
+        manaPaymentOptions: [
+          { mana: [{ manaId: instanceId + 200, color: ManaColor.Green, count: 1 }] },
+        ],
+      }),
+    )
+    const open = (msgId: number) =>
+      h.owner.applyFamilyRequest({
+        type: GREMessageType.PayCostsReq,
+        msgId,
+        gameStateId: msgId + 1,
+        allowCancel: AllowCancel.Continue,
+        payCostsReq: {
+          manaCost: [{ objectId: 112, color: [ManaColor.Generic], count: 2 }],
+          paymentActions: { actions },
+        },
+      })
+
+    for (const [index, forest] of [blueForest, redForest].entries()) {
+      const msgId = 40 + index
+      open(msgId)
+      const binding = bindingFor(h.owner, 'payCosts')
+      const rendered = Amounts({ binding, cards, inspect: () => {} }) as ReactElement<{
+        children: ReactNode
+        actions: ReactNode
+      }>
+      const choices = buttons(rendered.props.children)
+      expect(choices.map((row) => row.props['data-instance-id'])).toEqual(
+        actions.map((a) => a.instanceId),
+      )
+      const row = choices.find((choice) => choice.props['data-instance-id'] === forest.instanceId)!
+      expect(renderToStaticMarkup(row)).toContain(`Utopia Sprawl: ${index === 0 ? 'Blue' : 'Red'}`)
+      expect(buttons(rendered.props.actions).map((button) => button.props['aria-label'])).toContain(
+        'Pay {2}',
+      )
+
+      if (index > 0) {
+        const stale = {
+          ...binding.view.payCostCandidates![0]!,
+          interactionKey: binding.view.interactionKey - 1,
+        }
+        expect(await binding.controls.pay(stale)).toBe(false)
+        expect(h.sent).toHaveLength(index)
+      }
+      row.props.onClick()
+      await Bun.sleep(0)
+      expect(await decodeGre(h.sent.at(-1))).toMatchObject({
+        respId: msgId,
+        gameStateId: msgId + 1,
+        performActionResp: {
+          actions: [actions.find((action) => action.instanceId === forest.instanceId)!],
+        },
+      })
+    }
+  },
+)

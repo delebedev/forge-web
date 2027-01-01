@@ -7,7 +7,7 @@ import {
   attachmentsOf,
   lanesOf,
   manaOffersOf,
-  manaChoices,
+  labelPaymentSources,
   pilesOf,
   promptCandidateIds,
   supportKindsOf,
@@ -328,15 +328,19 @@ const tapOffer = (card: CardView) => ({
   name: `Tap ${card.name}`,
 })
 const choiceNames = (tapped: CardView[], others: CardView[] = []) =>
-  manaChoices(tapped.map(tapOffer), [...tapped, ...others]).map(({ name }) => name)
+  labelPaymentSources(tapped.map(tapOffer), [...tapped, ...others]).map(({ name }) => name)
 
-test('a payment lists copies in the same state once, and nothing when that leaves one choice', () => {
+test('a payment retains each offered copy and a lone manual source', () => {
   const forests = [
     permanent('Forest'),
     permanent('Forest', { grpId: 9, artwork: { imageUrl: 'other-art' } }),
   ]
-  expect(choiceNames(forests)).toEqual([])
-  expect(choiceNames([...forests, permanent('Island')])).toEqual(['Tap Forest', 'Tap Island'])
+  expect(choiceNames(forests.slice(0, 1))).toEqual(['Tap Forest'])
+  expect(choiceNames([...forests, permanent('Island')])).toEqual([
+    'Tap Forest',
+    'Tap Forest',
+    'Tap Island',
+  ])
 })
 
 test('a payment lists copies that differ, each saying how', () => {

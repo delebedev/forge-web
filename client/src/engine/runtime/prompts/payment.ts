@@ -139,7 +139,7 @@ export function paymentPrompt(message: GREToClientMessage): PromptFamily | null 
       const effect = optional ? resolvingText(payingFor, ability, tables, cardMeta) : ''
       return {
         ...view,
-        instruction: effect || paymentInstruction({ ...view, waiting: context.waiting }),
+        instruction: effect || paymentInstruction({ ...view, waiting: context.waiting }, cost),
       }
     },
     bind(view, scope) {
@@ -319,7 +319,7 @@ function resolvingText(
   return abilityCard(grpId, source, cardMeta)?.abilities?.[grpId]?.text ?? ''
 }
 
-export function paymentInstruction(prompt: PaymentPromptView): string {
+export function paymentInstruction(prompt: PaymentPromptView, remainingMana = ''): string {
   if (prompt.waiting) {
     return 'Waiting for the game to confirm payment.'
   }
@@ -345,5 +345,7 @@ export function paymentInstruction(prompt: PaymentPromptView): string {
       ? `${remaining} left to pay.`
       : `${remaining} left to pay. Tap mana sources or go back to attackers.`
   }
-  return 'Choose one payment source, or finish paying.'
+  return remainingMana
+    ? `${remainingMana} left to pay.`
+    : 'Choose one payment source, or finish paying.'
 }
