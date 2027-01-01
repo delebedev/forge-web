@@ -1,5 +1,6 @@
 import { decodeMessage } from '@engine/wire/gre-proto'
 import { isRecord } from '@engine/state/gre-records'
+import type { BrowserFailureDiagnostic } from '@shared/observability/analytics'
 import {
   sanitizeBrowserFailureSnapshot,
   INITIALIZATION_STAGES,
@@ -8,6 +9,16 @@ import {
 } from '@shared/observability/browser-failure-snapshot'
 
 const MAX_COMMANDS = 32
+
+export class BrowserEngineFailure extends Error {
+  readonly diagnostic: BrowserFailureDiagnostic
+
+  constructor(message: string, diagnostic: BrowserFailureDiagnostic, options?: ErrorOptions) {
+    super(message, options)
+    this.name = 'BrowserEngineFailure'
+    this.diagnostic = diagnostic
+  }
+}
 
 export class BrowserDiagnostics {
   private commands: BrowserFailureSnapshot['commands'] = []

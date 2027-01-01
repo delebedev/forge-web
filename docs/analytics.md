@@ -359,7 +359,13 @@ start whose verified module the browser did not compile within 4 minutes fails
 with kind `compile-timeout` at stage `module-verified`. Error
 reports tag `command_deadline`, `downloaded_bytes` and `download_idle_ms`; their
 initialization resources count the downloads fetched again (`retried`) and name
-a `stall` among first-failure kinds. A launch that a browser
+a `stall` among first-failure kinds. The failed file's `received` counts the bytes
+from its last request, including zero before its first byte. The Better Stack
+health outcome, not a new Umami event, carries `download_wait` on `game.ready`
+or a start's `game.failed`: `slow` if the download asked the player to wait;
+a start the download stopped says `no-data` if the request expired before any
+bytes or `interrupted` if it expired after some bytes. A table guest downloads no engine files and sends no
+such field. A launch that a browser
 without the engine's features never starts ends its attempt with `failed` and
 `reason=unsupported`, so it does not read as a player who left. A recovery whose replay cannot continue the saved match,
 without an engine failure, fails with operation `recovery`, kind `replay-error`
@@ -531,9 +537,9 @@ primary pointer (an Android tablet asking for desktop sites); otherwise
 
 A failed start restarts once on a fresh worker and module before the player
 sees the stopped panel. The loading detail says “Starting again with a fresh engine…” while the task heading stays in place.
-A slow download does not restart: a `ceiling` deadline, an `idle` deadline
-before `runtime-ready`, or a download the worker found stalled through its own
-retries goes straight to the panel, since a restart downloads again from zero.
+A slow download keeps its request. A `ceiling` deadline, an `idle` deadline
+before `runtime-ready`, or a download the worker could not finish or verify
+goes straight to the panel, since a restart downloads again from zero.
 Nor does a `compile-timeout`: a fresh worker in the same browser compiles the
 module just as slowly. The first failure sends
 `auto-retry` with the same failure fields as `failed`, not `failed`, and its own

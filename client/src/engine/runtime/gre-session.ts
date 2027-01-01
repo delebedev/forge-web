@@ -15,7 +15,13 @@ import {
   BrowserEngineFailure,
   type BrowserMatch,
 } from '@engine/worker/browser-engine'
-import { beforeRuntimeReady, startStage } from '@engine/worker/browser-runtime'
+import {
+  assetWaitState,
+  downloadFailureText,
+  startAutoRetryable,
+  startStage,
+  STILL_DOWNLOADING,
+} from '@engine/worker/browser-runtime'
 import {
   BrowserRecoveryError,
   journalPlan,
@@ -31,7 +37,8 @@ import {
   type SavedMatchStorage,
 } from './saved-match'
 import type { TranscriptBundle } from '@engine/replay/gre-transcript'
-import { browserWarmupState, type BrowserRelease } from '../worker/browser-release'
+import type { BrowserRelease } from '../worker/browser-release'
+import { browserWarmupState } from '../worker/browser-warmup'
 import type { BrowserEngineEvent } from '../worker/browser-match-source'
 import { BrowserProgressWatchdog } from '../worker/browser-progress-watchdog'
 import { greStore, type GreStore } from './gre-store'
@@ -196,24 +203,6 @@ const BROWSER_AUTO_RETRY_STATUS = 'Starting again with a fresh engine…'
 const CRASH_RETRY_STATUS = 'The game engine stopped. Restoring your game…'
 /** Storage that does not answer within this leaves a crashed match to the stopped panel. */
 const CRASH_CLAIM_MS = 5_000
-
-/**
- * A failed start earns one automatic restart on a fresh worker and module, unless the failure was
- * a slow download: a restart downloads again from zero. That is a deadline that download progress
- * held up to its ceiling, a download the worker found stalled through its own retries, or an idle
- * deadline before the runtime was ready; or the browser compiled the module too slowly, which a
- * restart repeats.
- */
-export function startAutoRetryable(diagnostic: BrowserFailureDiagnostic): boolean {
-  return !(
-    diagnostic.commandDeadline === 'ceiling' ||
-    diagnostic.downloadStalled === true ||
-    diagnostic.kind === 'compile-timeout' ||
-    // A fresh worker of the same release refuses this page again.
-    diagnostic.kind === 'stale-page' ||
-    (diagnostic.commandDeadline === 'idle' && beforeRuntimeReady(diagnostic.lastStage))
-  )
-}
 
 export class GreSessionStore {
   config: GreStartConfig | null
@@ -800,12 +789,15 @@ export class GreSessionStore {
       })
       return
     } else if (this.browserPhase === 'preparing' || this.browserPhase === 'recovering') {
-      if (event.event === 'module-compiling' || event.event === 'asset-retry') {
+      if (event.event === 'asset-wait') {
+        this.browserProgress = undefined
+        this.browserStatus = assetWaitState(event.data) === 'waiting' ? STILL_DOWNLOADING : ''
+      } else if (event.event === 'module-compiling' || event.event === 'asset-retry') {
         this.browserProgress = undefined
         this.browserStatus =
           event.event === 'module-compiling'
             ? 'Preparing the rules engine… This can take a few minutes on this device.'
-            : 'Connection interrupted, downloading again…'
+            : 'Trying the download again…'
       } else if (LOADING_STAGES.has(event.event)) {
         this.browserProgress = undefined
         this.browserStatus =
@@ -2067,7 +2059,7 @@ export class GreSessionStore {
       gameHealth.failed(game, diagnostic.category)
     }
     this.browserPhase = 'failed'
-    this.browserError = playerFailureText(message)
+    this.browserError = downloadFailureText(diagnostic) ?? playerFailureText(message)
     this.browserStatus = ''
     this.disposeBrowserEngine()
     this.warmRecoveryEngine()

@@ -48,7 +48,13 @@ export type InitializationObservation = {
     completed: number
     /** Downloads that failed transiently and were fetched again. */
     retried?: number
-    firstFailure?: { path: string; kind: string; status?: number; workerElapsedMs: number }
+    firstFailure?: {
+      path: string
+      kind: string
+      status?: number
+      received?: number
+      workerElapsedMs: number
+    }
   }
 }
 
@@ -129,6 +135,7 @@ function initializationObservation(value: unknown): InitializationObservation | 
             'decode',
           ]),
           status: status && status >= 100 && status <= 599 ? status : undefined,
+          received: integer(failure['received']),
           workerElapsedMs: failure['workerElapsedMs'] as number,
         }
       }

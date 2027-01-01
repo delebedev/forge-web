@@ -190,6 +190,10 @@ self.addEventListener('fetch', (event) => {
     return
   }
   const path = url.pathname
+  // An integrity retry must go past both the HTTP cache and the prepared offline kit.
+  if (request.cache === 'reload' && ENGINE_OBJECT.test(path)) {
+    return
+  }
   if (request.mode === 'navigate') {
     if (NEARBY_NAVIGATION.test(path)) {
       event.respondWith(networkFirst(request))

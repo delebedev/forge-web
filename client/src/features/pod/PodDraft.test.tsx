@@ -74,3 +74,17 @@ test('does not offer a pick while card metadata could still reorder the pack', (
   expect(html).toContain('Leave draft')
   expect(html).not.toContain('Pick a card')
 })
+
+test('a host rebuilding pending picks sees the download wait instead of a submitted pick', () => {
+  const html = renderToStaticMarkup(
+    <PodDraft
+      state={{ ...state, submitted: true, view: { ...view, pack: [] } }}
+      connected
+      downloadWaiting
+      send={() => {}}
+      onLeave={() => {}}
+    />,
+  )
+  expect(html).toContain('Still downloading game files…')
+  expect(html).not.toContain('Submitting your pick…')
+})

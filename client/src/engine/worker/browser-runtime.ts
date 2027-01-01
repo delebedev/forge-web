@@ -1,5 +1,6 @@
 import type { Device } from '@contract/table-wire'
 import type { BrowserFailureDiagnostic, BrowserFailureStage } from '@shared/observability/analytics'
+import type { BrowserRelease } from './browser-release'
 
 /** The device class `engine-unsupported` reports, so telemetry can split phones and tablets from desktops. */
 export type EngineDeviceClass = 'desktop' | 'mobile'
@@ -32,8 +33,8 @@ export type EngineRuntimeDescriptor = {
  * The 60 s deadline restarts with every downloaded byte, and downloads may stretch it to 540 s,
  * so the clock effectively starts once the module has arrived: a slow connection does not look
  * like a failed start, while a catalog that hangs in its install fails after 60 s and offers a
- * retry. The worker's per-download stall retries (50 s at most) end inside this deadline, so a
- * stalled download fails naming the stall. Compiling the verified module takes seconds, but a
+ * retry. An individual download reports its stall inside the host's idle deadline, keeping the
+ * same request open while it is slow. Compiling the verified module takes seconds, but a
  * browser that compiles it with its optimizing tier only (Firefox on some phones) takes minutes:
  * about 57 s on a fast desktop forced onto that path, so 3-4 times that on a slow phone. The
  * worker reports every 10 s while it compiles, each report restarting the 60 s up to 4 minutes
@@ -49,7 +50,45 @@ export const ENGINE_RUNTIME: EngineRuntimeDescriptor = {
   aiTimeoutSeconds: 15,
 }
 
+export const STILL_DOWNLOADING = 'Still downloading game files…'
+export const DOWNLOAD_DID_NOT_FINISH = 'The game download didn’t finish.'
+export const DOWNLOAD_DID_NOT_LOAD = 'Some game files couldn’t load.'
+
+export function assetWaitState(data: unknown) {
+  const state = (data as { state?: unknown } | null)?.state
+  return state === 'waiting' ||
+    state === 'resumed' ||
+    state === 'no-data' ||
+    state === 'interrupted'
+    ? state
+    : undefined
+}
+
+export function downloadFailureText(diagnostic: BrowserFailureDiagnostic): string | undefined {
+  return diagnostic.downloadStalled
+    ? DOWNLOAD_DID_NOT_FINISH
+    : diagnostic.downloadFailed
+      ? DOWNLOAD_DID_NOT_LOAD
+      : undefined
+}
+
 export type EngineRuntimeSelection = EngineRuntimeDescriptor & { entry: EngineRuntimeEntry }
+
+/** Release shape for tests that inject a worker without a manifest provider. */
+export const injectedWorkerRelease: BrowserRelease = {
+  schemaVersion: 2,
+  releaseId: 'injected-worker',
+  assets: [
+    {
+      path: 'web/engine-wasm-worker.js',
+      url: '/browser-engine/web/engine-wasm-worker.js',
+      bytes: 0,
+      sha256: '',
+    },
+  ],
+  startupAssets: [],
+  runtimes: { wasm: { worker: 'web/engine-wasm-worker.js', startupAssets: [] } },
+}
 
 /** The startup step a failed start reached, as the `failed` lifecycle event reports it. */
 export type EngineStartStage = 'worker-load' | 'manifest' | 'module-compile' | 'catalog-init'
@@ -69,6 +108,18 @@ const MODULE_STAGES = new Set<BrowserFailureStage>([
 /** Whether a failed start stopped before the worker's runtime was ready: still loading it. */
 export function beforeRuntimeReady(stage: BrowserFailureStage | undefined): boolean {
   return stage !== undefined && MODULE_STAGES.has(stage)
+}
+
+/** A new worker may help an engine fault, but not an exhausted download or compile. */
+export function startAutoRetryable(diagnostic: BrowserFailureDiagnostic): boolean {
+  return !(
+    diagnostic.commandDeadline === 'ceiling' ||
+    diagnostic.downloadStalled === true ||
+    diagnostic.downloadFailed === true ||
+    diagnostic.kind === 'compile-timeout' ||
+    diagnostic.kind === 'stale-page' ||
+    (diagnostic.commandDeadline === 'idle' && beforeRuntimeReady(diagnostic.lastStage))
+  )
 }
 
 /** Names the startup step a failed start reached, from the engine's failure diagnostic. */

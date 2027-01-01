@@ -117,6 +117,7 @@ const matchId = z
   .regex(/^browser-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/)
 
 const waits = z.number().int().min(0).max(MAX_HEALTH_WAITS).optional()
+const downloadWait = z.enum(['slow', 'no-data', 'interrupted']).optional()
 
 const nearby = { ...browser, elapsed_ms: ms }
 
@@ -133,6 +134,7 @@ const gameHealthInputs = z.discriminatedUnion('event', [
      * page runs no engine (a table's guest), the browser does not say, or the page is older.
      */
     engine: z.enum(['running', 'saved', 'downloaded']).optional(),
+    download_wait: downloadWait,
     /** Only to count players. The server never logs it. */
     device_id: DeviceIdSchema.optional(),
   }),
@@ -155,6 +157,7 @@ const gameHealthInputs = z.discriminatedUnion('event', [
       ...REFUSALS,
     ]),
     ...RuntimeHealthDetailSchema.shape,
+    download_wait: downloadWait,
     /** An automatic retry carried the game on. */
     saved: z.boolean(),
     /**

@@ -21,8 +21,8 @@ import {
 } from '../engine-commands'
 import { ENGINE_RUNTIME } from '../browser-runtime'
 import { cardImage, printedFace, type CardImages } from '../../../shared/cards/card-artwork'
-import { assetMatches } from '../release-asset'
 import { instantiateEngine, type EngineFrame, type EngineModule } from './engine-module'
+import { ReleaseDownloadFailure, ReleaseDownloads } from './release-downloads'
 
 type CommandMessage = { type: EngineCommandType; id?: number } & Record<string, unknown>
 
@@ -41,6 +41,7 @@ type ResourceFailure = {
   path?: string
   kind: 'manifest' | 'fetch' | 'stall' | 'http' | 'integrity' | 'decode'
   status?: number
+  received?: number
   workerElapsedMs: number
 }
 
@@ -58,16 +59,7 @@ type InitializationObservation = {
 const RUNTIME_VERSION = 'wasm'
 const WORKER_PATH = 'web/engine-wasm-worker.js'
 const PROGRESS_INTERVAL_MS = 1_000
-const NULL_BODY_STATUSES = [204, 205, 304]
-// A release asset whose download fails on the network (the request, or its body mid-stream),
-// stalls, or answers a status a retry may cure is fetched again after each of these pauses, then
-// fails the start. A download stalls when no byte arrives for ASSET_STALL_MS; three stalled
-// attempts and their pauses (50 s) end inside the host's 60 s deadline without download bytes, so
-// the worker names the stall before the host times out.
-// browser-wasm-worker.test.ts checks this budget against ENGINE_RUNTIME.initializationTimeoutMs.
-const ASSET_RETRY_DELAYS_MS = [1_000, 4_000]
-const ASSET_STALL_MS = 15_000
-const RETRYABLE_STATUSES = [408, 425, 429, 500, 502, 503, 504]
+const PRELOAD_FILES_AT_ONCE = 3
 // Compiling and instantiating the verified module takes a few seconds, or about 20 s on a slow
 // phone. A browser that compiles it with its optimizing tier only (Firefox skips its fast tier on
 // some devices) takes minutes. While it compiles, the worker posts `module-compiling` every
@@ -101,9 +93,7 @@ let commandError: string | null = null
 let release: BrowserRelease
 let cardImages: CardImages
 let initializationObservation: InitializationObservation | undefined
-
-/** A download that stayed silent through every retry; its reply says `stalled`. */
-class DownloadStall extends Error {}
+let warming = false
 
 /** The browser did not compile and instantiate the module in time; its reply says `compileTimedOut`. */
 class ModuleCompileTimeout extends Error {}
@@ -155,51 +145,50 @@ function reportDownloaded() {
 }
 
 function noteDownloaded(byteLength: number) {
+  if (!initializationObservation) {
+    return
+  }
   downloadedBytes += byteLength
   if (performance.now() - progressReportedAt >= PROGRESS_INTERVAL_MS) {
     reportDownloaded()
   }
 }
 
-/** Streams a release asset unchanged, counting its bytes as download progress. */
-async function countedFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
-  const response = await nativeFetch!(input, init)
-  // Responses the Response constructor cannot rebuild pass through unchanged.
-  if (
-    !response.body ||
-    response.type === 'opaque' ||
-    response.status < 200 ||
-    response.status > 599
-  ) {
-    return response
+const downloads = new ReleaseDownloads(nativeFetch!, noteDownloaded, (path, attempt, failure) => {
+  if (initializationObservation) {
+    initializationObservation.retried++
+    report('asset-retry', { path, attempt, kind: failure.kind, status: failure.status })
   }
-  const reader = response.body.getReader()
-  const body = new ReadableStream({
-    async pull(controller) {
-      try {
-        const { done, value } = await reader.read()
-        if (done) {
-          reportDownloaded()
-          controller.close()
-        } else {
-          noteDownloaded(value.byteLength)
-          controller.enqueue(value)
-        }
-      } catch (error) {
-        controller.error(error)
+})
+
+/** Starts only downloads, not the Wasm module. A launch takes this worker and its in-flight files. */
+async function preload(release: BrowserRelease) {
+  warming = true
+  const assets = release.runtimes?.wasm?.startupAssets ?? []
+  let next = 0
+  let bytes = 0
+  let failed = false
+  const load = async () => {
+    while (warming && next < assets.length) {
+      const path = assets[next++]
+      const asset = release.assets.find((entry) => entry.path === path)
+      if (!asset) {
+        failed = true
+        continue
       }
-    },
-    cancel(reason) {
-      return reader.cancel(reason)
-    },
+      try {
+        const body = await downloads.read(asset)
+        bytes += body.byteLength
+      } catch {
+        failed = true
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(PRELOAD_FILES_AT_ONCE, assets.length) }, load))
+  report('preload-result', {
+    bytes,
+    status: next < assets.length ? 'partial' : failed ? 'failed' : 'complete',
   })
-  const result = new Response(NULL_BODY_STATUSES.includes(response.status) ? null : body, {
-    status: response.status,
-    statusText: response.statusText,
-    headers: response.headers,
-  })
-  Object.defineProperty(result, 'url', { value: response.url })
-  return result
 }
 
 const initializeElapsed = () =>
@@ -275,7 +264,7 @@ async function releaseAsset(
     observation.started++
   }
   const diagnosticPath = `/${path}`
-  const failure: ResourceFailure = {
+  const resource: ResourceFailure = {
     path:
       diagnosticPath.length <= 240 &&
       /^\/(web|catalog|wasm)\/[a-zA-Z0-9_./-]+$/.test(diagnosticPath)
@@ -289,130 +278,29 @@ async function releaseAsset(
     if (!expected) {
       throw new Error(`Release asset is missing: ${path}`)
     }
-    const bytes = await downloadAsset(path, expected.url, failure, onBytes, observation)
-    failure.kind = 'integrity'
-    let matches: boolean
-    try {
-      matches = await assetMatches(expected, bytes)
-    } catch (error) {
-      // A `.br` asset that arrived still encoded: the server sent no `Content-Encoding: br`.
-      failure.kind = 'decode'
-      throw error
-    }
-    if (!matches) {
-      throw new Error(`Release asset mismatch: ${path}. Refresh and retry.`)
-    }
+    const bytes = await downloads.read(expected, {
+      ...(onBytes && { bytes: onBytes }),
+      wait: (state) => report('asset-wait', { state }),
+    })
+    reportDownloaded()
     if (observation) {
       observation.completed++
     }
     return bytes
   } catch (error) {
     if (observation && !observation.firstFailure) {
-      observation.firstFailure = { ...failure, workerElapsedMs: initializeElapsed() }
+      observation.firstFailure = {
+        ...resource,
+        ...(error instanceof ReleaseDownloadFailure && {
+          kind: error.kind,
+          status: error.status,
+          received: error.received,
+        }),
+        workerElapsedMs: initializeElapsed(),
+      }
     }
     throw error
   }
-}
-
-/**
- * Downloads one asset's body, fetching it again after a pause when the network drops it, no byte
- * arrives for ASSET_STALL_MS, or the server answers a retryable status. `failure` names the last
- * attempt's failure.
- */
-async function downloadAsset(
-  path: string,
-  url: string,
-  failure: ResourceFailure,
-  onBytes: ((loaded: number) => void) | undefined,
-  observation: InitializationObservation | undefined,
-): Promise<Uint8Array<ArrayBuffer>> {
-  for (let attempt = 0; ; attempt++) {
-    const retry = async (error: unknown) => {
-      if (attempt >= ASSET_RETRY_DELAYS_MS.length) {
-        throw error
-      }
-      if (observation) {
-        observation.retried++
-      }
-      report('asset-retry', {
-        path,
-        attempt: attempt + 1,
-        kind: failure.kind,
-        status: failure.status,
-      })
-      await new Promise((resolve) => setTimeout(resolve, ASSET_RETRY_DELAYS_MS[attempt]))
-    }
-    failure.kind = 'fetch'
-    failure.status = undefined
-    const abort = new AbortController()
-    let stallTimer: ReturnType<typeof setTimeout> | undefined
-    const awaitBytes = () => {
-      clearTimeout(stallTimer)
-      stallTimer = setTimeout(() => {
-        failure.kind = 'stall'
-        abort.abort()
-      }, ASSET_STALL_MS)
-    }
-    let response: Response
-    try {
-      awaitBytes()
-      // `fetch` is `countedFetch`, so asset bytes count as progress.
-      response = await scope.fetch!(url, { signal: abort.signal })
-      if (response.ok) {
-        return new Uint8Array(
-          await readCounted(response, (loaded) => {
-            awaitBytes()
-            onBytes?.(loaded)
-          }),
-        )
-      }
-    } catch (error) {
-      clearTimeout(stallTimer)
-      // The request failed, the connection dropped while its body arrived, or it stalled.
-      await retry(
-        // Set by the stall timer, which TypeScript does not see run.
-        (failure.kind as ResourceFailure['kind']) === 'stall'
-          ? new DownloadStall(
-              `The game download stalled: no data for ${ASSET_STALL_MS / 1000} s (${path}). ` +
-                'Check your connection and start a new game.',
-            )
-          : error,
-      )
-      continue
-    } finally {
-      clearTimeout(stallTimer)
-    }
-    failure.kind = 'http'
-    failure.status = response.status
-    const error = new Error(`Asset download failed: ${path} (${response.status})`)
-    if (!RETRYABLE_STATUSES.includes(response.status)) {
-      throw error
-    }
-    await retry(error)
-  }
-}
-
-/** Reads a body into one buffer, reporting the bytes received so far. */
-async function readCounted(response: Response, onBytes: (received: number) => void) {
-  const chunks: Uint8Array[] = []
-  let received = 0
-  const reader = response.body!.getReader()
-  for (;;) {
-    const { done, value } = await reader.read()
-    if (done) {
-      break
-    }
-    chunks.push(value)
-    received += value.byteLength
-    onBytes(received)
-  }
-  const bytes = new Uint8Array(received)
-  let offset = 0
-  for (const chunk of chunks.splice(0)) {
-    bytes.set(chunk, offset)
-    offset += chunk.byteLength
-  }
-  return bytes.buffer
 }
 
 /** What `isSaved` says of the two large files a start needs: the engine module and the catalog. */
@@ -427,6 +315,9 @@ async function isSaved(path: unknown): Promise<boolean | undefined> {
   const url = release.assets.find((asset) => asset.path === path)?.url
   if (!url || !nativeFetch) {
     return undefined
+  }
+  if (downloads.hasPreloaded(url)) {
+    return true
   }
   const abort = new AbortController()
   try {
@@ -626,6 +517,7 @@ async function execute(data: CommandMessage): Promise<unknown> {
       if (data['protocol'] !== WORKER_PROTOCOL) {
         throw new StalePage(STALE_PAGE_REFUSAL)
       }
+      warming = false
       initializationObservation = {
         commandId: data.id,
         generation: data['generation'] as number | undefined,
@@ -636,10 +528,15 @@ async function execute(data: CommandMessage): Promise<unknown> {
       }
       initializeMark('initializing')
       catalogReady = false
-      engine = await loadEngine(data)
       imagesReady = false
       const images = data['images'] === true
-      const version = await installCatalog(engine, images)
+      let version: string
+      try {
+        engine = await loadEngine(data)
+        version = await installCatalog(engine, images)
+      } finally {
+        downloads.finishPreload()
+      }
       imagesReady = images
       untouched = images
       if (images) {
@@ -752,7 +649,10 @@ async function dispatch(data: CommandMessage, enqueuedAt: number) {
       report('reply', {
         id: data.id,
         error: message,
-        ...(error instanceof DownloadStall ? { stalled: true } : {}),
+        ...(error instanceof ReleaseDownloadFailure && {
+          downloadFailed: true,
+          ...(error.kind === 'stall' && { stalled: true }),
+        }),
         ...(error instanceof ModuleCompileTimeout ? { compileTimedOut: true } : {}),
         ...(error instanceof StalePage ? { stalePage: true } : {}),
         ...(engine?.trapped() ? { trapped: true } : {}),
@@ -783,9 +683,6 @@ async function startLateLookups() {
   }
 }
 
-if (nativeFetch) {
-  scope.fetch = countedFetch
-}
 // The page's `onerror` gets no stack, so the worker keeps the error that stopped it for the failure
 // diagnostic. The listener only keeps it: after a stack overflow it may have little stack left.
 let uncaught: unknown
@@ -795,6 +692,10 @@ scope.addEventListener?.('error', (event) => {
 report('worker-online', { runtimeReady: true, runtimeVersion: RUNTIME_VERSION })
 scope.onmessage = ({ data }) => {
   const message = data as { type?: unknown; nonce?: unknown } | null
+  if (message?.type === 'preload') {
+    void preload((data as { release: BrowserRelease }).release)
+    return
+  }
   if (message?.type === 'heartbeat') {
     scope.postMessage({ event: 'heartbeat', data: { nonce: message.nonce }, at: performance.now() })
     return

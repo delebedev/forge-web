@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from 'bun:test'
+import { describe, expect, it, jest, spyOn } from 'bun:test'
 import { encodeMessage } from '@engine/wire/gre-proto'
 import type { GreFrameBatch, GreFrameSink } from '../runtime/gre-frame-source'
 import { BrowserMatchSource, type BrowserEngineEvent } from './browser-match-source'
@@ -9,6 +9,10 @@ import {
   type BrowserMatch,
 } from './browser-engine'
 import type { BrowserRelease } from './browser-release'
+import * as browserRelease from './browser-release'
+import * as browserSupport from './browser-support'
+import { warmBrowserRelease } from './browser-warmup'
+import { runtimeRelease } from '../testing/runtime-worker'
 import type { EngineCopy } from './engine-tape'
 import { ENGINE_RUNTIME, startStage } from './browser-runtime'
 
@@ -133,6 +137,48 @@ class FakeWorker {
     this.onmessage?.({ data: event } as MessageEvent<BrowserEngineEvent>)
   }
 }
+
+it('a return to setup keeps the preload, and starting takes that same browser worker', async () => {
+  const workers: WarmWorker[] = []
+  class WarmWorker extends FakeWorker {
+    private readonly events = new EventTarget()
+    addEventListener = this.events.addEventListener.bind(this.events)
+    removeEventListener = this.events.removeEventListener.bind(this.events)
+    constructor() {
+      super()
+      workers.push(this)
+    }
+    override emit(event: BrowserEngineEvent) {
+      this.events.dispatchEvent(new MessageEvent('message', { data: event }))
+      super.emit(event)
+    }
+  }
+  const realWorker = globalThis.Worker
+  globalThis.Worker = WarmWorker as unknown as typeof Worker
+  const manifest = spyOn(browserRelease, 'getBrowserRelease').mockResolvedValue(runtimeRelease())
+  const support = spyOn(browserSupport, 'currentBrowserPreflight').mockReturnValue(null)
+  const engine = new BrowserEngine(() => {})
+  const setup = new AbortController()
+  const back = new AbortController()
+  const attached = spyOn(back.signal, 'addEventListener')
+  try {
+    await warmBrowserRelease(setup.signal)
+    workers[0]!.emit({ event: 'worker-online', at: 0 })
+    setup.abort()
+    await warmBrowserRelease(back.signal)
+    expect(attached).toHaveBeenCalledWith('abort', expect.any(Function), { once: true })
+    back.abort()
+    await engine.createMatch('a', 'b', 42)
+    expect(workers).toHaveLength(1)
+    expect(workers[0]!.commands.map(({ type }) => type)).toEqual(['preload', 'initialize', 'start'])
+  } finally {
+    engine.dispose()
+    attached.mockRestore()
+    manifest.mockRestore()
+    support.mockRestore()
+    globalThis.Worker = realWorker
+  }
+})
 
 class SerializedWorker {
   onmessage: ((event: MessageEvent<BrowserEngineEvent>) => void) | null = null
@@ -864,6 +910,29 @@ describe('BrowserEngine', () => {
     worker.respond = true
     await launch
     expect(engine.diagnostics().failed).toBe(false)
+    engine.dispose()
+  })
+
+  it('keeps initialization alive while a retry waits for its first byte', async () => {
+    const worker = new FakeWorker()
+    worker.respond = false
+    const engine = new BrowserEngine(
+      () => {},
+      () => worker as unknown as Worker,
+      { initializationTimeoutMs: 100 },
+    )
+    const launch = engine.createMatch('a', 'b', 42).catch((error: unknown) => error)
+    await new Promise((resolve) => setTimeout(resolve, 65))
+    worker.emit({
+      event: 'asset-retry',
+      data: { path: 'catalog/catalog.zip.br', attempt: 1, kind: 'http', status: 503 },
+      at: 0,
+    })
+    await new Promise((resolve) => setTimeout(resolve, 60))
+    const initialize = worker.commands.find((command) => command.type === 'initialize')!
+    worker.emit({ event: 'reply', data: { id: initialize.id, result: 'v1' }, at: 0 })
+    worker.respond = true
+    expect(await launch).toMatchObject({ matchId: 'match-1' })
     engine.dispose()
   })
 

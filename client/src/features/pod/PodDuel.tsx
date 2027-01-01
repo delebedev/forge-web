@@ -51,7 +51,7 @@ export function PodDuel({
           action={{ label: 'Back to draft pod', onClick: onReturn, disabled: !connected }}
         />
       ) : (
-        <TableMessage title={result ? lastGame(result) : 'This game has ended'}>
+        <TableMessage title={result ? lastGame(result, 'pod') : 'This game has ended'}>
           <Button onClick={onReturn} disabled={!connected}>
             Back to draft pod
           </Button>

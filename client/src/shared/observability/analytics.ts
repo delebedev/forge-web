@@ -265,8 +265,10 @@ export type BrowserFailureDiagnostic = {
   downloadedBytes?: number
   /** How long before a failed start the last download bytes arrived; absent before any. */
   downloadIdleMs?: number
-  /** The worker failed the start because a download stayed silent through its retries. */
+  /** A required asset stayed silent past the worker's deadline. */
   downloadStalled?: boolean
+  /** The worker could not fetch or verify a required asset. */
+  downloadFailed?: boolean
   /** The engine module itself crashed; it did not refuse the command. */
   engineTrapped?: boolean
   /** AI decisions the engine cut off at its time limit in the failed match. */

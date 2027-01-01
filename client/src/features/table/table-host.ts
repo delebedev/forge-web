@@ -10,6 +10,7 @@ import { buildBootstrapMessages } from '@engine/wire/gre-bootstrap'
 import { buildGreWrapper } from '@engine/wire/gre-proto'
 import { ClientMessageType } from '@engine/generated/gre'
 import { BrowserDeckRejected, BrowserEngine } from '@engine/worker/browser-engine'
+import { assetWaitState } from '@engine/worker/browser-runtime'
 import type { BrowserFriendMatch } from '@engine/worker/friend-match'
 import { ANALYTICS_RELEASE, statsId } from '@shared/observability/analytics'
 import { featureGates } from '@shared/release/feature-gates'
@@ -38,6 +39,7 @@ export class TableHost {
   private readonly crashed: (error?: unknown) => void
   private readonly makeEngine: typeof browserEngine
   private readonly noteChanged?: () => void
+  private readonly downloadWaiting?: (waiting: boolean) => void
   private engine?: HostEngine
   private restoredEngine = false
   private match?: BrowserFriendMatch
@@ -68,12 +70,14 @@ export class TableHost {
     makeEngine = browserEngine,
     code?: string,
     noteChanged?: () => void,
+    downloadWaiting?: (waiting: boolean) => void,
   ) {
     this.send = send
     this.crashed = crashed
     this.makeEngine = makeEngine
     this.code = code
     this.noteChanged = noteChanged
+    this.downloadWaiting = downloadWaiting
   }
 
   private getEngine(gameId?: string, copyId?: string): HostEngine {
@@ -104,6 +108,7 @@ export class TableHost {
       images,
       savedEngine,
       this.noteChanged,
+      this.downloadWaiting,
     ))
   }
 
@@ -357,6 +362,7 @@ function browserEngine(
   images = false,
   savedEngine?: string,
   noteChanged?: () => void,
+  downloadWaiting?: (waiting: boolean) => void,
 ): HostEngine {
   return new BrowserEngine(
     ({ event, data }) => {
@@ -364,6 +370,9 @@ function browserEngine(
         queueMicrotask(noteChanged)
       }
       gameHealth.engineEvent({ event, data })
+      if (event === 'asset-wait') {
+        downloadWaiting?.(assetWaitState(data) === 'waiting')
+      }
       if (event === 'error') {
         crashed(data)
       } else if (event === 'ai-cut') {

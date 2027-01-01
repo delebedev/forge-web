@@ -111,10 +111,16 @@ function offlineWorker() {
         })
       })
     },
-    intercepted(path: string, mode: RequestMode = 'cors', method = 'GET', headers = new Headers()) {
+    intercepted(
+      path: string,
+      mode: RequestMode = 'cors',
+      method = 'GET',
+      headers = new Headers(),
+      cache: RequestCache = 'default',
+    ) {
       let response: Promise<Response> | undefined
       listeners.get('fetch')?.({
-        request: { url: new URL(path, ORIGIN).href, method, mode, headers },
+        request: { url: new URL(path, ORIGIN).href, method, mode, headers, cache },
         respondWith: (result: Promise<Response>) => void (response = result),
       })
       return response
@@ -146,6 +152,16 @@ test('prepares only on request and serves the shell and complete engine after th
     cache.delete(enginePath(ENGINE_MODULE))
   }
   expect(await worker.message('status')).toBe('unprepared')
+})
+
+test('an engine integrity retry goes past the prepared kit without removing its files', async () => {
+  const worker = offlineWorker()
+  worker.publish('one')
+  expect(await worker.message('prepare')).toBe('ready')
+  const path = enginePath(ENGINE_MODULE)
+  expect(await (await worker.intercepted(path))?.text()).toBe(ENGINE_MODULE)
+  expect(worker.intercepted(path, 'cors', 'GET', new Headers(), 'reload')).toBeUndefined()
+  expect(await (await worker.intercepted(path))?.text()).toBe(ENGINE_MODULE)
 })
 
 test('leaves authenticated requests and unrelated navigations on the network', async () => {

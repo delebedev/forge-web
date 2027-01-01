@@ -42,6 +42,8 @@ export interface TableView {
   gameKey: string
   /** Only the host rebuilds the saved worker before allowing guests back. */
   recovery?: 'restoring' | 'failed'
+  /** The page that runs the engine is waiting for one of its game files. */
+  downloadWaiting?: boolean
   /**
    * A guest's connection, or the host's, was lost, and the host's page has not dealt this page back in.
    * Until it does, it hears nothing from this board.

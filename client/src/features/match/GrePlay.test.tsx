@@ -114,6 +114,16 @@ test('a private table without controls still owns its loading feedback', () => {
   expect(html).not.toContain('Starting game')
 })
 
+test('a start that failed before the first hand keeps only the playmat behind the panel', () => {
+  const html = renderToStaticMarkup(
+    <GrePlay browserPhase="failed" browserError="The game download didn’t finish." />,
+  )
+  expect(html).toContain('data-playmat=')
+  expect(html).toContain('The game download didn’t finish.')
+  expect(html).not.toContain('Board options')
+  expect(html).not.toContain('role="progressbar"')
+})
+
 test('only the detail and bar change when the rules finish loading', () => {
   for (const progress of [{ kind: 'rules' as const, done: 58, total: 100 }, undefined]) {
     const html = renderToStaticMarkup(

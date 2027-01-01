@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, mock, spyOn } from 'bun:test'
-import { GreSessionStore, startAutoRetryable } from './gre-session'
+import { GreSessionStore } from './gre-session'
+import { startAutoRetryable } from '../worker/browser-runtime'
 import type { BrowserFailureDiagnostic } from '@shared/observability/analytics'
 import type { GreStore } from './gre-store'
 import { offlineGreStore } from '../testing/offline-match'
@@ -36,6 +37,7 @@ function track<T>(tracked: T & { mockRestore(): void }): T {
 function session(
   failures: number | boolean,
   markers = new LiveMatchMarkers(fakeOrigin().page().marker),
+  holdInitialization = false,
 ) {
   const failing = Number(failures)
   const workers: FakeRuntimeWorker[] = []
@@ -46,7 +48,9 @@ function session(
         onEvent,
         (url) => {
           const worker = new FakeRuntimeWorker(url)
-          if (workers.length < failing) {
+          if (holdInitialization) {
+            worker.initializeFailure = 'hang'
+          } else if (workers.length < failing) {
             worker.initializeFailure = { stages: [] }
           }
           workers.push(worker)
@@ -60,6 +64,28 @@ function session(
   store.startBrowser({ gameType: 'constructed', seat1Deck: '60 Forest', seat2Deck: '60 Mountain' })
   return { store, workers }
 }
+
+it('starting during a deck check keeps the same download wait visible', async () => {
+  const { store, workers } = session(0, undefined, true)
+  const deck = store.checkDecklist('60 Forest', 'constructed', false).catch(() => {})
+  try {
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    const worker = workers[0]!
+    worker.emit('asset-wait', { state: 'waiting' })
+    expect(store.snapshot().browserStatus).toBe('')
+    const playing = store.connectBrowser(store.config!).catch((error: unknown) => error)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(store.snapshot().browserStatus).toBe('Still downloading game files…')
+    worker.emit('asset-wait', { state: 'resumed' })
+    expect(store.snapshot().browserStatus).toBe('')
+    const initialize = worker.commands.find(({ type }) => type === 'initialize')!
+    worker.emit('reply', { id: initialize.id, result: 'catalog-1' })
+    expect(await playing).toBe(store.config!.matchId!)
+  } finally {
+    store.clear()
+    await deck
+  }
+})
 
 it('restarts a failed start once on a fresh worker before the player sees it', async () => {
   const lifecycle = track(spyOn(analytics, 'trackBrowserLifecycle').mockImplementation(() => {}))
@@ -159,6 +185,7 @@ it('restarts any failed start except a slow download', () => {
     false,
   )
   expect(startAutoRetryable(failure({ commandDeadline: 'ceiling' }))).toBe(false)
+  expect(startAutoRetryable(failure({ downloadFailed: true }))).toBe(false)
   // The worker already fetched a stalled download three times, in any stage.
   expect(
     startAutoRetryable(

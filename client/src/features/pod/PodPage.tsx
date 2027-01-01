@@ -16,7 +16,7 @@ import { PodDuel } from './PodDuel'
 export function PodPage({ code }: { code: string }) {
   const [room] = useState(() => new PodRoom(code))
   const [keeper] = useState(() => podBuild(code))
-  const { state, end, connected, busy, error } = useSyncExternalStore(
+  const { state, end, connected, busy, downloadWaiting, error } = useSyncExternalStore(
     room.subscribe,
     room.snapshot,
     room.snapshot,
@@ -98,10 +98,18 @@ export function PodPage({ code }: { code: string }) {
     }
     if (!view) {
       const invite = `${location.origin}/play/table?pod#${code}`
-      return <PodLobby {...props} invite={invite} busy={busy} start={room.start} />
+      return (
+        <PodLobby
+          {...props}
+          invite={invite}
+          busy={busy}
+          downloadWaiting={downloadWaiting}
+          start={room.start}
+        />
+      )
     }
     if (!view.complete) {
-      return <PodDraft {...props} />
+      return <PodDraft {...props} downloadWaiting={downloadWaiting} />
     }
     if (!deck || editing) {
       return (

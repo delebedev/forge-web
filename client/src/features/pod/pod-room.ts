@@ -1,4 +1,5 @@
-import { deviceClass } from '@engine/worker/browser-runtime'
+import { assetWaitState, deviceClass } from '@engine/worker/browser-runtime'
+import { BrowserEngine } from '@engine/worker/browser-engine'
 import {
   POD_SOCKET,
   POD_VERSION,
@@ -46,6 +47,7 @@ type Snapshot = {
   state: PodState | null
   connected: boolean
   busy: boolean
+  downloadWaiting?: boolean
   error: string | null
   end: TableCloseReason | 'lost' | null
 }
@@ -91,9 +93,18 @@ export class PodRoom {
   private readonly host: PodHost
   private readonly connect: typeof connectPod
 
-  constructor(code: string, host = new PodHost(), connect = connectPod) {
+  constructor(code: string, host: PodHost | undefined = undefined, connect = connectPod) {
     this.code = code
-    this.host = host
+    this.host =
+      host ??
+      new PodHost(
+        () =>
+          new BrowserEngine(({ event, data }) => {
+            if (event === 'asset-wait') {
+              this.update({ downloadWaiting: assetWaitState(data) === 'waiting' })
+            }
+          }),
+      )
     this.connect = connect
   }
 
@@ -179,7 +190,7 @@ export class PodRoom {
     if (!connected || busy || !state || state.host !== state.you) {
       return
     }
-    this.update({ busy: true, error: null })
+    this.update({ busy: true, downloadWaiting: false, error: null })
     const current = () => this.socket === socket && this.view.state?.revision === state.revision
     const proposal = sets ? this.host.open(state, sets) : this.host.advance(state)
     void proposal.then(

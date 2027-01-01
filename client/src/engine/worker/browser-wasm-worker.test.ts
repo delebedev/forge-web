@@ -58,9 +58,25 @@ type Fixture = {
   /**
    * How the network fails the given request of an asset (0 the first): `drop` loses the
    * connection after half the body, `stall` stops sending after half until the request is aborted,
-   * `refuse` fails the request, and a number is the status the server answers.
+   * `late` holds the headers for 18 s, `pause` holds the second half for 18 s,
+   * `dead` never answers, `bad-cache` truncates a cached body, `refuse` fails the request,
+   * and a number is the status the server answers.
    */
-  network?: (path: string, request: number) => 'drop' | 'stall' | 'refuse' | number | undefined
+  network?: (
+    path: string,
+    request: number,
+    cache?: RequestCache,
+  ) =>
+    | 'drop'
+    | 'stall'
+    | 'refuse'
+    | 'late'
+    | 'very-late'
+    | 'pause'
+    | 'dead'
+    | 'bad-cache'
+    | number
+    | undefined
   /** The loader never settles, as a browser that compiles the module far too slowly. */
   compileHangs?: boolean
   /** The loader settles only after the worker's second compile tick, as a slow compile. */
@@ -120,6 +136,7 @@ async function wasmWorker(options: Fixture = {}) {
       : {}),
   }))
   const events: WorkerEvent[] = []
+  const preloaded = Promise.withResolvers<WorkerEvent>()
   const transfers: unknown[][] = []
   const calls: unknown[][] = []
   let served = 0
@@ -182,8 +199,8 @@ async function wasmWorker(options: Fixture = {}) {
     performance,
     setTimeout: (handler: () => void, ms: number) => {
       delays.push(ms)
-      // A stall timer fires only once the body has stopped; give the stream time to stop.
-      return setTimeout(handler, ms >= 10_000 ? 20 : 0)
+      // Downloads use one real ms per simulated second. Compilation has its own test clock.
+      return setTimeout(handler, ms === 15_000 ? 15 : ms === 50_000 ? 50 : ms >= 10_000 ? 20 : 0)
     },
     clearTimeout,
     // A 10 s interval ticks every 5 ms, so a compile held for a few ticks still ends quickly.
@@ -195,6 +212,9 @@ async function wasmWorker(options: Fixture = {}) {
     postMessage: (event: WorkerEvent, transfer?: unknown[]) => {
       events.push(event)
       transfers.push(transfer ?? [])
+      if (event.event === 'preload-result') {
+        preloaded.resolve(event)
+      }
     },
     fetch: async (url: string, init?: RequestInit) => {
       const asset = assets.find((entry) => entry.url === url)
@@ -209,12 +229,24 @@ async function wasmWorker(options: Fixture = {}) {
       }
       const request = requests[asset.path] ?? 0
       requests[asset.path] = request + 1
-      const failure = options.network?.(asset.path, request)
+      const failure = options.network?.(asset.path, request, init?.cache)
       if (failure === 'refuse') {
         throw new TypeError('Failed to fetch')
       }
       if (typeof failure === 'number') {
         return new Response('', { status: failure })
+      }
+      const waitForAbort = (abort: () => void) =>
+        init?.signal?.addEventListener('abort', abort, { once: true })
+      if (failure === 'late' || failure === 'very-late' || failure === 'dead') {
+        await new Promise<void>((resolve, reject) => {
+          const timer =
+            failure !== 'dead' ? setTimeout(resolve, failure === 'late' ? 18 : 60) : undefined
+          waitForAbort(() => {
+            clearTimeout(timer)
+            reject(new DOMException('The operation was aborted.', 'AbortError'))
+          })
+        })
       }
       // The browser decodes a `.br` asset sent with `Content-Encoding: br`.
       const decoded = !options.undecodedDelivery && contents[asset.path]
@@ -224,16 +256,27 @@ async function wasmWorker(options: Fixture = {}) {
       return new Response(
         new ReadableStream({
           start(controller) {
-            const end = failure ? bytes.byteLength >> 1 : bytes.byteLength
+            const half = failure === 'drop' || failure === 'stall' || failure === 'pause'
+            const end = half
+              ? bytes.byteLength >> 1
+              : bytes.byteLength - Number(failure === 'bad-cache')
             for (let offset = 0; offset < end; offset += size) {
               controller.enqueue(bytes.slice(offset, Math.min(offset + size, end)))
             }
             if (failure === 'drop') {
               controller.error(new TypeError('network error'))
-            } else if (failure === 'stall') {
-              init?.signal?.addEventListener('abort', () =>
-                controller.error(new DOMException('The operation was aborted.', 'AbortError')),
-              )
+            } else if (failure === 'stall' || failure === 'pause') {
+              const timer =
+                failure === 'pause'
+                  ? setTimeout(() => {
+                      controller.enqueue(bytes.slice(end))
+                      controller.close()
+                    }, 18)
+                  : undefined
+              waitForAbort(() => {
+                clearTimeout(timer)
+                controller.error(new DOMException('The operation was aborted.', 'AbortError'))
+              })
             } else {
               controller.close()
             }
@@ -311,6 +354,17 @@ async function wasmWorker(options: Fixture = {}) {
       bytes,
     )
   return {
+    preload: () => {
+      const startupAssets = ['catalog/cards.bin']
+      send({
+        type: 'preload',
+        release: {
+          ...release,
+          runtimes: { wasm: { ...release.runtimes.wasm, startupAssets } },
+        },
+      })
+      return preloaded.promise
+    },
     crashedWith,
     events,
     transfers,
@@ -897,6 +951,7 @@ test('release downloads count as download progress', async () => {
 test("a failed start's diagnostic names its first failed asset and nothing private", async () => {
   const worker = await wasmWorker({ moduleSha: '0'.repeat(64) })
   expect((await worker.initialize())?.error).toContain('Release asset mismatch')
+  expect(worker.requests['wasm/engine-wasm.wasm.br']).toBe(2)
   worker.send({ type: 'failure-diagnostic' })
   const diagnostic = worker.events.at(-1)!.data as Record<string, unknown>
   expect(diagnostic['initializationResources']).toMatchObject({
@@ -966,41 +1021,104 @@ test('a download the network drops or refuses is fetched again after a pause', a
   expect(worker.fake['/str/cards.bin']).toEqual(Array.from(ARCHIVE))
 })
 
-test('a download that stalls is aborted after 15 s without a byte and fetched again', async () => {
+const archivePath = 'catalog/cards.bin'
+const waits = (worker: Awaited<ReturnType<typeof wasmWorker>>) =>
+  worker.events.filter(({ event }) => event === 'asset-wait').map(({ data }) => data)
+
+for (const interruption of ['late', 'pause'] as const) {
+  test(`a download that is ${interruption} for 18 seconds completes without a second request`, async () => {
+    const worker = await wasmWorker({
+      network: (path) => (path === archivePath ? interruption : undefined),
+    })
+    expect((await worker.initialize())?.result).toBe('catalog-1')
+    expect(worker.requests[archivePath]).toBe(1)
+    expect(waits(worker)).toEqual([{ state: 'waiting' }, { state: 'resumed' }])
+    expect(worker.fake['/str/cards.bin']).toEqual(Array.from(ARCHIVE))
+  })
+}
+
+for (const [network, state, received] of [
+  ['dead', 'no-data', 0],
+  ['stall', 'interrupted', 3],
+] as const) {
+  test(`a ${network} download fails once, before the host deadline`, async () => {
+    const worker = await wasmWorker({
+      network: (path) => (path === archivePath ? network : undefined),
+    })
+    expect(await worker.initialize()).toMatchObject({ stalled: true, downloadFailed: true })
+    expect(worker.requests[archivePath]).toBe(1)
+    expect(waits(worker)).toEqual([{ state: 'waiting' }, { state }])
+    expect(worker.delays).toContain(50_000)
+    expect(50_000).toBeLessThan(ENGINE_RUNTIME.initializationTimeoutMs)
+    worker.send({ type: 'failure-diagnostic' })
+    expect(worker.events.at(-1)!.data).toMatchObject({
+      initializationResources: {
+        retried: 0,
+        firstFailure: { path: `/${archivePath}`, kind: 'stall', received },
+      },
+    })
+  })
+}
+
+test('initialization takes over the preload already in flight', async () => {
   const worker = await wasmWorker({
-    network: (path, request) =>
-      path === 'wasm/engine-wasm.wasm.br' && request === 0 ? 'stall' : undefined,
+    network: (path) => (path === archivePath ? 'late' : undefined),
   })
+  void worker.preload()
+  await Promise.resolve()
+  expect(worker.requests[archivePath]).toBe(1)
   expect((await worker.initialize())?.result).toBe('catalog-1')
-  expect(worker.delays).toContain(15_000)
-  expect(worker.events.find((e) => e.event === 'asset-retry')?.data).toEqual({
-    path: 'wasm/engine-wasm.wasm.br',
-    attempt: 1,
-    kind: 'stall',
-  })
+  expect(worker.requests[archivePath]).toBe(1)
 })
 
-test('a download that stalls on every attempt fails the start, naming the stall', async () => {
+test('starting partway through a quiet preload keeps its request and gets a fresh idle window', async () => {
   const worker = await wasmWorker({
-    network: (path) => (path === 'catalog/cards.bin' ? 'stall' : undefined),
+    network: (path) => (path === archivePath ? 'very-late' : undefined),
   })
-  const error = (await worker.initialize())?.error
-  expect(error?.split('\n', 1)[0]).toBe(
-    'Error: The game download stalled: no data for 15 s (catalog/cards.bin). ' +
-      'Check your connection and start a new game.',
-  )
-  expect(worker.requests['catalog/cards.bin']).toBe(3)
-  // The host does not restart a start that failed this way; the reply says why.
-  expect(worker.events.find((e) => e.event === 'reply')?.data).toMatchObject({ stalled: true })
-  // Three stalls and the pauses between them end before the host's idle deadline would.
-  expect(worker.delays).toEqual(expect.arrayContaining([15_000, 1_000, 4_000]))
-  expect(3 * 15_000 + 1_000 + 4_000).toBeLessThan(ENGINE_RUNTIME.initializationTimeoutMs)
-  worker.send({ type: 'failure-diagnostic' })
-  const diagnostic = worker.events.at(-1)!.data as Record<string, unknown>
-  expect(diagnostic['initializationResources']).toMatchObject({
-    retried: 2,
-    firstFailure: { path: '/catalog/cards.bin', kind: 'stall' },
+  void worker.preload()
+  // On the scaled test clock the file answers at 60 s, after the preload's 50 s deadline.
+  await new Promise((resolve) => setTimeout(resolve, 30))
+  expect((await worker.initialize())?.result).toBe('catalog-1')
+  expect(worker.requests[archivePath]).toBe(1)
+  expect(waits(worker)).toEqual([{ state: 'waiting' }, { state: 'resumed' }])
+})
+
+test('initialization takes verified preload bytes even without HTTP cache', async () => {
+  const worker = await wasmWorker()
+  expect((await worker.preload()).data).toEqual({ status: 'complete', bytes: ARCHIVE.byteLength })
+  expect((await worker.initialize())?.result).toBe('catalog-1')
+  expect(worker.requests[archivePath]).toBe(1)
+})
+
+test('a damaged cache entry is replaced by one verified fetch past the cache', async () => {
+  const modes: (RequestCache | undefined)[] = []
+  const worker = await wasmWorker({
+    network: (path, _request, cache) => {
+      if (path === archivePath) {
+        modes.push(cache)
+        return cache === 'reload' ? undefined : 'bad-cache'
+      }
+      return undefined
+    },
   })
+  expect((await worker.initialize())?.result).toBe('catalog-1')
+  expect(modes).toEqual(['default', 'reload'])
+  expect(worker.fake['/str/cards.bin']).toEqual(Array.from(ARCHIVE))
+})
+
+test('a transient error during cache repair retries past the cache, not against the bad copy', async () => {
+  const modes: (RequestCache | undefined)[] = []
+  const worker = await wasmWorker({
+    network: (path, request, cache) => {
+      if (path !== archivePath) {
+        return undefined
+      }
+      modes.push(cache)
+      return cache !== 'reload' ? 'bad-cache' : request === 1 ? 503 : undefined
+    },
+  })
+  expect((await worker.initialize())?.result).toBe('catalog-1')
+  expect(modes).toEqual(['default', 'reload', 'reload'])
 })
 
 test('a page from before the compile limit still starts; a page of another protocol is refused', async () => {
@@ -1087,12 +1205,12 @@ test('an answer a retry cannot cure fails at once; a server error is retried', a
   })
 })
 
-test('a download the network fails three times fails the start with the original error', async () => {
+test('a download the network fails three times fails the start without marking it stalled', async () => {
   const refused = await wasmWorker({
     network: (path) => (path === 'catalog/cards.bin' ? 'refuse' : undefined),
   })
   const reply = (await refused.initialize()) as { error?: string; stalled?: boolean }
-  expect(reply.error?.split('\n', 1)[0]).toBe('TypeError: Failed to fetch')
+  expect(reply.error?.split('\n', 1)[0]).toBe('Error: Asset download failed: catalog/cards.bin')
   expect(reply.stalled).toBeUndefined()
   expect(refused.requests['catalog/cards.bin']).toBe(3)
 

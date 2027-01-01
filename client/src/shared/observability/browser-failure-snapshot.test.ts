@@ -63,7 +63,12 @@ it('keeps only release asset paths in initialization resources, through repeated
         started: 5,
         completed: 4,
         retried: 2,
-        firstFailure: { path: '/catalog/catalog.zip.br', kind: 'stall', workerElapsedMs: 1 },
+        firstFailure: {
+          path: '/catalog/catalog.zip.br',
+          kind: 'stall',
+          received: 0,
+          workerElapsedMs: 1,
+        },
       },
     },
   })!
@@ -71,7 +76,12 @@ it('keeps only release asset paths in initialization resources, through repeated
     started: 5,
     completed: 4,
     retried: 2,
-    firstFailure: { path: '/catalog/catalog.zip.br', kind: 'stall', workerElapsedMs: 1 },
+    firstFailure: {
+      path: '/catalog/catalog.zip.br',
+      kind: 'stall',
+      received: 0,
+      workerElapsedMs: 1,
+    },
   })
   const snapshot = resources({ path: '/catalog/catalog.zip.br' })
   expect(snapshot.initialization!.resources).toEqual({

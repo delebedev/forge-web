@@ -14,7 +14,8 @@ import type {
   BrowserFailureOperation,
   BrowserFailureStage,
 } from '@shared/observability/analytics'
-import { BrowserDiagnostics } from './browser-diagnostics'
+import { BrowserDiagnostics, BrowserEngineFailure } from './browser-diagnostics'
+export { BrowserEngineFailure } from './browser-diagnostics'
 import { currentBrowserPreflight, reportUnsupportedBrowser } from './browser-support'
 import { parseGreCardMeta } from '../runtime/gre-card-meta'
 import { BrowserCommandTracker } from './browser-command-tracker'
@@ -23,9 +24,16 @@ import {
   type EngineCommandMessages,
   type EngineCommandType,
 } from './engine-commands'
-import { browserWarmupState, getBrowserRelease, type BrowserRelease } from './browser-release'
+import { getBrowserRelease, type BrowserRelease } from './browser-release'
+import { browserWarmupState, createBrowserWorker, takePreloadedWorker } from './browser-warmup'
 import { EngineTape, type EngineCopy } from './engine-tape'
-import { ENGINE_RUNTIME, selectEngineRuntime, type EngineRuntimeSelection } from './browser-runtime'
+import {
+  ENGINE_RUNTIME,
+  assetWaitState,
+  injectedWorkerRelease,
+  selectEngineRuntime,
+  type EngineRuntimeSelection,
+} from './browser-runtime'
 import {
   BrowserMatchSource,
   type BrowserEngineEvent,
@@ -36,16 +44,6 @@ import {
 function streamPosition(answer: unknown): number | undefined {
   const position = Number(answer)
   return Number.isSafeInteger(position) && position >= 0 ? position : undefined
-}
-
-export class BrowserEngineFailure extends Error {
-  readonly diagnostic: BrowserFailureDiagnostic
-
-  constructor(message: string, diagnostic: BrowserFailureDiagnostic, options?: ErrorOptions) {
-    super(message, options)
-    this.name = 'BrowserEngineFailure'
-    this.diagnostic = diagnostic
-  }
 }
 
 const MAX_MATCHES_PER_WORKER = 5
@@ -60,22 +58,6 @@ const HEARTBEAT_TIMEOUT_MS = 60_000
 const BUSY_CAP_MS = 300_000
 // Busy marks spanning at least this long are reported as `busy-wait` when the stretch ends.
 const BUSY_REPORT_MS = 15_000
-const createBrowserWorker = (url: string) => new Worker(url)
-const injectedWorkerRelease: BrowserRelease = {
-  schemaVersion: 2,
-  releaseId: 'injected-worker',
-  assets: [
-    {
-      path: 'web/engine-wasm-worker.js',
-      url: '/browser-engine/web/engine-wasm-worker.js',
-      bytes: 0,
-      sha256: '',
-    },
-  ],
-  startupAssets: [],
-  runtimes: { wasm: { worker: 'web/engine-wasm-worker.js', startupAssets: [] } },
-}
-
 type BrowserEnginePolicy = {
   maxMatchesPerWorker?: number
   /** Overrides the selected runtime's initialization deadline; tests use it. */
@@ -99,6 +81,7 @@ export class BrowserEngine implements BrowserMatchHost {
   private readonly workerFactory: (url: string) => Worker
   private readonly onEvent: (event: BrowserEngineEvent) => void
   private readonly policy: Required<Omit<BrowserEnginePolicy, 'initializationTimeoutMs'>>
+  private assetWait?: BrowserEngineEvent
   private readonly commands: BrowserCommandTracker
   private readonly history = new BrowserDiagnostics()
   private failureCapture: Promise<void> | null = null
@@ -393,11 +376,8 @@ export class BrowserEngine implements BrowserMatchHost {
   }
 
   private initializationTimeoutMs(): number {
-    return (
-      this.initializationOverrideMs ??
-      this.selection?.initializationTimeoutMs ??
-      ENGINE_RUNTIME.initializationTimeoutMs
-    )
+    const runtime = this.selection ?? ENGINE_RUNTIME
+    return this.initializationOverrideMs ?? runtime.initializationTimeoutMs
   }
 
   /** The failure that stopped this engine, with its own diagnostic; null while it runs. */
@@ -586,6 +566,9 @@ export class BrowserEngine implements BrowserMatchHost {
       this.initialization = null
       this.failure = null
     }
+    if (this.assetWait) {
+      this.onEvent(this.assetWait)
+    }
     await this.initialize()
     this.assertAvailable()
   }
@@ -653,9 +636,13 @@ export class BrowserEngine implements BrowserMatchHost {
         'asset',
       )
     }
+    const preload =
+      this.workerFactory === createBrowserWorker
+        ? takePreloadedWorker(release.releaseId)
+        : undefined
     let worker: Worker
     try {
-      worker = this.workerFactory(workerAsset.url)
+      worker = preload?.worker ?? this.workerFactory(workerAsset.url)
     } catch (error) {
       throw this.failureFor(
         error instanceof Error ? error.message : String(error),
@@ -709,9 +696,13 @@ export class BrowserEngine implements BrowserMatchHost {
       data: { ...this.diagnostics(), reason },
       at: performance.now(),
     })
+    if (preload?.online) {
+      this.receive(preload.online)
+    }
   }
 
   private destroyWorker(error: Error): void {
+    this.assetWait = undefined
     this.stopHeartbeat()
     this.currentSource?.stop()
     this.currentSource = null
@@ -854,9 +845,17 @@ export class BrowserEngine implements BrowserMatchHost {
       if (Number.isSafeInteger(bytes) && bytes > this.downloadedBytes) {
         this.downloadedBytes = bytes
         this.downloadedAt = Date.now()
+        this.commands.downloadProgress()
       }
-      this.commands.downloadProgress()
       return
+    }
+    if (data.event === 'asset-retry' && this.commands.activeOperation() === 'initialize') {
+      // A required asset got a retryable answer. Its next request gets an idle window, not
+      // an exemption from the initialization ceiling.
+      this.commands.downloadProgress()
+    }
+    if (data.event === 'asset-wait') {
+      this.assetWait = assetWaitState(data.data) === 'waiting' ? data : undefined
     }
     if (data.event === 'module-verified') {
       this.moduleVerifiedAt = Date.now()
@@ -908,6 +907,7 @@ export class BrowserEngine implements BrowserMatchHost {
           undefined,
           {
             ...(data.data['stalled'] === true && { downloadStalled: true }),
+            ...(data.data['downloadFailed'] === true && { downloadFailed: true }),
             ...(data.data['trapped'] === true && { engineTrapped: true }),
           },
         )

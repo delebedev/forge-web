@@ -101,7 +101,10 @@ test('the lobby says how the last game ended', () => {
   expect(lastGame({ how: 'failed', game: 1, refused })).toContain(
     'Vivi’s deck, Vivi - Spellslinger',
   )
-  expect(lastGame({ how: 'failed', game: 1, refused: null })).toContain('could not start')
+  const failed = { how: 'failed', game: 1, refused: null } as const
+  expect(lastGame(failed, 'guest')).toContain('Select I’m ready')
+  expect(lastGame(failed, 'host')).toContain('when everyone is ready')
+  expect(lastGame(failed, 'pod')).toContain('Return to the draft pod')
   expect(lastGame({ how: 'failed', game: 1, begun: true, refused: null })).toContain('broke')
 })
 

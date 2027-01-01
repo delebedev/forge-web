@@ -40,8 +40,17 @@ const COMMON = [
   ...['game_type', 'seats', 'people'],
 ]
 const FIELDS: Record<string, string[]> = {
-  'game.ready': [...COMMON, 'load_ms', 'engine', 'device_id'],
-  'game.failed': [...COMMON, 'phase', 'reason', 'saved', 'first_in_tab', 'match_id', 'device_id'],
+  'game.ready': [...COMMON, 'load_ms', 'engine', 'device_id', 'download_wait'],
+  'game.failed': [
+    ...COMMON,
+    'phase',
+    'reason',
+    'saved',
+    'first_in_tab',
+    'match_id',
+    'device_id',
+    'download_wait',
+  ],
   'game.ended': [...COMMON, 'result', 'turn', 'max_wait_ms', 'waits_10s', 'waits_30s', 'waits_60s'],
   'game.slow': [...COMMON, 'turn', 'hidden', 'match_id'],
 }
@@ -145,8 +154,10 @@ afterEach(() => {
   for (const message of sent) {
     const refused = REFUSALS.some((reason) => reason === message['reason'])
     const fields = FIELDS[String(message['event'])]!.filter((f) => !refused || f !== 'device_id')
-    // Only a page that runs the engine says how it started, and only a guest's names a route.
-    const listed = fields.filter((f) => f !== 'engine' || message['engine'] !== undefined)
+    // Only the page that runs the engine reports its start details; only a guest's names a route.
+    const listed = fields.filter(
+      (f) => (f !== 'engine' && f !== 'download_wait') || message[f] !== undefined,
+    )
     if (message['route']) {
       listed.push('route')
     }
@@ -760,4 +771,30 @@ test('ready says whether the engine was running, or started from saved or downlo
   expect(engineOf('retried', [['engine-created'], files(false), ...retried])).toBe('downloaded')
   expect(engineOf('untold', [['engine-created']])).toBeUndefined()
   expect(engineOf('guest', [], false)).toBeUndefined()
+})
+
+test('start outcomes separate a slow download from silence before or during a file', () => {
+  for (const [state, expected] of [
+    ['resumed', 'slow'],
+    ['no-data', 'no-data'],
+    ['interrupted', 'interrupted'],
+  ]) {
+    const game = { statsId: `download-${state}`, gameType: 'commander', size }
+    gameHealth.launching(game)
+    gameHealth.engineEvent({ event: 'asset-wait', data: { state: 'waiting' } })
+    gameHealth.engineEvent({ event: 'asset-wait', data: { state } })
+    if (state === 'resumed') {
+      gameHealth.ready(game)
+    } else {
+      gameHealth.failed(game, 'catalog')
+    }
+    const message = sent.pop()
+    expect(GameHealthInputSchema.safeParse({ ...message, page_release: 'abcdef1' }).success).toBe(
+      true,
+    )
+    expect(message).toMatchObject({
+      event: state === 'resumed' ? 'game.ready' : 'game.failed',
+      download_wait: expected,
+    })
+  }
 })

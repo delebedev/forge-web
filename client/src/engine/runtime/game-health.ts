@@ -18,7 +18,7 @@ import { sessionStore } from '@shared/browser-storage'
 import { deviceId, deviceIdOrigin } from '@shared/device-id'
 import { browserEnvironment } from '@shared/observability/browser-environment'
 import type { BrowserEngineEvent } from '../worker/browser-match-source'
-import { deviceClass } from '../worker/browser-runtime'
+import { assetWaitState, deviceClass } from '../worker/browser-runtime'
 
 type Failed = Extract<GameHealthMessage, { event: 'game.failed' }>
 type Refusal = (typeof REFUSALS)[number]
@@ -152,6 +152,7 @@ export class GameHealth {
     at: number
     /** Unset until this page's engine is asked for a game; `starting` until its files are known. */
     engine?: EngineState | 'starting'
+    downloadWait?: 'slow' | 'no-data' | 'interrupted'
   } | null = null
   /** The failure an automatic retry is working on, with its gates: the retry may start without a stopped one. */
   private retry: { game: HealthGame; reason: FaultReason; gates: object } | null = null
@@ -187,10 +188,19 @@ export class GameHealth {
   /** What the page's engine tells while a game loads. */
   engineEvent({ event, data }: Pick<BrowserEngineEvent, 'event' | 'data'>): void {
     // A retry finds the files its first try downloaded.
-    if (!this.launch || this.launch.engine === 'downloaded') {
+    if (!this.launch) {
       return
     }
-    if (event === 'engine-created' || event === 'engine-recycled') {
+    if (event === 'asset-wait') {
+      const state = assetWaitState(data)
+      if (state === 'waiting') {
+        this.launch.downloadWait ??= 'slow'
+      } else if (state === 'no-data' || state === 'interrupted') {
+        this.launch.downloadWait = state
+      }
+    } else if (this.launch.engine === 'downloaded') {
+      return
+    } else if (event === 'engine-created' || event === 'engine-recycled') {
       this.launch.engine = 'starting'
     } else if (event === 'engine-files') {
       this.launch.engine = (data as { saved: boolean }).saved ? 'saved' : 'downloaded'
@@ -214,12 +224,13 @@ export class GameHealth {
     this.settleRetry(game, true)
     this.shown.add(game.statsId)
     if (this.launch && this.launch.game === game.statsId) {
-      const { at, engine } = this.launch
+      const { at, engine, downloadWait } = this.launch
       this.launch = null
       this.report(game, {
         event: 'game.ready',
         load_ms: bounded(performance.now() - at, MAX_HEALTH_MS),
         ...(engine && engine !== 'starting' && { engine }),
+        ...(downloadWait && { download_wait: 'slow' }),
         ...lastingDevice(),
       })
     }
@@ -317,6 +328,7 @@ export class GameHealth {
     gates?: object,
   ): void {
     const phase = this.launch?.game === game.statsId ? 'start' : 'play'
+    const downloadWait = phase === 'start' ? this.launch?.downloadWait : undefined
     const once = `${phase} ${game.statsId}`
     if (this.finished.has(game.statsId) || (saved && this.savedFailures.has(once))) {
       return
@@ -341,6 +353,7 @@ export class GameHealth {
       first_in_tab: firstInTab(reason, saved),
       ...(game.matchId ? { match_id: game.matchId } : {}),
       ...(reason === 'runtime' ? runtime : undefined),
+      ...(downloadWait && { download_wait: downloadWait }),
       // A refused start calls for no letter.
       ...(!REFUSALS.some((refusal) => refusal === reason) && lastingDevice()),
       ...gates,
