@@ -103,7 +103,7 @@ export function Replay({
         if (curated || recording) {
           const fallback = startAtEnd
             ? source.frames.length
-            : (nextTimeline.openingHand ?? openingFrame(source))
+            : Math.max(nextTimeline.openingHand ?? 1, openingFrame(source))
           const at = preview
             ? fallback
             : linkedFrame(location.hash, nextTimeline, source.frames.length, fallback)
@@ -205,7 +205,7 @@ export function Replay({
     setStarted(true)
     setSelectedChoice(null)
     if (source && atEnd) {
-      seek(timeline.openingHand ?? openingFrame(source))
+      seek(Math.max(timeline.openingHand ?? 1, openingFrame(source)))
     }
     source?.play()
   }
