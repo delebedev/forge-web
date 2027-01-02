@@ -5,9 +5,9 @@
 .bar, .headline, .footer { justify-content: space-between; }
 .bar { padding: 14px clamp(22px, 5vw, 96px); border-bottom: 1px solid var(--public-line); color: var(--public-muted); font-size: 14px; }
 .brand { font-weight: 600; font-size: 18px; color: var(--public-text); }
-.tableAction button, .bar button, .control { cursor: pointer; background: transparent; border: 0; font: inherit; color: inherit; padding: 0; }
+.tableAction button, .bar button { cursor: pointer; background: transparent; border: 0; font: inherit; color: inherit; padding: 0; }
 .bar a, .bar button { color: var(--public-text); text-decoration: none; }
-.tableAction button:hover, .bar a:hover, .bar button:hover, .control:hover { color: var(--public-accent); }
+.tableAction button:hover, .bar a:hover, .bar button:hover { color: var(--public-accent); }
 .panel { max-width: 1080px; margin: clamp(24px, 4vh, 48px) auto 0; padding: 0 32px; }
 .panel :is(h1, h2, p), .notice p, .after p { margin: 0; }
 .panel h1 { font: 600 clamp(28px, 3vw, 40px)/1.12 var(--public-display); letter-spacing: -.045em; overflow-wrap: anywhere; }
@@ -77,7 +77,6 @@
 .headline + .problem { margin-bottom: 20px; }
 .actions { flex-wrap: wrap; }
 .game { position: relative; width: 100%; height: 100dvh; overflow: hidden; }
-.control { font-size: 13px; color: var(--public-muted); }
 .after { display:flex; align-items:center; flex-wrap:wrap; gap:12px; }
 .notice { position: absolute; z-index: 150; top: 16px; left: 50%; display: flex; align-items: center; gap: 20px; width: max-content; max-width: min(640px, calc(100% - 40px)); padding: 12px 18px; border: 1px solid var(--public-error); border-radius: 7px; background: var(--public-surface); color: var(--public-text); font-size: 14px; translate: -50% 0; box-shadow: 0 8px 30px #0008; }
 .notice button { flex-shrink: 0; }

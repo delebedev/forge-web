@@ -172,7 +172,7 @@ export const Trigger: Story = {
     await expect(other).toHaveTextContent('Whenever a creature dies')
     await userEvent.click(within(other).getByRole('button', { name: 'Return to table' }))
     await expect(canvas.queryByRole('dialog')).not.toBeInTheDocument()
-    canvas.getByRole('button', { name: 'Board options' }).focus()
+    canvas.getByRole('button', { name: 'Game menu' }).focus()
   },
   args: { stage: 'trigger' },
 }

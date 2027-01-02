@@ -1,0 +1,32 @@
+.stopLists {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  overflow:auto;
+  height:var(--panel-content-height);
+  padding:18px 0;
+  box-sizing:border-box;
+  overscroll-behavior:contain;
+}
+.stopLists section {padding:0 calc(var(--inset) - 8px)}
+.stopLists section+section {border-left:1px solid var(--public-line)}
+.stopLists h3 {margin:0;padding:0 8px;font:600 14px/36px var(--public-body);color:var(--public-muted)}
+.stopLists button {border-top:1px solid #efeee814}
+.stopLists button[aria-pressed=true] span {color:var(--public-accent);font-size:19px;font-weight:600}
+.stopLists button[aria-pressed=false] {color:var(--public-muted)}
+.stopActions button {border-color:var(--public-line);font-size:14px;color:var(--public-accent)}
+.stopActions button:disabled {color:var(--public-muted)}
+@media(max-height:500px) {
+  .stopLists {padding:0}
+  .stopLists h3 {line-height:28px;font-size:13px}
+}
+@media(max-height:350px) {
+  .stopLists h3 {line-height:26px}
+}
+@media(max-width:600px) {
+  .stopLists {display:flex;flex-direction:column;height:auto;padding:4px 0}
+  .stopLists section {display:contents}
+  .stopLists section+section {border:0}
+  .stopLists h3,.stopLists button {padding-inline:var(--inset)}
+  .stopLists h3 {line-height:32px;font-size:13px}
+  .stopActions {order:1}
+}

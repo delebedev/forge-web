@@ -1,7 +1,7 @@
 import { HostingNote } from '@shared/ui/HostingNote'
 import { useState, type FormEvent } from 'react'
 import { browserHint } from '@engine/worker/browser-support'
-import { TableNameSchema, type TableFormat } from '@contract/table-wire'
+import { TableNameSchema, teamTable, type TableFormat } from '@contract/table-wire'
 import { Button } from '@shared/ui/Button'
 import { ConfirmDialog } from '@shared/ui/ConfirmDialog'
 import { PreviewLabel } from '@shared/ui/PreviewLabel'
@@ -16,6 +16,7 @@ import { OpenTableInvite } from './OpenTableInvite'
 const FORMATS: { value: TableFormat; name: string; people: string }[] = [
   { value: 'commander', name: 'Commander', people: 'Two to four players' },
   { value: 'commander-2hg', name: 'Two-Headed Giant', people: 'Commander · 2 vs 2' },
+  { value: 'commander-archenemy', name: 'Archenemy', people: 'Commander · 3 vs 1' },
   { value: 'constructed', name: 'Constructed', people: 'Two players' },
   { value: 'draft', name: 'Limited', people: 'Two to eight players' },
 ]
@@ -55,7 +56,11 @@ export function OpenTable({
 }) {
   const [format, setFormat] = useState<TableFormat>(() => {
     const requested = new URLSearchParams(window.location.search).get('format')
-    return requested === 'constructed' || requested === 'commander-2hg' ? requested : 'commander'
+    return requested === 'constructed' ||
+      requested === 'commander-2hg' ||
+      requested === 'commander-archenemy'
+      ? requested
+      : 'commander'
   })
   const [together, setTogether] = useState(true)
   const shared = format === 'draft' && together && pod
@@ -156,9 +161,7 @@ export function OpenTable({
                 }}
               />
               <span>
-                <strong>
-                  {value === 'commander-2hg' ? <PreviewLabel>{name}</PreviewLabel> : name}
-                </strong>
+                <strong>{teamTable(value) ? <PreviewLabel>{name}</PreviewLabel> : name}</strong>
                 <small>{people}</small>
               </span>
             </label>

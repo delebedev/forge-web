@@ -11,7 +11,7 @@ const meta = new Map<number, CardMeta>([
       name: 'Lost Mine of Phandelver',
       imageUrl: 'https://example.test/dungeon.jpg',
       abilities: {
-        146074: { text: 'Goblin Lair — Create a Goblin token.' },
+        146074: { text: 'Create a Goblin token. — A separate sentence.', roomName: 'Goblin Lair' },
       },
     },
   ],
@@ -66,4 +66,13 @@ test('ignores unrelated persistent rows and keeps progress with unavailable meta
     room: 'Room 444',
     completed: [],
   })
+})
+
+test('does not use a dash in older ability text as evidence of a room name', () => {
+  const older = new Map<number, CardMeta>([
+    [78769, { grpId: 78769, abilities: { 146074: { text: 'Draw a card. — Then discard it.' } } }],
+  ])
+  expect(dungeonViews([status(78769, 146074)], older).get(1)?.room).toBe(
+    'Draw a card. — Then discard it.',
+  )
 })

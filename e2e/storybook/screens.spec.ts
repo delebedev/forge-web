@@ -6,6 +6,25 @@ import { observeStory, render } from './render'
 test.beforeEach(observeStory)
 test.use({ actionTimeout: 10_000 })
 
+test('starting and stopping a recap switches between the recorded and live turns', async ({
+  page,
+}) => {
+  await page.clock.install()
+  await render(page, 'motion--recap-across-turns')
+  // Let the story mount normally, then hold the recorded position until Stop.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000))
+  const status = page.getByRole('status', { name: 'Match status' })
+  const phases = page.getByRole('navigation', { name: 'Turn phases' })
+  await page.getByRole('button', { name: 'Replay resolution' }).press('Enter')
+  await expect(status).toContainText('Replay · Turn 4')
+  await expect(status).toContainText('Opponent’s turn')
+  await expect(phases.getByText('Main 2')).toHaveAttribute('aria-current', 'step')
+  await page.getByRole('button', { name: 'Stop replay' }).press('Enter')
+  await expect(status).toContainText('Turn 5')
+  await expect(status).not.toContainText('Replay')
+  await expect(phases.getByText('Main 1')).toHaveAttribute('aria-current', 'step')
+})
+
 test.describe('Play on a phone', () => {
   test.use(deviceContext(deviceProfiles.iphone))
 
@@ -60,6 +79,22 @@ test.describe('Play on a phone', () => {
     await expect(advisory).toBeInViewport({ ratio: 1 })
     await expect(start).toBeInViewport({ ratio: 1 })
     await expect(friend).toBeInViewport({ ratio: 1 })
+
+    const archenemy = matchup.getByRole('button', { name: /Archenemy.*3 vs 1/ })
+    await archenemy.tap()
+    await expect(archenemy).toHaveAttribute('aria-pressed', 'true')
+    await expect(matchup.getByRole('group', { name: 'Teammate 1' })).toBeInViewport({ ratio: 1 })
+    await expect(matchup.getByRole('group', { name: 'Teammate 2' })).toBeInViewport({ ratio: 1 })
+    const boss = matchup.getByRole('group', { name: 'Archenemy' })
+    await expect(boss).toBeInViewport({ ratio: 1 })
+    await boss.getByRole('button', { name: 'Change: Archenemy' }).tap()
+    await expect(page.getByRole('region', { name: 'Choose a deck: Archenemy' })).toBeVisible()
+    await boss.getByRole('button', { name: 'Cancel: Archenemy' }).tap()
+    const invite = matchup.getByRole('link', { name: 'Invite friends' })
+    await expect(invite).toHaveAttribute('href', '/play/friends?format=commander-archenemy')
+    await expect(invite).toBeInViewport({ ratio: 1 })
+    await expect(start).toBeInViewport({ ratio: 1 })
+    await expect(start).toBeEnabled()
   })
 
   test('a portrait phone can import from the empty deck list', async ({ page }) => {
@@ -982,7 +1017,7 @@ test.describe('Storybook iPad profile', () => {
     await expect(table).toHaveAttribute('data-installed', 'true')
     await expect(status).toHaveCSS('height', `${chrome.status}px`)
     await expect(status).toHaveCSS('backdrop-filter', 'blur(8px)')
-    const options = page.getByRole('button', { name: 'Board options' })
+    const options = page.getByRole('button', { name: 'Game menu' })
     expect((await options.boundingBox())!.y).toBeGreaterThanOrEqual(
       profile.heightOffset + insets.top,
     )

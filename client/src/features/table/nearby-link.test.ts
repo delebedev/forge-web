@@ -1,20 +1,32 @@
 import { afterEach, beforeEach, expect, jest, mock, spyOn, test } from 'bun:test'
 import { GameHealthInputSchema } from '@contract/game-health'
+import {
+  ActionType,
+  ClientMessageType,
+  ClientToMatchServiceMessageType,
+} from '@engine/generated/gre'
 import { gameHealth } from '@engine/runtime/game-health'
+import { GameAnalytics } from '@engine/runtime/gre-game-analytics'
+import { greStore } from '@engine/runtime/gre-store'
+import { availableActions, fullGameState } from '@engine/testing/gre-test-frames'
+import { decodeMessage } from '@engine/wire/gre-proto'
 import { forwardPacket, readForwardPacket } from '@contract/forward-wire'
-import { TABLE_CLOSE, type TableEvent } from '@contract/table-wire'
+import { TABLE_CLOSE, type TableEvent, type TableState } from '@contract/table-wire'
+import { GuestAnswers } from './guest-answers'
 import { TableRoom } from './table-room'
 import { triesEvery } from './relay-return'
 import { NearbyPair, type PairAttempt, type PairProgress } from './nearby-pair'
 import { makeCode, readCode, CodeReader } from './nearby-code'
-import { OwnedLink } from './owned-link'
+import { OwnedLink, createOwnedTable } from './owned-link'
 import { confirmSeat, createHost, guestTicket, loadHost } from './owned-save'
 import { lobbyBytes } from './owned-lobby'
 import { NearbyLink } from './nearby-link'
 import { scanNearbyInvite } from './nearby-invite'
+import { readTablePacket, tablePacketBytes } from './table-packet'
 
 class Socket {
   static readonly OPEN = 1
+  static readonly CLOSING = 2
   static last: Socket
   readyState = 1
   sent: Uint8Array[] = []
@@ -81,6 +93,7 @@ const platform = [
   'location',
   'localStorage',
   'navigator',
+  'window',
 ] as const
 let previous: (PropertyDescriptor | undefined)[]
 const links: NearbyLink[] = []
@@ -102,9 +115,11 @@ const told = (): object[] =>
     GameHealthInputSchema.parse({ ...message, page_release: 'abcdef1' }),
   )
 let sent: ReturnType<typeof spyOn<typeof gameHealth, 'send'>>
+const tracked = mock<NonNullable<Window['umami']>['track']>(() => {})
 
 beforeEach(() => {
   sent = spyOn(gameHealth, 'send').mockImplementation(() => {})
+  tracked.mockClear()
   jest.useFakeTimers()
   Peer.peers = []
   const values = {
@@ -119,11 +134,25 @@ beforeEach(() => {
     WebSocket: Socket,
     document: new EventTarget(),
     location: new URL('https://forge.test'),
+    window: { umami: { track: tracked } },
   }
   previous = platform.map((key) => Object.getOwnPropertyDescriptor(globalThis, key))
   for (const key of platform) {
     Object.defineProperty(globalThis, key, { configurable: true, value: values[key] })
   }
+})
+
+test('only a newly created table counts, even when tracking fails', async () => {
+  tracked.mockImplementationOnce(() => {
+    throw new Error('Tracker unavailable')
+  })
+  const result = await createOwnedTable('constructed', 'Ann')
+  if ('problem' in result) {
+    throw new Error(`Could not create a table: ${result.problem}`)
+  }
+  expect(loadHost()?.code).toBe(result.code)
+  expect(await createOwnedTable('constructed', 'Ann')).toEqual({ ...result, problem: 'busy' })
+  expect(tracked.mock.calls).toEqual([['table-created', { kind: 'table' }]])
 })
 
 afterEach(() => {
@@ -222,6 +251,26 @@ test('an interrupted switch reconnects without resending a queued action', async
   expect(Socket.last).not.toBe(guest.socket)
   Socket.last.event({ type: 'ready' })
   expect(Socket.last.sent).toHaveLength(0)
+})
+
+test('a direct guest gives a sleeping peer time to deliver its receipt', async () => {
+  const connection = await connecting()
+  switchBoth(connection)
+  const { guest } = connection
+  expect(guest.link.direct).toBe(true)
+  const rejoin = mock(() => guest.link.rejoin())
+  const answers = new GuestAnswers(
+    rejoin,
+    () => {},
+    () => guest.link.answerGraceMs,
+  )
+
+  answers.send(true, 1, () => guest.link.send(0, Uint8Array.of(1, 42)))
+  jest.advanceTimersByTime(9_000)
+  expect(guest.link.direct).toBe(true)
+  answers.received(1)
+  jest.advanceTimersByTime(25_000)
+  expect(rejoin).not.toHaveBeenCalled()
 })
 
 test('an early acknowledgement cannot reorder packets and a new socket cannot inherit a direct seat', async () => {
@@ -618,6 +667,7 @@ async function scanOwnedInvite() {
   }
   return {
     code,
+    guest,
     socket,
     hostEvent,
     guestEvent,
@@ -658,6 +708,7 @@ test('a fresh nearby scan seats a guest and confirms their ticket without the re
     }),
   })
   expect(await asGuest(() => guestTicket(code, 1))).toEqual({ ...ticket, confirmed: true })
+  expect(pair.guest.guestEntry).toBe('nearby')
   expect(pair.connected).toHaveBeenCalledTimes(1)
   const scan = { event: 'nearby.pair', purpose: 'join', scanned: true, result: 'connected' }
   const seated = { event: 'nearby.seat', purpose: 'join', result: 'seated', in_game: false }
@@ -666,6 +717,7 @@ test('a fresh nearby scan seats a guest and confirms their ticket without the re
     { ...scan, role: 'guest' },
     { ...seated, route: 'direct' },
   ])
+  expect(tracked.mock.calls).toEqual([['guest-joined', { kind: 'table' }]])
   expect(Socket.last).toBe(socket)
   expect(socket.sent).toBeEmpty()
 })
@@ -687,6 +739,7 @@ test('a fresh nearby scan fails if the last seat fills before the channel opens'
   expect(guestEvent).not.toHaveBeenCalled()
   expect(hostEvent).toHaveBeenCalledTimes(notices)
   expect(loadHost()?.lobby.seats).toEqual(seats)
+  expect(tracked).not.toHaveBeenCalled()
 })
 
 async function guestRoom() {
@@ -698,7 +751,7 @@ async function guestRoom() {
   return room
 }
 
-function hostSays(stage: string) {
+function hostSays(stage: string, last: TableState['last'] = null) {
   const seat = { kind: 'person', deck: null, ready: false, connected: true, link: 1, left: false }
   const empty = { ...seat, kind: 'closed', name: null, host: false, player: null }
   Socket.last.event({ type: 'ready' })
@@ -707,7 +760,7 @@ function hostSays(stage: string) {
     lobbyBytes({
       format: 'constructed',
       stage,
-      game: stage === 'lobby' ? 0 : 1,
+      game: stage === 'lobby' ? (last?.game ?? 0) : 1,
       you: 2,
       seats: [
         { ...seat, seat: 1, name: 'Ann', host: true, player: 1 },
@@ -715,11 +768,232 @@ function hostSays(stage: string) {
         { ...empty, seat: 3 },
         { ...empty, seat: 4 },
       ],
-      last: null,
+      last,
       nearby: true,
     }),
   )
 }
+
+const tablePlay = (receipts = true) =>
+  tablePacketBytes(2, {
+    kind: 'play',
+    game: 1,
+    player: 2,
+    format: 'constructed',
+    matchId: 'match',
+    ...(receipts && { receipts: true }),
+  })
+
+function offerPass(id: number) {
+  greStore['applyBatch']({
+    byteLength: 0,
+    messages: [
+      fullGameState(id, { turnInfo: { priorityPlayer: 2, decisionPlayer: 2 } }),
+      availableActions(id, id, [{ actionType: ActionType.Pass }]),
+    ],
+  })
+}
+
+function guestFrames(socket: Socket) {
+  return socket.sent.flatMap((value) => {
+    if (typeof value === 'string') {
+      return []
+    }
+    const { data } = readForwardPacket(value)
+    if (data[0] === 0) {
+      return []
+    }
+    const { packet } = readTablePacket(data.slice().buffer)
+    return packet.kind === 'frame' ? [packet] : []
+  })
+}
+
+const guestAnswers = (socket: Socket) =>
+  guestFrames(socket).flatMap(({ answer }) => (answer === undefined ? [] : [answer]))
+
+async function passReplies(socket: Socket) {
+  const ids: number[] = []
+  for (const { bytes } of guestFrames(socket)) {
+    const wrapper = await decodeMessage('ClientToMatchServiceMessage', bytes)
+    if (
+      wrapper.clientToMatchServiceMessageType ===
+        ClientToMatchServiceMessageType.ClientToGremessage &&
+      wrapper.payload
+    ) {
+      const reply = await decodeMessage('ClientToGREMessage', wrapper.payload)
+      if (reply.type === ClientMessageType.PerformActionResp && reply.respId !== undefined) {
+        ids.push(reply.respId)
+      }
+    }
+  }
+  return ids
+}
+
+test('a returning guest is not left waiting for a reply to a send the socket refused', async () => {
+  const room = await guestRoom()
+  const play = tablePlay()
+  const response = spyOn(GameAnalytics.prototype, 'responseSent')
+  try {
+    hostSays('playing')
+    Socket.last.packet(0, play)
+    Socket.last.onclose({ code: 1013 })
+    jest.advanceTimersByTime(300)
+    hostSays('playing')
+    const socket = Socket.last
+    socket.packet(0, play)
+    expect(room.snapshot()).toMatchObject({ screen: 'game', link: 'open', rejoining: false })
+
+    offerPass(1)
+    expect(greStore.matchExitState().waitingOn).toBe('player')
+    expect(greStore.canPass).toBe(true)
+
+    // A click can reach the store before the socket's close callback reaches the room.
+    socket.readyState = Socket.CLOSING
+    const sent = socket.sent.length
+    await greStore.passPriority()
+    expect(socket.sent).toHaveLength(sent)
+    expect({ responses: response.mock.calls.length, canPass: greStore.canPass }).toEqual({
+      responses: 0,
+      canPass: true,
+    })
+  } finally {
+    response.mockRestore()
+    room.dispose()
+  }
+})
+
+test('a missing receipt rejoins once and accepts a fresh decision without resending the answer', async () => {
+  const room = await guestRoom()
+  try {
+    hostSays('playing')
+    const first = Socket.last
+    first.packet(0, tablePlay())
+    offerPass(1)
+    await greStore.passPriority()
+    expect(guestAnswers(first)).toEqual([1])
+    const oldBoard = room.snapshot().gameKey
+    greStore['applyBatch']({ byteLength: 0, messages: [fullGameState(2, {})] })
+
+    jest.advanceTimersByTime(5_000)
+    const second = Socket.last
+    expect(second).not.toBe(first)
+    expect(room.snapshot()).toMatchObject({ link: 'retrying', rejoining: true })
+    hostSays('playing') // Relay reachable, but the host has not yet dealt the guest back in.
+    jest.advanceTimersByTime(20_000)
+    expect(Socket.last).toBe(second)
+    expect(room.snapshot().rejoining).toBe(true)
+    expect(guestAnswers(second)).toEqual([])
+    expect(await passReplies(second)).toEqual([])
+    expect(guestAnswers(first)).toEqual([1])
+
+    // The host may already have applied answer 1. Only its new projection can offer action 2.
+    second.packet(0, tablePlay())
+    expect(room.snapshot().rejoining).toBe(false)
+    expect(room.snapshot().gameKey).not.toBe(oldBoard)
+    offerPass(2)
+    expect(greStore.canPass).toBe(true)
+    await greStore.passPriority()
+    expect(guestAnswers(second)).toEqual([2])
+    first.packet(0, tablePacketBytes(2, { kind: 'receipt', game: 1, answer: 1 }))
+    second.packet(0, tablePacketBytes(2, { kind: 'receipt', game: 1, answer: 1 }))
+    jest.advanceTimersByTime(5_000)
+    expect(Socket.last).not.toBe(second)
+    expect(guestAnswers(second)).toEqual([2])
+    expect(await passReplies(first)).toEqual([1])
+    expect(await passReplies(second)).toEqual([2])
+  } finally {
+    room.dispose()
+  }
+})
+
+test('an advanced decision or final table result makes a missing receipt harmless', async () => {
+  const room = await guestRoom()
+  try {
+    hostSays('playing')
+    const socket = Socket.last
+    socket.packet(0, tablePlay())
+    offerPass(1)
+    await greStore.passPriority()
+    offerPass(2)
+    jest.advanceTimersByTime(5_000)
+    expect(Socket.last).toBe(socket)
+    expect(greStore.canPass).toBe(true)
+    await greStore.passPriority()
+    jest.advanceTimersByTime(1_000)
+    hostSays('lobby', { how: 'draw', game: 1 })
+    jest.advanceTimersByTime(4_000)
+    expect(Socket.last).toBe(socket)
+    expect(room.snapshot().screen).toBe('game') // Keep the normal window for terminal frames.
+    expect(await passReplies(socket)).toEqual([1, 2])
+  } finally {
+    room.dispose()
+  }
+})
+
+for (const receipts of [true, false]) {
+  test(`a slow engine does not rejoin with ${receipts ? 'a host receipt' : 'an older host'}`, async () => {
+    const room = await guestRoom()
+    try {
+      hostSays('playing')
+      const socket = Socket.last
+      socket.packet(0, tablePlay(receipts))
+      offerPass(1)
+      const sent = socket.sent.length
+      await greStore.passPriority()
+      expect(socket.sent.length).toBeGreaterThan(sent)
+      expect(guestAnswers(socket)).toEqual(receipts ? [1] : [])
+      if (receipts) {
+        socket.packet(0, tablePacketBytes(2, { kind: 'receipt', game: 1, answer: 1 }))
+      }
+      jest.advanceTimersByTime(20_000)
+      expect(Socket.last).toBe(socket)
+      expect(room.snapshot().rejoining).toBe(false)
+      expect(greStore.canPass).toBe(false) // A receipt is not an engine decision.
+    } finally {
+      room.dispose()
+    }
+  })
+}
+
+test('a host return cancels the old answer deadline; a hidden guest gets a fresh receipt window', async () => {
+  const room = await guestRoom()
+  let visibility: DocumentVisibilityState = 'visible'
+  Object.defineProperty(document, 'visibilityState', { get: () => visibility })
+  const show = (state: DocumentVisibilityState) => {
+    visibility = state
+    document.dispatchEvent(new Event('visibilitychange'))
+  }
+  try {
+    hostSays('playing')
+    const first = Socket.last
+    first.packet(0, tablePlay())
+    offerPass(1)
+    await greStore.passPriority()
+    jest.advanceTimersByTime(3_000)
+    first.onclose({ code: 1013 })
+    jest.advanceTimersByTime(300)
+    hostSays('playing')
+    const second = Socket.last
+    second.packet(0, tablePlay())
+    jest.advanceTimersByTime(2_000)
+    expect(Socket.last).toBe(second)
+    offerPass(2)
+    await greStore.passPriority()
+
+    show('hidden')
+    jest.advanceTimersByTime(20_000)
+    expect(Socket.last).toBe(second)
+    show('visible')
+    second.event({ type: 'pong' })
+    second.packet(0, tablePacketBytes(2, { kind: 'receipt', game: 1, answer: 2 }))
+    jest.advanceTimersByTime(6_000)
+    expect(Socket.last).toBe(second)
+    expect(guestAnswers(first)).toEqual([1])
+    expect(guestAnswers(second)).toEqual([2])
+  } finally {
+    room.dispose()
+  }
+})
 
 test('a guest tells of each wait for a seat, each try for a direct route and the route of a game', async () => {
   const room = await guestRoom()
@@ -748,6 +1022,15 @@ test('a guest tells of each wait for a seat, each try for a direct route and the
     { event: 'game.failed', reason: 'connection', route: 'forwarded' },
     { ...again, result: 'left' },
   ])
+  expect(tracked.mock.calls).toEqual([['guest-joined', { kind: 'table' }]])
+})
+
+test('restoring a saved guest seat does not count a join', async () => {
+  confirmSeat(scope.table, 1, await guestTicket(scope.table, 1))
+  await guestRoom()
+  hostSays('lobby')
+  expect(told()).toMatchObject([{ purpose: 'return', result: 'seated' }])
+  expect(tracked).not.toHaveBeenCalled()
 })
 
 test('leaving during a try for a direct route ends the try', async () => {
@@ -782,6 +1065,7 @@ test('a guest tells why a new seat or a saved seat was refused', async () => {
     { event: 'nearby.seat', purpose: 'join', result: 'failed', reason: 'full' },
     { event: 'nearby.seat', purpose: 'return', result: 'failed', reason: 'removed' },
   ])
+  expect(tracked).not.toHaveBeenCalled()
 })
 
 test('a guest tells why reconnecting to a seat failed', async () => {

@@ -106,10 +106,13 @@ the page reloads onto the live release and a page from before the flag shows the
 - The page posts `{ type, id, ...args }`. Commands queue in order, with a
   `command-start` when each starts and a `reply` with its result or error.
   `heartbeat` and `failure-diagnostic` bypass the queue.
-- Once the catalog is ready, `metadata` can also bypass a running command.
-  This lets the page name newly visible cards while the AI is still working.
-  If the lookup outlasts that command, it gets `command-start` then and the
-  next command waits for it. A lookup on an idle queue runs in order.
+- Once the catalog is ready, `metadata` has its own lane. It posts `metadata-start`
+  when a lookup actually begins. A held lookup does not delay the next gameplay
+  command. `metadata-cancel` removes an expired lookup that has not started; a
+  running lookup may answer later, and the page ignores its reply. The worker
+  advertises this lane on `worker-online`. An actual Wasm trap still stops the match.
+  The board retries unavailable details after short waits. If none of those tries
+  answers, another game update can ask again.
 - `start` posts `started` on launch or replies with `deckRejected` when
   the deck fails validation. Match traffic arrives as `frame` messages
   carrying `{ matchId, seat, payload }`, with the payload transferred from

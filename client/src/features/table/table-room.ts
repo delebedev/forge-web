@@ -12,7 +12,14 @@ import type { TablePeople } from '@features/match/people'
 import { savedGuest } from './owned-save'
 import { OwnedLink, createOwnedTable, cameraPairingSupported } from './owned-link'
 import { localStore } from '@shared/browser-storage'
-import type { CreateTableFn, TableEnd, TableLinkEnd, TableSession, TableView } from './session'
+import {
+  peopleAt,
+  type CreateTableFn,
+  type TableEnd,
+  type TableLinkEnd,
+  type TableSession,
+  type TableView,
+} from './session'
 import { featureGates } from '@shared/release/feature-gates'
 import { markPlayed } from '@shared/home'
 import { TableGuest } from './table-guest'
@@ -53,6 +60,7 @@ export class TableRoom implements TableSession {
   private reported = 0
   /** The host's connection as a guest last saw it; 0 while the host is away. */
   private hostLink = 0
+  private freshGuestGame?: number
   /** What the relay must know about the game, repeated when it may have been lost with a connection. */
   private news?: Extract<TableCommand, { type: 'started' | 'failed' | 'finished' }>
   private stopWatching?: () => void
@@ -80,7 +88,12 @@ export class TableRoom implements TableSession {
       this.pageNote.changed,
       (downloadWaiting) => this.update({ downloadWaiting }),
     )
-    this.guest = new TableGuest(send)
+    this.guest = new TableGuest(
+      send,
+      () => this.link.rejoin(),
+      (issue, waitMs) => this.pageNote.answerIssue(issue, waitMs),
+      () => (this.link instanceof OwnedLink ? this.link.answerGraceMs : 0),
+    )
     // A result the relay has not heard still belongs to the game it ended.
     this.link = new Link(
       code,
@@ -90,6 +103,7 @@ export class TableRoom implements TableSession {
         event: (event) => this.hear(event),
         packet: (seat, packet) => this.receive(seat, packet),
         forwarding: (available) => this.update({ forwardingUnavailable: !available }),
+        handover: this.pageNote.handover,
         nearby: (nearby) => this.update({ nearby }),
         retrying: (hostUnavailable) => this.retrying(hostUnavailable),
         over: (reason) => {
@@ -181,15 +195,22 @@ export class TableRoom implements TableSession {
     if (hostLink !== this.hostLink) {
       this.hostLink = hostLink
       this.guest.unanswered()
+      this.pageNote.interrupted()
       rejoining = this.guest.game !== 0
     }
     if (link === 'retrying') {
       this.repeatNews(table)
     }
     if (table.stage === 'lobby') {
+      if (table.last?.game === this.guest.game) {
+        this.guest.holdAnswers()
+      }
       this.countLast(table)
     } else if (mine?.player && !mine.left) {
       const starts = table.stage === 'starting' || this.view.table !== null
+      if (!starts && !mine.host) {
+        this.freshGuestGame = table.game
+      }
       this.health.open(table.game, table.format, starts, sizeOf(table))
     }
     this.update({
@@ -290,11 +311,16 @@ export class TableRoom implements TableSession {
     if (!deal.resume) {
       this.health.stored(matchId)
     }
-    const outcome = await this.host.start(deal, matchId, this.health.attemptId)
+    const restore = deal.resume
+      ? this.pageNote.beginRestore(deal.format, this.view.table)
+      : undefined
+    const outcome = await this.host.start(deal, matchId, this.health.attemptId, restore)
     if (outcome === 'stale') {
+      restore?.finish('unfinished', 'stopped')
       return
     }
     if (outcome !== 'started') {
+      restore?.finish('failed', restore.progress.failure)
       this.health.failed(outcome.reason, outcome.runtime)
       if (deal.resume) {
         // An interrupted restore must not end the saved game for everyone.
@@ -304,6 +330,7 @@ export class TableRoom implements TableSession {
       this.report({ type: 'failed', game, player: outcome.player ?? null })
       return
     }
+    restore?.finish('resumed')
     if (deal.resume && this.host.matchId) {
       this.health.stored(this.host.matchId)
     }
@@ -312,6 +339,7 @@ export class TableRoom implements TableSession {
         matchId: this.host.matchId ?? matchId,
         format: deal.format,
         tableRole: 'host',
+        play: 'friends',
         seat: 1,
         tableSize: deal.players.length,
         engineBuild: this.host.engineBuild,
@@ -349,8 +377,11 @@ export class TableRoom implements TableSession {
         matchId: packet.matchId,
         format: packet.format,
         tableRole: 'guest',
+        play: this.link instanceof OwnedLink ? this.link.guestEntry : 'friends',
         seat: packet.player,
         tableSize: sizeOf(this.view.table)?.seats,
+        hostRestoreRef: packet.hostRestoreRef,
+        freshGuestReturn: this.freshGuestGame === packet.game,
       })
       this.enterGame(packet.game)
     } else {
@@ -361,6 +392,7 @@ export class TableRoom implements TableSession {
   /** The host's own board says when the game is over, and who won. */
   private watchGame(): void {
     if (greStore.gameOver || (this.guest.game && greStore.viewerOut)) {
+      this.guest.holdAnswers()
       this.pageNote.stop()
     }
     const { game } = this.host
@@ -499,6 +531,7 @@ export class TableRoom implements TableSession {
   }
 
   private disconnect(pagehide = false): void {
+    this.guest.unanswered()
     this.pageNote.stop(pagehide ? 'pagehide' : undefined)
     clearTimeout(this.finalBoard)
     this.stopWatching?.()
@@ -511,21 +544,5 @@ export class TableRoom implements TableSession {
     this.disconnect(pagehide)
     this.host.dispose()
     this.guest.reset()
-  }
-}
-
-function peopleAt({ game, seats }: TableState, previous: TableView): TablePeople {
-  const players = seats.flatMap((seat) =>
-    seat.player === null ? [] : [{ ...seat, id: seat.player }],
-  )
-  const numbers = (which: (seat: TableSeat) => boolean) =>
-    new Set(players.filter(which).map(({ id }) => id))
-  return {
-    names:
-      previous.table?.game === game && previous.people.names.size
-        ? previous.people.names
-        : new Map(players.map(({ id, name }) => [id, name ?? `Player ${id}`])),
-    computers: numbers(({ kind }) => kind === 'computer'),
-    away: numbers(({ kind, connected, left }) => kind === 'person' && !connected && !left),
   }
 }

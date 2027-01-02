@@ -1,5 +1,5 @@
 import { artworkFrom, type CardArtwork } from '@shared/cards/card-artwork'
-import { dungeonRoomName } from './gre-candidates'
+import { dungeonRoomLabel } from './gre-candidates'
 import { annotationDetail, annotationHasType } from './gre-records'
 import { AnnotationType, type AnnotationInfo } from '../generated/gre'
 import type { CardMeta, CardView } from './gre-view-types'
@@ -59,7 +59,7 @@ export function dungeonViews(
       name: dungeonId > 0 ? (cardMeta.get(dungeonId)?.name ?? `Dungeon ${dungeonId}`) : null,
       artwork: dungeonId > 0 ? artworkFrom(cardMeta.get(dungeonId)) : undefined,
       rulesText: dungeonId > 0 ? (cardMeta.get(dungeonId)?.rulesText ?? null) : null,
-      room: roomId > 0 ? (dungeonRoomName(roomId, cardMeta) ?? `Room ${roomId}`) : null,
+      room: roomId > 0 ? (dungeonRoomLabel(roomId, cardMeta) ?? `Room ${roomId}`) : null,
       completed: completedIds.map((id) => cardMeta.get(id)?.name ?? `Dungeon ${id}`),
     })
   }

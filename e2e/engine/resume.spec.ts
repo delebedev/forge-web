@@ -1,8 +1,42 @@
-import { expect, test, type Page, type Route } from '@playwright/test'
+import { expect, test, type Page, type Route, type Worker } from '@playwright/test'
 import { hideCardArt } from '../support/card-art'
 import { engineBuild, serveReplacedEngine } from '../support/engine-release'
 import { horizon, pinSeed, playOne, startGame, state } from '../support/engine-match'
+import { ENGINE_WORKER } from '../support/engine-worker'
 import { signIn } from '../support/sign-in'
+
+/** Use the real catalog while a real gameplay send is outstanding, then let the usual restore run. */
+async function lookupDuringPlay(worker: Worker, grpId: number) {
+  await worker.evaluate((grpId) => {
+    const lookup = { type: 'metadata', id: -1, ids: [grpId] }
+    const proof = { overlapping: false, playAnswered: false, name: null as string | null }
+    Object.assign(self, { catalogProof: proof })
+    const post = self.postMessage.bind(self)
+    let send: number | undefined
+    const trace = (...args: Parameters<typeof self.postMessage>) => {
+      const [{ event, data }] = args
+      post(...args)
+      if (event === 'command-start' && data.type === 'send' && send === undefined) {
+        send = data.id
+        queueMicrotask(() => {
+          self.dispatchEvent(new MessageEvent('message', { data: lookup }))
+        })
+      } else if (event === 'metadata-start' && data.id === lookup.id) {
+        proof.overlapping = send !== undefined && !proof.playAnswered
+      } else if (event === 'reply') {
+        if (data.id === send) {
+          proof.playAnswered = true
+        } else if (data.id === lookup.id) {
+          proof.name = data.result?.[grpId]?.name ?? ''
+        }
+        if (proof.playAnswered && proof.name !== null) {
+          Object.assign(self, { postMessage: post })
+        }
+      }
+    }
+    Object.assign(self, { postMessage: trace })
+  }, grpId)
+}
 
 /** `anotherPage` leaves the board as a page of another release would have projected it. */
 function savedJournal(page: Page, change?: 'incompatible' | 'anotherPage') {
@@ -85,8 +119,23 @@ test('a reloaded match page resumes the match (constructed turn 2)', async ({ pa
   }
   expect(current.turn).toBeGreaterThanOrEqual(2)
   expect(current.gameOver).toBe(false)
-  await playOne(page)
+  const worker = page.workers().find((candidate) => ENGINE_WORKER.test(candidate.url()))!
+  const handIds = [...new Set(current.hand.flatMap(({ grpId }) => (grpId ? [grpId] : [])))].slice(
+    0,
+    2,
+  )
+  expect(handIds).toHaveLength(2)
+  for (const grpId of handIds) {
+    await lookupDuringPlay(worker, grpId)
+    await playOne(page)
+    await expect
+      .poll(() =>
+        worker.evaluate(() => (self as unknown as { catalogProof: unknown }).catalogProof),
+      )
+      .toEqual({ overlapping: true, playAnswered: true, name: expect.stringMatching(/\S/) })
+  }
   const before = await state(page)
+  expect(before.horizon?.promptKey).not.toBe(current.horizon?.promptKey)
   expect(before.matchId).toBeTruthy()
   const url = page.url()
 

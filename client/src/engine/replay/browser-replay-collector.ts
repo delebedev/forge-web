@@ -174,6 +174,7 @@ export class BrowserReplayCollector {
         matchId: this.config.matchId,
         gameType: this.config.gameType,
         ...(this.config.twoHeadedGiant && { twoHeadedGiant: true }),
+        ...(this.config.archenemy && { archenemy: true }),
         seed: this.config.seed,
         seat1Deck: this.config.seat1Deck,
         seat2Deck: this.config.seat2Deck,

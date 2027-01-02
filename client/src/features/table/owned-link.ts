@@ -9,6 +9,7 @@ import {
 } from '@contract/table-wire'
 import { z } from 'zod'
 import { nearbyHealth, type GuestRoute } from '@engine/runtime/game-health'
+import { trackGuestJoined, trackTableCreated } from '@shared/observability/invite-analytics'
 import type { NearbyChannel } from './nearby-channel'
 import { offerNearbyInvite, type StartInvite } from './nearby-invite'
 import { NearbyPair, type StartPair } from './nearby-pair'
@@ -55,7 +56,11 @@ export const createOwnedTable: CreateTableFn = async (format, name) => {
       return { problem: 'unavailable' }
     }
     const settings = CreateTableSchema.parse({ format, name })
-    return await createHost(await newForwardIdentity(), settings)
+    const result = await createHost(await newForwardIdentity(), settings)
+    if (!('problem' in result)) {
+      trackTableCreated('table')
+    }
+    return result
   } catch {
     return { problem: 'unavailable' }
   }
@@ -97,6 +102,7 @@ export class OwnedLink {
   private upgrading?: number
   private release?: () => void
   private clearing?: Promise<void>
+  guestEntry: 'friends' | 'nearby' | 'unknown' = 'unknown'
 
   constructor(
     code: string,
@@ -140,6 +146,7 @@ export class OwnedLink {
       this.close()
       return false
     }
+    this.guestEntry = 'nearby'
     return true
   }
 
@@ -203,6 +210,7 @@ export class OwnedLink {
         this.release = resolve
       })
       const link = new NearbyLink(this.code, saved.secret, {
+        handover: this.on.handover,
         nearby: this.on.nearby,
         canAnswer: (peer): boolean => host.canConnect(peer),
         ready: () => this.on.forwarding?.(true),
@@ -241,6 +249,7 @@ export class OwnedLink {
     if (generation !== this.generation) {
       return
     }
+    this.guestEntry = ticket.confirmed ? 'unknown' : 'friends'
     this.guestLink(ticket).open()
   }
 
@@ -251,6 +260,7 @@ export class OwnedLink {
       at: this.waiting?.at ?? Date.now(),
     }
     const link = new NearbyLink(this.code, undefined, {
+      handover: this.on.handover,
       nearby: (status) => {
         this.upgrade(status?.state)
         this.on.nearby?.(status)
@@ -304,6 +314,9 @@ export class OwnedLink {
     if (this.waiting) {
       const { at, ...seat } = this.waiting
       this.waiting = undefined
+      if (seat.purpose === 'join' && outcome.result === 'seated') {
+        trackGuestJoined()
+      }
       nearbyHealth({ event: 'nearby.seat', ...seat, ...outcome }, at)
     }
   }
@@ -362,12 +375,18 @@ export class OwnedLink {
     }
   }
 
-  send(seat: number, packet: TablePacket) {
-    if (this.host) {
-      this.host.send(seat, packet)
-    } else {
-      this.link?.send(FORWARD_HOST, tablePacketBytes(HOST_SEAT, packet))
-    }
+  send(seat: number, packet: TablePacket): boolean {
+    return this.host
+      ? this.host.send(seat, packet)
+      : (this.link?.send(FORWARD_HOST, tablePacketBytes(HOST_SEAT, packet)) ?? false)
+  }
+
+  rejoin() {
+    this.link?.rejoin()
+  }
+
+  get answerGraceMs() {
+    return this.link?.answerGraceMs ?? 0
   }
 
   private end(reason: TableLinkEnd) {

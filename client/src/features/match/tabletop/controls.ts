@@ -258,7 +258,7 @@ export function drawControls(
         alternative('Cancel')
       }
       display(
-        scene.paymentHint || scene.selectionHeading || 'Choose cards',
+        scene.selectionHeading || 'Choose cards',
         [scene.source, scene.message].filter(Boolean).join(' · '),
         (!scene.selected.length && scene.declineSelection) ||
           scene.selectionOutcome ||

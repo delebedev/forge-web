@@ -2,7 +2,7 @@ import { fullControlOf } from '@engine/priority/priority-policy'
 import { TriggerOrder } from './trigger-order'
 import { AnnotationHistory } from './annotation-history'
 import { isOpeningHandRequest } from './prompts/opening-hand'
-import { noCardMeta } from './gre-card-meta'
+import { noCardMeta, retryCardMeta, type CardMetaAnswer } from './gre-card-meta'
 import type { LiveMatchMarkers } from './browser-match-marker'
 import {
   MATCH_ENGINE_WORK,
@@ -74,7 +74,7 @@ import { boardWeight, type BoardWeight } from '@engine/state/board-weight'
 import { GreReplayRecorder } from './gre-replay-recorder'
 import { GreMatchSaver } from './gre-match-saver'
 import { savedMatches, type SavedMatchStorage } from './saved-match'
-import { GreStoreEvents, type RebuiltSave } from './gre-store-events'
+import { GreStoreEvents, type RebuiltSave, type TraceTeardown } from './gre-store-events'
 import { GreDispatch, type GreDecisionHorizon } from './gre-dispatch'
 import { greMessageTypeLabel } from '@engine/state/gre-labels'
 import { outcomeFromIntermission, type GameOutcome } from '@engine/state/gre-outcome'
@@ -85,6 +85,7 @@ import {
   type GreFrameSource,
 } from './gre-frame-source'
 import type { GreGameType, GreStartConfig } from './start'
+import { SoloGameTrace } from './solo-game-trace'
 import type { BoardSnapshot } from './snapshot'
 import type { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
 import {
@@ -149,7 +150,15 @@ export class GreStore {
     this.replay = new GreReplayRecorder(dependencies, () => this.publish())
     this.saver = new GreMatchSaver(dependencies.savedMatches ?? null)
     this.events = new GreStoreEvents(
-      practice ? [practice] : [this.diagnostics, this.analytics, this.replay, this.saver],
+      practice
+        ? [practice]
+        : [
+            this.diagnostics,
+            this.analytics,
+            this.replay,
+            this.saver,
+            new SoloGameTrace(this, () => !this.spectatorMode),
+          ],
     )
   }
   connected = false
@@ -376,7 +385,7 @@ export class GreStore {
   private privateMatch = false
   private source: GreFrameSource | null = null
   private cardMeta = new Map<number, CardMeta>()
-  private fetchCardMeta = noCardMeta
+  private fetchCardMeta: (ids: number[], authToken?: string) => Promise<CardMetaAnswer> = noCardMeta
   private pendingMeta = new Set<number>()
   private inFlightMeta = new Set<number>()
   private metaFetchTimer: ReturnType<typeof setTimeout> | null = null
@@ -585,11 +594,6 @@ export class GreStore {
       viewerSeatId: this.viewerSeatId,
       currentMatchId: this.currentMatchId,
       currentGameType: this.currentGameType,
-      messageTypeFeed: this.messageTypeFeed,
-      lastMessage: this.lastMessage,
-      trafficStats: this.trafficStats,
-      logs: this.logs,
-      errorCount: this.errorCount,
       ...(presentation ? { presentation } : {}),
     }
   }
@@ -767,7 +771,7 @@ export class GreStore {
     config: GreStartConfig & {
       matchId: string
       viewerSeat?: number
-      fetchCardMeta: (grpIds: number[]) => Promise<Map<number, CardMeta>>
+      fetchCardMeta: (grpIds: number[]) => Promise<CardMetaAnswer>
     },
     recovered?: {
       collector: BrowserReplayCollector
@@ -781,7 +785,7 @@ export class GreStore {
       continued?: boolean
     },
   ): void {
-    this.clearSession()
+    this.clearSession(undefined, config.traceMatchId ?? config.matchId)
     this.privateMatch = config.privateMatch === true
     const continued = recovered?.continued === true
     this.events.emit('sessionBegun', continued)
@@ -855,15 +859,17 @@ export class GreStore {
       gameStateId: this.gameStateId,
       concedeReq: { scope: 1, gameNumber: 1 },
     })
-    if (this.send(bytes, generation)) {
+    if (this.send(bytes, generation, 0)) {
       this.log('ConcedeReq')
       this.events.emit('conceding')
     }
   }
 
-  disconnect(reason: 'left' | 'interrupted' = 'left'): void {
+  disconnect(reason: 'left' | 'interrupted' = 'left', trace?: TraceTeardown): void {
     this.cursor.snapPresentationToLive()
-    this.events.emit('sessionFinished', this.state.gameOver ? 'completed' : reason)
+    const finished = this.state.gameOver ? 'completed' : reason
+    this.events.emit('boardDetached', finished, trace)
+    this.events.emit('sessionFinished', finished)
     this.sourceGeneration++
     this.source?.stop()
     this.source = null
@@ -878,8 +884,8 @@ export class GreStore {
     this.publish()
   }
 
-  clearSession(reason?: 'interrupted'): void {
-    this.disconnect(reason)
+  clearSession(reason?: 'interrupted', replacement?: string): void {
+    this.disconnect(reason, replacement === undefined ? { leaving: true } : { replacement })
     this.privateMatch = false
     this.fetchCardMeta = noCardMeta
     this.cardMeta = new Map()
@@ -958,7 +964,7 @@ export class GreStore {
         this.releaseSubmittingAction(owner)
         return
       }
-      if (this.send(bytes, expectedGeneration)) {
+      if (this.send(bytes, expectedGeneration, respId)) {
         this.events.emit('responseSent', message)
         this.events.emit('actionSent', action.actionType ?? 0)
         this.actionNotice.afterAction(action.actionType ?? 0)
@@ -1059,7 +1065,7 @@ export class GreStore {
     return this.analytics.aiTimeoutsIn(matchId)
   }
 
-  private send(bytes: Uint8Array, expectedGeneration: number): boolean {
+  private send(bytes: Uint8Array, expectedGeneration: number, answerTo?: number): boolean {
     if (this.sourceGeneration !== expectedGeneration) {
       return false
     }
@@ -1069,7 +1075,9 @@ export class GreStore {
       return false
     }
     try {
-      source.send(bytes)
+      if (source.send(bytes, answerTo) === false) {
+        return false
+      }
       this.events.emit('framesSent', bytes)
     } catch (error) {
       if (source.isOpen) {
@@ -1103,7 +1111,7 @@ export class GreStore {
     if (isCurrent && !isCurrent()) {
       return false
     }
-    const sent = this.send(bytes, generation)
+    const sent = this.send(bytes, generation, payload.respId ?? 0)
     if (sent) {
       this.events.emit('responseSent', message)
       this.actionNotice.clear()
@@ -1427,6 +1435,7 @@ export class GreStore {
       ...(this.prompt?.kind === 'selectN' ? this.prompt.selectNCandidates : []).map(
         (candidate) => candidate.grpId,
       ),
+      ...this.gameLog.schemeIds(),
       ...chosenCardIds(this.state.persistentAnnotations.values()),
       ...dungeonCardIds(this.state.persistentAnnotations.values()),
     ]
@@ -1454,11 +1463,11 @@ export class GreStore {
     for (const grpId of grpIds) {
       this.inFlightMeta.add(grpId)
     }
-    this.fetchCardMeta(grpIds, this.authToken || undefined)
-      .then((cards) => {
-        if (generation !== this.sourceGeneration) {
-          return
-        }
+    void retryCardMeta(
+      (ids) => this.fetchCardMeta(ids, this.authToken || undefined),
+      grpIds,
+      () => generation === this.sourceGeneration,
+      (cards) => {
         if (cards.size === 0) {
           return
         }
@@ -1477,7 +1486,8 @@ export class GreStore {
         }
         this.dispatch.refreshPendingPrompts()
         this.publish()
-      })
+      },
+    )
       .finally(() => {
         if (generation !== this.sourceGeneration) {
           return

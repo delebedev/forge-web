@@ -3,7 +3,15 @@ import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { GATES, type Gate } from './contract/feature-gates.ts'
-import { MAX_HEALTH_BYTES, freeMemoryMb, gameHealthRoutes, logServerState } from './game-health.ts'
+import {
+  HEALTH_GLOBAL,
+  HEALTH_PER_ADDRESS,
+  MAX_HEALTH_BYTES,
+  freeMemoryMb,
+  gameHealthRoutes,
+  logServerState,
+} from './game-health.ts'
+import { MAX_HEALTH_MS } from './contract/game-health.ts'
 import { PlayerCounts } from './player-counts.ts'
 import { serveRoutes } from './platform/http.ts'
 import { Logger } from './platform/log.ts'
@@ -47,6 +55,14 @@ const PAIR = {
   result: 'timeout',
 }
 const ENDED = { event: 'game.ended', ...PAGE, result: 'conceded', turn: 9, max_wait_ms: 1500 }
+const CATALOG_TIMEOUT = {
+  ...BROWSER,
+  event: 'game.catalog-timeout',
+  role: 'host',
+  lookup_phase: 'started',
+  heartbeat: 'responsive',
+  play: 'advanced',
+}
 
 let info: ReturnType<typeof spyOn<Logger, 'info'>>
 let stop: () => void
@@ -161,11 +177,25 @@ test('only a broken game names the account, and only one that is signed in', asy
   expect(await logged(FAILED, { Cookie: cookie })).toEqual({ ...FAILED, account_id: playerId })
   expect(await logged(FAILED)).toEqual(FAILED)
   expect(await logged(READY, { Cookie: cookie })).toEqual(READY)
+  expect(await logged(CATALOG_TIMEOUT, { Cookie: cookie })).toEqual(CATALOG_TIMEOUT)
   const refused = { ...FAILED, phase: 'start', reason: 'stale-release' }
   expect(await logged(refused, { Cookie: cookie })).toEqual(refused)
 
   server.services.db.run("UPDATE web_players SET email = 'guest-1@guest.local'")
   expect(await logged(FAILED, { Cookie: cookie })).toEqual(FAILED)
+})
+
+test('a catalog timeout accepts only anonymous, bounded fields', async () => {
+  const post = serve()
+  expect(await post(CATALOG_TIMEOUT)).toBe(204)
+  for (const extra of [
+    { lookup_phase: 'waiting for card' },
+    { card: 7 },
+    { match_id: FAILED.match_id },
+  ]) {
+    expect(await post({ ...CATALOG_TIMEOUT, ...extra })).toBe(400)
+  }
+  expect(info.mock.calls).toEqual([['Card lookup timed out', CATALOG_TIMEOUT]])
 })
 
 test('an unknown field or value, a missing field or an oversized body writes no line', async () => {
@@ -348,4 +378,145 @@ test('exhausting the trace allowance leaves game starts and failures available',
   expect(await post(TRACE, '/api/table-trace')).toBe(429)
   expect(await post(READY)).toBe(204)
   expect(await post(FAILED)).toBe(204)
+})
+
+test('one four-seat return and relay handover fit the trace body and hourly budgets', async () => {
+  const post = serve()
+  const guest = {
+    ...TRACE,
+    page_release: 'a'.repeat(40),
+    browser: 'unknown',
+    browser_version: 'unknown',
+    game_type: 'commander-archenemy',
+    route: 'forwarded',
+    people: 4,
+    seq: 10_000,
+    samples: 100_000,
+    elapsed_ms: MAX_HEALTH_MS,
+    recovery_ms: MAX_HEALTH_MS,
+    frame_delay_ms: MAX_HEALTH_MS,
+    max_wait_ms: MAX_HEALTH_MS,
+    peak_permanents: 100_000,
+    peak_tokens: 100_000,
+    answer_issue: 'unconfirmed',
+    answer_wait_ms: MAX_HEALTH_MS,
+  }
+  const {
+    answer_issue: _issue,
+    answer_wait_ms: _wait,
+    recovery_ms: _recovery,
+    route: _route,
+    ...host
+  } = { ...guest, role: 'host', seat: 1 }
+  const burst = [
+    { ...host, stage: 'pagehide', working_on: 'random-position', waiting_on: 'opponent' },
+    { ...host, stage: 'relay-handover' },
+    {
+      ...host,
+      game_ref: undefined,
+      stage: 'restore-started',
+      via: 'reload',
+      expected_guests: 14,
+      restore_step: 'save',
+    },
+    {
+      ...host,
+      stage: 'restore-identified',
+      via: 'reload',
+      expected_guests: 14,
+      restore_step: 'save',
+      guest_join: true,
+    },
+    {
+      ...host,
+      stage: 'restore-resumed',
+      via: 'reload',
+      restore_step: 'replay',
+      restore_path: 'replay',
+      engine_copy: 'replay-failed',
+      copy_reason: 'ai-search-unrepeatable',
+      expected_guests: 14,
+      saved_decision_reached: true,
+      load_ms: MAX_HEALTH_MS,
+      replay_ms: MAX_HEALTH_MS,
+      duration_ms: MAX_HEALTH_MS,
+      guest_join: true,
+    },
+    { ...host, stage: 'board' },
+    ...[2, 3, 4].flatMap((seat) => [
+      { ...guest, seat, stage: 'relay-handover' },
+      { ...guest, seat, stage: 'interrupted' },
+      {
+        ...guest,
+        seat,
+        stage: 'returned',
+        host_restore_ref: host.page_ref,
+        guest_return: 'same-page',
+      },
+      { ...host, stage: 'answer-processed', answer_seat: seat, duration_ms: MAX_HEALTH_MS },
+    ]),
+  ]
+  expect(burst).toHaveLength(18)
+  for (const row of burst) {
+    expect(Buffer.byteLength(JSON.stringify(row))).toBeLessThan(MAX_HEALTH_BYTES)
+    expect(await post(row, '/api/table-trace')).toBe(204)
+  }
+  expect(Math.floor(HEALTH_PER_ADDRESS / burst.length)).toBe(13)
+  expect(Math.floor(HEALTH_GLOBAL / burst.length)).toBe(555)
+  const fresh = {
+    ...guest,
+    stage: 'board',
+    recovery_ms: undefined,
+    guest_return: 'fresh-page',
+    guest_board_ms: MAX_HEALTH_MS,
+    host_restore_ref: host.page_ref,
+  }
+  expect(Buffer.byteLength(JSON.stringify(fresh))).toBeLessThan(MAX_HEALTH_BYTES)
+  expect(await post(fresh, '/api/table-trace')).toBe(204)
+  expect(await post({ ...fresh, host_restore_ref: undefined }, '/api/table-trace')).toBe(400)
+
+  const { game_ref: _unknownGame, ...unjoined } = host
+  expect(
+    await post(
+      { ...unjoined, stage: 'restore-failed', restore_step: 'save', reason: 'load-failed' },
+      '/api/table-trace',
+    ),
+  ).toBe(204)
+  expect(await post({ ...unjoined, stage: 'board' }, '/api/table-trace')).toBe(400)
+})
+
+test('a sampled solo puzzle reaches the same validated receipt without exposing a match or counting a player', async () => {
+  const players = new PlayerCounts(':memory:')
+  const server = testServer({ players })
+  stop = server.stop
+  const { cookie } = await server.signIn()
+  const { route, recovery_ms: _recovery, seats: _seats, ...trace } = TRACE
+  const puzzle = {
+    ...trace,
+    game_type: 'puzzle',
+    stage: 'board',
+    role: 'solo',
+    play: 'solo',
+    seat: 1,
+    people: 1,
+    sample_share: 10,
+  }
+  const post = (body: unknown) => server.post('/api/table-trace', body, { Cookie: cookie })
+  info.mockClear()
+  expect((await post(puzzle)).status).toBe(204)
+  expect(info.mock.calls).toEqual([['Table observation', puzzle]])
+  expect(players.counts().day).toEqual({ registered: 0, guest: 0 })
+  for (const extra of [
+    { route },
+    { sample_share: 0 },
+    { sample_share: 101 },
+    { play: 'friends' },
+    { role: 'host' },
+    { seat: 2 },
+    { challenge_id: 'private' },
+    { url: '#private' },
+  ]) {
+    expect((await post({ ...puzzle, ...extra })).status).toBe(400)
+  }
+  expect(info).toHaveBeenCalledTimes(1)
 })

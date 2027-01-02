@@ -123,7 +123,7 @@ test('a replacement source never receives the previous match yield pass', async 
   expect(replacement.sent).toHaveLength(0)
 })
 
-test('a rail stop is a lasting stop: acknowledged, kept past its step, restored on reconnect', async () => {
+test('a turn stop is a lasting stop: acknowledged, kept past its step, restored on reconnect', async () => {
   const { source, controller } = priorityHarness()
   let publications = 0
   controller.subscribe(() => {
@@ -385,4 +385,78 @@ test('priority reads the newest stack while presentation is holding an older ste
   expect(store.authoritativeSnapshot().stack).toHaveLength(1)
   expect(canRespondOf(store.authoritativeSnapshot())).toBe(true)
   store.setDwellPolicy(NO_DWELL)
+})
+
+test('restore only the selected side in one request and wait for acknowledgement', async () => {
+  const { source, controller } = priorityHarness()
+  const first = {
+    stopType: StopType.PrecombatMainPhase,
+    appliesTo: SettingScope.Team,
+    status: SettingStatus.Set,
+  }
+  const unchanged = [
+    StopType.PostcombatMainPhase,
+    StopType.BeginCombatStep,
+    StopType.DeclareAttackersStep,
+    StopType.DeclareBlockersStep,
+    StopType.FirstStrikeDamageStep,
+  ].map((stopType) => ({ ...first, stopType }))
+  const end = {
+    stopType: StopType.EndStep,
+    appliesTo: SettingScope.Team,
+    status: SettingStatus.Set,
+  }
+  const opponent = { ...end, appliesTo: SettingScope.Opponents }
+  source.sink!.onBatch({
+    byteLength: 0,
+    messages: [
+      {
+        type: GREMessageType.ConnectResp,
+        connectResp: { settings: { stops: [first, ...unchanged] } },
+      },
+    ],
+  })
+  acknowledgeSettings(source, { stops: [end, opponent, ...unchanged] })
+  await controller.resetStops('self')
+  await expectSettingsRequest(source, 0, {
+    settings: { stops: [first, { ...end, status: SettingStatus.Clear }] },
+  })
+  expect(controller.uiSnapshot().stops.has('self:end')).toBe(true)
+  acknowledgeSettings(source, { stops: [first, opponent, ...unchanged] })
+  await controller.resetStops('self')
+  expect(source.sent).toHaveLength(1)
+  expect(controller.uiSnapshot().stops.has('self:main1')).toBe(true)
+  expect(controller.uiSnapshot().stops.has('opponent:end')).toBe(true)
+})
+
+test('a reconnect cannot turn customized upkeep into the reset target', async () => {
+  const { source, controller } = priorityHarness()
+  const team = (stopType: StopType) => ({
+    stopType,
+    appliesTo: SettingScope.Team,
+    status: SettingStatus.Set,
+  })
+  const defaults = [
+    StopType.PrecombatMainPhase,
+    StopType.BeginCombatStep,
+    StopType.DeclareAttackersStep,
+    StopType.DeclareBlockersStep,
+    StopType.FirstStrikeDamageStep,
+    StopType.PostcombatMainPhase,
+  ].map(team)
+  const upkeep = team(StopType.UpkeepStep)
+  const connect = (stops: typeof defaults) =>
+    source.sink!.onBatch({
+      byteLength: 0,
+      messages: [{ type: GREMessageType.ConnectResp, connectResp: { settings: { stops } } }],
+    })
+  connect(defaults)
+  const custom = [...defaults, upkeep]
+  acknowledgeSettings(source, { stops: custom })
+  source.sink!.onReset()
+  connect(custom)
+  await controller.resetStops('self')
+  await expectSettingsRequest(source, 0, {
+    settings: { stops: [{ ...upkeep, status: SettingStatus.Clear }] },
+  })
 })

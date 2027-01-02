@@ -7,6 +7,7 @@ import { installCardNamesForTest, namesOfCards } from '@shared/cards/card-names'
 import { feedbackForm, prepareBugReport } from '@shared/feedback'
 import { FeedbackDialog } from '@shared/ui/FeedbackDialog'
 import { BoardStory, FixtureControls } from './BoardStory'
+import { WIDE_TABLE_QUERY } from '../tabletop/wide-table'
 import {
   castingBoard,
   combatBoard,
@@ -317,7 +318,9 @@ export const Casting: Story = {
       ).toHaveAttribute('aria-live', 'polite')
     } else if (variant === 'multiple modes') {
       await expect(
-        canvas.getByRole('button', { name: '+ {1} — Destroy target enchantment. Unavailable' }),
+        canvas.getByRole('button', {
+          name: 'Destroy target enchantment. Unavailable Additional cost {1}',
+        }),
       ).toBeDisabled()
       const submit = canvas.getByRole('button', { name: 'Submit modes' })
       await expect(submit).toBeEnabled()
@@ -326,7 +329,7 @@ export const Casting: Story = {
       await expect(castingControls.submitModalOptions).toHaveBeenCalledTimes(1)
     } else {
       const option = canvas.getByRole('button', {
-        name: "Blizzard — {0} — Return target creature to its owner's hand.",
+        name: "Blizzard — Return target creature to its owner's hand.",
       })
       await expect(option).toHaveAttribute('data-cto-id', '9')
       await expect(option).toHaveAttribute('data-grp-id', '189134')
@@ -371,7 +374,7 @@ function ResizableModes({ onLegalAction }: Pick<DecisionStoryArgs, 'onLegalActio
       ...option,
       modalOptions: option.modalOptions.map((mode) => ({
         ...mode,
-        rulesText: mode.label,
+        rulesText: mode.rulesText ?? mode.label,
         selected: chosen.includes(mode.index),
       })),
     })),
@@ -924,6 +927,32 @@ export const PayCosts: Story = {
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.querySelector('[data-prompt]')).toBeInTheDocument())
     const prompt = await expectTrayOnScreen(canvasElement, 'payCosts')
+    const forests = prompt.getAllByRole('button', { name: /^Forest$/ })
+    await expect(forests).toHaveLength(2)
+    if (window.matchMedia(WIDE_TABLE_QUERY).matches) {
+      const [first, second] = forests as [HTMLElement, HTMLElement]
+      const piece = (row: HTMLElement) =>
+        canvasElement.querySelector(`[data-piece][data-instance-id="${row.dataset['instanceId']}"]`)
+      const source = piece(second)
+      const other = piece(first)
+      await expect(source).toBeInTheDocument()
+      await expect(other).toBeInTheDocument()
+      const highlight = 'data-inspected-source'
+
+      await userEvent.hover(second)
+      await waitFor(() => expect(source).toHaveAttribute(highlight))
+      await expect(other).not.toHaveAttribute(highlight)
+      await userEvent.unhover(second)
+      await waitFor(() => expect(source).not.toHaveAttribute(highlight))
+
+      first.focus()
+      await userEvent.tab()
+      await expect(second).toHaveFocus()
+      await waitFor(() => expect(source).toHaveAttribute(highlight))
+      await expect(other).not.toHaveAttribute(highlight)
+      await userEvent.tab()
+      await waitFor(() => expect(source).not.toHaveAttribute(highlight))
+    }
     paymentControls.pay.mockClear()
     await userEvent.click(prompt.getByRole('button', { name: /Llanowar Elves/ }))
     await expect(paymentControls.pay).toHaveBeenCalledTimes(1)
@@ -1052,7 +1081,7 @@ function ModeComparison({
       modalOptions: option.modalOptions.map((mode, i) => ({
         ...mode,
         weight: repeat ? i + 1 : undefined,
-        rulesText: mode.label,
+        rulesText: mode.rulesText ?? mode.label,
         selected: counts[i]! > 0,
         selectedCount: counts[i]!,
         selectable: !repeat || spent + i + 1 <= 5,

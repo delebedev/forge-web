@@ -100,7 +100,7 @@ export function PodLobby({
       <header className={styles.header}>
         <h1>Draft together</h1>
         <div className={styles.actions}>
-          {invite && <InviteLink key={invite} link={invite} />}
+          {invite && <InviteLink key={invite} kind="pod" link={invite} />}
           <Button variant="secondary" onClick={onLeave}>
             {isHost && self ? 'Close pod' : 'Leave pod'}
           </Button>

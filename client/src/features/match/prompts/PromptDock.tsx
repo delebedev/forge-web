@@ -18,7 +18,6 @@ import { CardNamePrompt } from './CardNamePrompt'
 import { SearchPrompt } from './SearchPrompt'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { PromptView } from '@engine/state/gre-prompt-types'
-import type { BoardArrow } from '@engine/state/arrow-view'
 import type { CardView } from '@engine/state/gre-view-types'
 import { promptHeading, promptInstruction } from '@engine/state/gre-prompt-view'
 import styles from './PromptDock.module.css'
@@ -68,7 +67,6 @@ export function PromptDock({
   prompt,
   binding = null,
   cards = [],
-  targetArrows,
   inspectableCards = [],
   onHover,
   onInspect,
@@ -77,7 +75,6 @@ export function PromptDock({
   prompt: PromptView | null
   binding?: PromptBinding | null
   cards?: CardView[]
-  targetArrows?: readonly BoardArrow[]
   /** Further cards the viewer may inspect, such as library cards; used only for the hover and focus preview. */
   inspectableCards?: CardView[]
   onHover?: (card: CardView | null) => void
@@ -215,7 +212,6 @@ export function PromptDock({
         />
       ) : prompt.kind === 'payCosts' ? (
         <PaymentPrompt
-          targetArrows={targetArrows}
           view={prompt}
           cards={cards}
           controls={

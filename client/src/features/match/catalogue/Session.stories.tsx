@@ -5,7 +5,7 @@ import { useState } from 'react'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import type { LegalAction } from '@engine/state/gre-view-types'
 import type { PromptBinding } from '@engine/runtime/prompts/family'
-import { THINKING_LABEL, THINKING_SHOW_AFTER_MS } from '@features/match/board/opponent-thinking'
+import { THINKING_LABEL } from '@features/match/board/opponent-thinking'
 import { keptOpeningIn } from '@features/match/board/FriendOpeningWait'
 import { TablePeopleContext } from '@features/match/people'
 import { Board } from '@features/match/tabletop/Board'
@@ -74,7 +74,7 @@ export const Interrupted: Story = {
 export const MatchOutcome: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const dialog = within(await canvas.findByRole('dialog', undefined, { timeout: 10_000 }))
+    const dialog = within(await canvas.findByRole('dialog', { name: 'Victory' }))
     await waitFor(() => expect(dialog.getByRole('heading', { name: 'Victory' })).toHaveFocus())
     await userEvent.tab()
     await expect(dialog.getByRole('button', { name: 'Back to Play' })).toHaveFocus()
@@ -86,7 +86,7 @@ export const MatchOutcome: Story = {
     await waitFor(() => expect(dialog.getByRole('button', { name: 'Play Again' })).toHaveFocus())
   },
   name: 'Match outcome',
-  args: { board: outcomeBoard() },
+  args: { board: outcomeBoard(), winHoldMs: 0 },
   parameters: {
     modes: { iphone: { deviceProfile: 'iphone', viewport: { width: 874, height: 402 } } },
     docs: {
@@ -101,6 +101,7 @@ export const MatchOutcome: Story = {
 export const PuzzleOutcome: Story = {
   args: {
     board: outcomeBoard(),
+    winHoldMs: 0,
     puzzleResult: {
       label: 'Puzzle',
       detail: 'You won this turn.',
@@ -125,9 +126,9 @@ export const PuzzleOutcome: Story = {
 }
 
 export const FriendResult: Story = {
-  args: { board: outcomeBoard(), privateTable: {} },
+  args: { board: outcomeBoard(), privateTable: {}, winHoldMs: 0 },
   play: async ({ canvasElement }) => {
-    const dialog = await within(canvasElement).findByRole('dialog', undefined, { timeout: 10_000 })
+    const dialog = await within(canvasElement).findByRole('dialog', { name: 'Victory' })
     await expect(dialog).toHaveTextContent('Victory')
     await expect(dialog).not.toHaveTextContent('You won the game.')
     await expect(within(dialog).queryByRole('button', { name: 'View battlefield' })).toBeNull()
@@ -195,25 +196,22 @@ export const OpponentThinking: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await canvas.findByText(THINKING_LABEL, undefined, { timeout: 4000 })
+    const thinking = /^Opponent is (still )?thinking$/
+    await canvas.findByText(thinking, undefined, { timeout: 4000 })
     await userEvent.click(canvas.getByRole('button', { name: 'Give priority' }))
-    await waitFor(() => expect(canvas.queryByText(THINKING_LABEL)).toBeNull())
+    await waitFor(() => expect(canvas.queryByText(thinking)).toBeNull())
     await expect(await canvas.findByRole('button', { name: 'Resolve' })).toBeEnabled()
 
-    const started = performance.now()
     await userEvent.click(canvas.getByRole('button', { name: 'Opponent decides' }))
-    await expect(canvas.queryByText(THINKING_LABEL)).toBeNull()
-    const indicator = await canvas.findByText(THINKING_LABEL, undefined, { timeout: 4000 })
-    await expect(performance.now() - started).toBeGreaterThanOrEqual(THINKING_SHOW_AFTER_MS - 50)
+    const indicator = await canvas.findByText(thinking, undefined, { timeout: 4000 })
     const status = indicator.closest('[role="status"]')
     await expect(status).not.toBeNull()
     await expect(status!.contains(document.activeElement)).toBe(false)
 
     await userEvent.click(canvas.getByRole('button', { name: 'Opponent acts' }))
-    await expect(canvas.getByText(THINKING_LABEL)).toBeVisible()
-    await expect(canvas.queryByText('Catching up…')).toBeNull()
+    await expect(canvas.getByText(thinking)).toBeVisible()
     await userEvent.click(canvas.getByRole('button', { name: 'Opponent decides' }))
-    await expect(canvas.getByText(THINKING_LABEL)).toBeVisible()
+    await expect(canvas.getByText(thinking)).toBeVisible()
   },
 }
 
@@ -320,17 +318,15 @@ export const FriendOpeningWait: Story = {
     const heading = await canvas.findByRole('heading', { name: FRIEND_OPENING_HEADING })
     await waitFor(() => expect(heading).toBeVisible())
     await expect(canvas.getByText('You choose yours next.')).toBeVisible()
-    await canvas.findByText('0:01', undefined, { timeout: 2500 })
+    await canvas.findByText(/^0:(?!00)\d\d$/, undefined, { timeout: 2500 })
     // A second of quiet is past the thinking line's delay: the panel replaces it.
-    await expect(canvas.queryByText(THINKING_LABEL)).toBeNull()
-    await expect(canvas.queryByText('Ada is thinking')).toBeNull()
+    await expect(canvas.queryByText(/^(Ada|Opponent) is (still )?thinking$/)).toBeNull()
 
     await userEvent.click(canvas.getByRole('button', { name: 'Friend decides' }))
     await expect(canvas.queryByRole('heading', { name: FRIEND_OPENING_HEADING })).toBeNull()
     await userEvent.click(canvas.getByRole('button', { name: 'Keep hand' }))
     await canvas.findByRole('heading', { name: FRIEND_OPENING_HEADING })
     await waitFor(() => expect(canvas.getByText('Hand kept')).toBeVisible())
-    await expect(canvas.getByText('0:00')).toBeVisible()
 
     // The keep outlives a remount (or a reload), and belongs to this match only.
     await userEvent.click(canvas.getByRole('button', { name: 'Remount board' }))

@@ -5,6 +5,7 @@ import type { BrowserFailureSnapshot } from './browser-failure-snapshot'
 import { positionDocument } from './private-path'
 import { deviceId, deviceIdOrigin } from '../device-id'
 import { browserEnvironment } from './browser-environment'
+import { sendAnalyticsEvent } from './analytics-send'
 /**
  * Umami custom event tracking.
  * Self-hosted at a.forgeweb.app; script loaded in index.html.
@@ -17,7 +18,7 @@ export type GameMode = 'play'
 /** Each player's page counts its own game; the host's stands for the game itself. */
 export type TableRole = 'host' | 'guest'
 
-/** Event names; event modules beside this one send through `track`. */
+/** Event names for the main product tracker. */
 export const EVENTS = {
   INSTALL_GUIDE: 'install-guide-open',
   INSTALL_PROMPT: 'install-prompt',
@@ -757,19 +758,7 @@ export function track(name: string, data: AnalyticsProps = {}): void {
       rollout: ROLLOUT,
     }
     payload['traffic'] = analyticsTraffic()
-    send(name, payload)
-  } catch {
-    // Analytics is optional and must never interrupt a game action.
-  }
-}
-
-/** `payload` as it is, without the fields `track` adds to every event. */
-function send(name: string, payload: AnalyticsProps): void {
-  try {
-    const result = typeof window === 'undefined' ? undefined : window.umami?.track(name, payload)
-    if (result instanceof Promise) {
-      void result.catch(() => undefined)
-    }
+    sendAnalyticsEvent(name, payload)
   } catch {
     // Analytics is optional and must never interrupt a game action.
   }
@@ -895,7 +884,7 @@ export function trackGameFirstAction(
 
 /** Sent for every long game, so it carries one field: `game-start` with this attempt has the rest. */
 export function trackTurnTen(attemptId: string): void {
-  send(EVENTS.TURN_TEN, { attempt_id: attemptId })
+  sendAnalyticsEvent(EVENTS.TURN_TEN, { attempt_id: attemptId })
 }
 
 export function trackLogin(props: {
@@ -988,7 +977,7 @@ export function trackWhatsNewClosed(props: {
   track(EVENTS.WHATS_NEW_CLOSED, { source: props.source, latest_date: props.latestDate })
 }
 
-export type DiscordPlacement = 'about' | 'post-game' | 'whats-new' | 'bug-report'
+export type DiscordPlacement = 'about' | 'post-game' | 'whats-new'
 
 export function trackDiscordClick(placement: DiscordPlacement): void {
   track(EVENTS.DISCORD_CLICK, { placement })
@@ -1080,7 +1069,7 @@ export function trackSetupAction(
     | 'start',
   context: {
     seat?: 'player' | 'opponent'
-    format?: 'commander' | 'commander-2hg' | 'constructed'
+    format?: 'commander' | 'commander-2hg' | 'commander-archenemy' | 'constructed'
     players?: number
     choice?: 'random' | 'mirror' | 'deck'
   } = {},

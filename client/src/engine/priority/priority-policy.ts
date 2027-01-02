@@ -8,6 +8,19 @@ import {
 
 export type StepKey = string
 
+// Restore uses the fresh-game preset, never a reconnect's current choices.
+// The game-starts browser journey checks both sides against a new engine game.
+export const DEFAULT_STOPS: ReadonlySet<StepKey> = new Set([
+  'self:main1',
+  'self:main2',
+  'opponent:end',
+  ...['self', 'opponent'].flatMap((side) =>
+    ['begincombat', 'declareattack', 'declareblock', 'firststrike'].map(
+      (step) => side + ':' + step,
+    ),
+  ),
+])
+
 export const STOP_TYPES: Record<string, StopType> = {
   upkeep: StopType.UpkeepStep,
   draw: StopType.DrawStep,

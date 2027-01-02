@@ -28,11 +28,7 @@
   }
 }
 .stopReplay { background:var(--stock,var(--public-bg)); color:var(--accent); border:1px solid currentColor; border-radius:4px; padding:10px 12px; font:500 var(--board-body) var(--public-body); cursor:pointer }
-.report { font:500 var(--board-body) var(--public-body); color:var(--muted); padding:12px 6px; text-decoration:none }
-.report { border:none; background:none; cursor:pointer }
 .result { position:absolute; bottom:max(16px,var(--safe-bottom,0px)); right:20px; z-index:27; background:var(--accent); color:var(--public-bg); padding:12px 18px; font:500 15px var(--public-body); cursor:pointer; border:0; border-radius:4px }
-.report:is(:hover,:focus-visible) { color:var(--ink); text-decoration:underline }
-.mobileReport { display:none; border:0; background:none; cursor:pointer; text-align:left; color:var(--accent); font:500 14px var(--public-body); padding:12px 0 }
 .options {
   display:flex;
   align-items:center;
@@ -44,9 +40,8 @@
 }
 @media(min-width:920px) and (min-height:590px) {
   .options { top:max(18px,var(--safe-top)); right:max(clamp(18px,2vw,40px),env(safe-area-inset-right,0px)) }
-  .report { min-height:44px; padding-inline:12px }
 }
-.stops {display:none}
+
 .phases { position:absolute; z-index:10; top:23px; left:50%; transform:translateX(-50%) }
 .board:has(:global(.tabletop-surface[data-deal=front])) .phases {visibility:hidden}
 .phases nav { position:static; max-width:none; transform:none; font-size:var(--board-body) }
@@ -54,23 +49,21 @@
   .phases nav { font-size:var(--board-caption) }
 }
 @media (min-width: 920px) and (min-height: 590px) {
-  .phases nav summary { font-weight:500 }
-  .phases nav summary[aria-current] { font-weight:600 }
+  .phases nav span { font-weight:500 }
+  .phases nav span[aria-current] { font-weight:600 }
 }
 .phases nav::before {display:none}
-.phases nav details>div { top:calc(100% + 8px); bottom:auto }
-.actions { display:grid; gap:4px; grid-template-columns:repeat(2,minmax(0,1fr)) }
-.actions button,.stops summary {
-  background:var(--public-field,#302f2d); color:var(--ink); font:500 14px var(--public-body);
-  border:1px solid var(--public-line); border-radius:4px; min-height:44px; cursor:pointer;
+.actions {display:flex;flex-direction:column}
+.switchState {font-size:13px;color:var(--public-muted);background:var(--public-surface);padding:2px 9px;border-radius:12px}
+[aria-pressed=true] .switchState {background:var(--public-accent);color:var(--public-bg)}
+.tools,.leave:not(:empty) {border-top:1px solid var(--public-line)}
+.tools .menuReport {color:var(--public-muted);font-size:14px}
+.leave button {color:var(--public-accent)}
+@media (max-height:360px) {
+  .tools:has(.menuReport) {display:grid;grid-template-columns:1fr 1.25fr}
+  .tools:has(.menuReport) span {display:none}
+  .tools .menuReport {justify-content:end}
 }
-.actions button[aria-pressed=true] { color:var(--accent); border-color:currentColor }
-.stops summary { box-sizing:border-box; padding:12px; margin-block:4px }
-.stops nav { position:static; display:block; transform:none; font-size:14px; white-space:normal }
-.stops nav::before { display:none }
-.stops nav details > div { position:static; width:100%; transform:none; box-shadow:none }
-.support { display:flex; align-items:center; justify-content:space-around; gap:6px; min-height:44px }
-.support a { color:var(--accent); font-size:13px }
 .matchState { position:absolute; overflow:hidden; width:1px; height:1px; clip-path:inset(50%); white-space:nowrap }
 .matchContext {
   position:absolute; z-index:7; top:86px; right:20px; max-width:calc(18% - 20px); display:grid; gap:5px;
@@ -79,9 +72,8 @@
 .matchContext strong { font-size:16px; color:var(--ink) }
 .turnsLeft { color:var(--accent) }
 @media(max-width:919px),(max-height:589px) {
- .phases,.report { display:none }
- .stops {display:block}
- .mobileReport { display:block }
+ .phases { display:none }
+
  .matchContext { position:static; max-width:none; display:flex; flex-wrap:wrap; justify-content:center; padding:6px 12px; font-size:13px; align-items:baseline; text-align:center }
  .board:has(.matchContext) { display:flex; flex-direction:column }
  .board:has(.matchContext) .matchContext { order:-1; padding-top:max(6px,var(--safe-top) + var(--status-clearance)); padding-right:54px }

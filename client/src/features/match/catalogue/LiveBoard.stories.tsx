@@ -268,10 +268,16 @@ export const RetainedUntapTarget: Story = {
   },
 }
 
-async function openLoyaltyChoice(mount: Mount, rules: string, offered: string) {
+async function openLoyaltyChoice(
+  mount: Mount,
+  printed: [cost: string, text: string][],
+  offered: string,
+) {
+  const rules = printed.map(([cost, text]) => `[${cost}]: ${text}`).join('\n')
   const fixture = createFixture()
   const walker = {
     ...fixture.card('Jace', { type: 'Token Legendary Planeswalker — Jace', rules }),
+    loyaltyAbilities: printed.map(([cost, text], index) => ({ grpId: index + 1, cost, text })),
     counters: [{ type: 7, name: 'Loyalty', count: 2 }],
   }
   const action = fixture.action(`Jace — ${offered}`, {
@@ -298,11 +304,14 @@ export const LoyaltyChoice: Story = {
   play: async ({ mount }) => {
     const choice = await openLoyaltyChoice(
       mount,
-      '[−1]: Surveil 1.\n[−3]: Draw a card.',
+      [
+        ['−1', 'Surveil 1.'],
+        ['−3', 'Draw a card.'],
+      ],
       'Surveil 1. (Look at the top card of your library. You may put it into your graveyard.)',
     )
     await expect(within(choice).getByRole('button', { name: '−1: Surveil 1.' })).toBeEnabled()
-    await expect(within(choice).getByRole('button', { name: /^−3.*Loyalty is 2/ })).toBeDisabled()
+    await expect(within(choice).getByRole('button', { name: /^−3.*Unavailable/ })).toBeDisabled()
   },
 }
 
@@ -315,7 +324,18 @@ export const FourLoyaltyAbilities: Story = {
       'Look at the top card of target player’s library. You may put that card on the bottom of that player’s library.'
     const choice = await openLoyaltyChoice(
       mount,
-      `[+2]: ${look}\n[0]: Draw three cards, then put two cards from your hand on top of your library in any order.\n[−1]: Return target creature to its owner’s hand.\n[−12]: Exile all cards from target player’s library, then that player shuffles their hand into their library.`,
+      [
+        ['+2', look],
+        [
+          '0',
+          'Draw three cards, then put two cards from your hand on top of your library in any order.',
+        ],
+        ['−1', 'Return target creature to its owner’s hand.'],
+        [
+          '−12',
+          'Exile all cards from target player’s library, then that player shuffles their hand into their library.',
+        ],
+      ],
       look,
     )
     const row = choice.querySelector('.cast-versions')!
@@ -524,7 +544,7 @@ export const LateCardArt: Story = {
   },
 }
 
-/** A playmat chosen in Board options replaces the table background at once. */
+/** A playmat chosen in Game menu replaces the table background at once. */
 export const Playmat: Story = {
   name: 'Choosing a playmat',
   play: async ({ mount }) => {
@@ -533,7 +553,8 @@ export const Playmat: Story = {
     const surface = board.querySelector<HTMLElement>('.tabletop-surface')!
     const background = () => getComputedStyle(surface, '::before').backgroundImage
     const body = within(document.body)
-    await userEvent.click(await body.findByRole('button', { name: 'Board options' }))
+    await userEvent.click(await body.findByRole('button', { name: 'Game menu' }))
+    await userEvent.click(body.getByRole('button', { name: 'Settings' }))
     const choose = async (name: string) => {
       await userEvent.click(body.getByRole('radio', { name }))
       await waitFor(() => expect(board).toHaveAttribute('data-playmat', name))
@@ -709,10 +730,10 @@ export const SpellOnTheStackLeavesHandReachable: Story = {
         document.querySelectorAll('[data-zone="hand"][data-owner="self"] [data-card]'),
       ).toHaveLength(6),
     )
-    await waitFor(() => expect(outOfReach(['Resolve', 'Pass turn', 'Board options'])).toEqual([]))
-    const options = body.getByRole('button', { name: 'Board options' })
+    await waitFor(() => expect(outOfReach(['Resolve', 'Pass turn', 'Game menu'])).toEqual([]))
+    const options = body.getByRole('button', { name: 'Game menu' })
     await userEvent.click(options)
-    const control = body.getByRole('button', { name: 'Full control · On' })
+    const control = body.getByRole('button', { name: 'Full control' })
     await expect(control).toHaveAttribute('aria-pressed', 'true')
     await userEvent.click(options)
   },

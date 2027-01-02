@@ -76,6 +76,12 @@ export function commanderLabel(seat: SeatBoard) {
   )
 }
 
+export function teammateIds(board: Pick<BoardSnapshot, 'viewer' | 'seatBoards'>) {
+  return (board.seatBoards ?? []).flatMap(({ player }) =>
+    !player.isViewer && player.teamId === board.viewer.teamId ? [player.seatId] : [],
+  )
+}
+
 export function teammate(board: Pick<BoardSnapshot, 'viewer' | 'seatBoards'>) {
   return board.seatBoards?.find(
     ({ player }) => !player.isViewer && player.teamId === board.viewer.teamId,
@@ -85,9 +91,10 @@ export function teammate(board: Pick<BoardSnapshot, 'viewer' | 'seatBoards'>) {
 /** Match the name on the active player's plate, including at a computer table. */
 export function turnText(board: BoardSnapshot, names?: PlayerNames): string {
   const id = board.activeSeatId
-  const partner = teammate(board)
-  if (partner) {
-    return id === board.viewerSeatId || id === partner.player.seatId ? 'Our turn' : 'Their turn'
+  const allies = teammateIds(board)
+  if (allies.length) {
+    const ours = id === board.viewerSeatId || allies.includes(id)
+    return ours ? 'Our turn' : allies.length === 2 ? 'Archenemy’s turn' : 'Their turn'
   }
   if (id === board.viewerSeatId) {
     return 'Your turn'

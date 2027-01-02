@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, expect, jest, mock, spyOn, test } from 'bun:test'
-import { GameHealthInputSchema } from '@contract/game-health'
+import { GameHealthInputSchema, type TableTraceMessage } from '@contract/game-health'
 import {
   TABLE_CLOSE,
+  teamTable,
   type TableCloseReason,
   type TableSeat,
   type TableState,
@@ -19,10 +20,11 @@ import {
   type GREToClientMessage,
   ZoneType,
 } from '@engine/generated/gre'
-import { fullGameState } from '@engine/testing/gre-test-frames'
+import { availableActions, fullGameState } from '@engine/testing/gre-test-frames'
 import { BrowserDeckRejected, BrowserEngineFailure } from '@engine/worker/browser-engine'
 import { track } from '@shared/observability/analytics'
 import * as privatePath from '@shared/observability/private-path'
+import { featureGates } from '@shared/release/feature-gates'
 import { TableHealth } from './table-health'
 import type { HostEngine } from './table-host'
 import { tablePacketBytes } from './table-link'
@@ -45,11 +47,11 @@ class Socket {
   say(table: TableState) {
     this.onmessage?.({ data: JSON.stringify({ type: 'table', table }) })
   }
-  deal(game: number, format: TableState['format'] = 'constructed') {
-    const seats = format === 'commander-2hg' ? [HOST, GUEST, 3, 4] : [HOST, GUEST]
+  deal(game: number, format: TableState['format'] = 'constructed', people = [HOST, GUEST]) {
+    const seats = format === 'commander' || teamTable(format) ? [HOST, GUEST, 3, 4] : [HOST, GUEST]
     const players = seats.map((seat) => ({
       seat,
-      person: seat === HOST || seat === GUEST,
+      person: people.includes(seat),
       deck: { name: 'Goblins', list: '60 Mountain' },
     }))
     this.onmessage?.({
@@ -61,8 +63,18 @@ class Socket {
     game: number,
     matchId = 'browser-01234567-89ab-4def-8123-456789abcdef',
     format: TableState['format'] = 'constructed',
+    receipts?: true,
+    hostRestoreRef?: string,
   ) {
-    const packet = { kind: 'play', game, player: 2, format, matchId } as const
+    const packet = {
+      kind: 'play',
+      game,
+      player: 2,
+      format,
+      matchId,
+      receipts,
+      hostRestoreRef,
+    } as const
     this.onmessage?.({ data: tablePacketBytes(HOST, packet).buffer })
   }
   drop(reason?: TableCloseReason) {
@@ -193,7 +205,11 @@ function guestPlaying() {
   hand(GUEST)
 }
 
-async function hostPlaying(refuse?: Error, tableSetup: Partial<TableState> = {}) {
+async function hostPlaying(
+  refuse?: Error,
+  tableSetup: Partial<TableState> = {},
+  people?: number[],
+) {
   let broken: (error?: unknown) => void = () => undefined
   open((crashed) => {
     broken = crashed
@@ -217,7 +233,7 @@ async function hostPlaying(refuse?: Error, tableSetup: Partial<TableState> = {})
   })
   Socket.last.say(lobby(HOST))
   Socket.last.say(table(HOST, 'starting', 1, tableSetup))
-  Socket.last.deal(1, tableSetup.format)
+  Socket.last.deal(1, tableSetup.format, people)
   await settle()
   return (error?: unknown) => broken(error)
 }
@@ -598,15 +614,16 @@ test('a guest’s game counts in statistics at its first board, not again after 
 test.each([
   ['constructed', 'constructed'],
   ['commander-2hg', 'commander'],
+  ['commander-archenemy', 'commander'],
 ] as const)(
-  'a %s table page sends each player’s own game and ordinary usage to statistics',
+  'a %s table page sends each player’s own game, observations and ordinary usage',
   async (format, gameType) => {
     const path = { ...privatePath }
     const page = globalThis as { umami?: unknown }
     const events: [string, Record<string, unknown>][] = []
     const tableSetup = {
       format,
-      ...(format === 'commander-2hg'
+      ...(teamTable(format)
         ? {
             seats: [
               seat(HOST),
@@ -617,8 +634,13 @@ test.each([
           }
         : {}),
     }
-    const playThrough = () => {
-      fold(fullGameState(1, { turnInfo: { turnNumber: 10 } }))
+    const playThrough = (viewer: number) => {
+      fold(
+        fullGameState(1, {
+          turnInfo: { turnNumber: 10, priorityPlayer: viewer, decisionPlayer: viewer },
+        }),
+        availableActions(1, 2, [{ actionType: ActionType.Pass }]),
+      )
       const { events } = greStore as unknown as { events: { emit(...event: unknown[]): void } }
       events.emit('actionSent', ActionType.Cast)
       finish()
@@ -632,15 +654,26 @@ test.each([
       track: (name: string, data: Record<string, unknown>) => void events.push([name, data]),
       identify: () => undefined,
     }
+    const trace = spyOn(reporting, 'sendGameHealth').mockImplementation(() => {})
     try {
       await hostPlaying(undefined, tableSetup)
-      playThrough()
+      playThrough(HOST)
+      await settle()
       room.dispose()
       open()
       Socket.last.say(table(GUEST, 'starting', 1, tableSetup))
       Socket.last.play(1, `browser-${crypto.randomUUID()}`, format)
-      playThrough()
+      playThrough(GUEST)
+      await settle()
+      const boards = trace.mock.calls
+        .map(([line]) => GameHealthInputSchema.parse({ ...line, page_release: 'abcdef1' }))
+        .filter((line) => line.event === 'table.trace' && line.stage === 'board')
+      expect(boards).toMatchObject([
+        { role: 'host', game_type: format, people: 2, seats: teamTable(format) ? 4 : 2 },
+        { role: 'guest', game_type: format, people: 2, seats: teamTable(format) ? 4 : 2 },
+      ])
     } finally {
+      trace.mockRestore()
       delete page.umami
       await mock.module('@shared/observability/private-path', () => path)
     }
@@ -660,7 +693,7 @@ test.each([
     }
     const [host, guest] = [events[0]![1], events[5]![1]]
     expect([host['table_size'], guest['table_size']]).toEqual([
-      format === 'commander-2hg' ? 4 : 2,
+      teamTable(format) ? 4 : 2,
       undefined,
     ])
     expect(events[6]![1]).toEqual({ attempt_id: guest['attempt_id'] })
@@ -682,7 +715,7 @@ test('both real board sources share just the diagnostic game reference and a rem
     room.dispose()
     open()
     Socket.last.say(table(GUEST, 'playing'))
-    Socket.last.play(1, id)
+    Socket.last.play(1, id, 'constructed', true)
     await settle()
     const boards = () =>
       trace.mock.calls
@@ -695,6 +728,7 @@ test('both real board sources share just the diagnostic game reference and a rem
     expect(host).toMatchObject({ role: 'host', seat: 1, people: 2, seq: 1 })
     expect(guest).toMatchObject({
       role: 'guest',
+      play: 'friends',
       seat: 2,
       people: 2,
       seq: 1,
@@ -702,6 +736,7 @@ test('both real board sources share just the diagnostic game reference and a rem
     })
     expect(guest!['page_ref']).not.toBe(host!['page_ref'])
     expect(JSON.stringify(trace.mock.calls)).not.toContain(id)
+    await greStore.concede()
     Socket.last.drop()
     await later()
     Socket.last.say(table(GUEST, 'playing'))
@@ -709,14 +744,16 @@ test('both real board sources share just the diagnostic game reference and a rem
     await settle()
     const stages = () =>
       trace.mock.calls.map(([line]) => (line as Record<string, unknown>)['stage'])
-    expect(stages()).toEqual(['board', 'stopped', 'board', 'interrupted'])
+    expect(stages()).toEqual(['board', 'stopped', 'board', 'relay-handover', 'interrupted'])
     hand(GUEST)
     await settle()
     expect(trace.mock.calls.at(-1)?.[0]).toMatchObject({
       stage: 'returned',
       page_ref: guest!['page_ref'],
-      seq: 3,
+      seq: 4,
+      answer_issue: 'unconfirmed',
     })
+    expect((trace.mock.calls.at(-1)?.[0] as Record<string, unknown>)['answer_wait_ms']).toBeNumber()
     expect((trace.mock.calls.at(-1)?.[0] as Record<string, unknown>)['recovery_ms']).toBeNumber()
     Socket.last.play(1, id)
     hand(GUEST)
@@ -739,6 +776,130 @@ test('both real board sources share just the diagnostic game reference and a rem
   }
 })
 
+test('a returning guest records its usable board once per page and host restore', async () => {
+  const trace = spyOn(reporting, 'sendGameHealth').mockImplementation(() => {})
+  try {
+    open()
+    const matchId = `browser-${crypto.randomUUID()}`
+    const interruptedBeforeBoard = crypto.randomUUID()
+    const first = crypto.randomUUID()
+    const next = crypto.randomUUID()
+    const rows = () =>
+      trace.mock.calls.map(([line]) =>
+        GameHealthInputSchema.parse({ ...line, page_release: 'abcdef1' }),
+      )
+    const receipts = () =>
+      rows().filter(
+        (line): line is TableTraceMessage =>
+          line.event === 'table.trace' && line.host_restore_ref !== undefined,
+      )
+    const hostBack = () =>
+      Socket.last.say(
+        table(GUEST, 'playing', 1, {
+          seats: [seat(HOST, { link: 2 }), seat(GUEST), empty(3), empty(4)],
+        }),
+      )
+    const midgame = (priorityPlayer: number) =>
+      fold(
+        fullGameState(1, {
+          turnInfo: { turnNumber: 5, priorityPlayer, decisionPlayer: priorityPlayer },
+        }),
+      )
+    const offerPass = () => fold(availableActions(1, 2, [{ actionType: ActionType.Pass }]))
+    Socket.last.say(table(GUEST, 'playing'))
+    Socket.last.play(1, matchId, 'constructed', true, interruptedBeforeBoard)
+    Socket.last.say(hostAway())
+    midgame(GUEST)
+    offerPass() // Late publication after the first connection dropped.
+    await settle()
+    expect(receipts()).toHaveLength(0)
+    hostBack()
+    Socket.last.play(1, matchId, 'constructed', true, first)
+    midgame(GUEST)
+    expect(greStore.isBrowserBoardReady).toBe(true)
+    expect(greStore.canPass).toBe(false)
+    await settle()
+    expect(receipts()).toHaveLength(0)
+    offerPass()
+    expect(greStore.canPass).toBe(true)
+    await settle()
+    expect(receipts()).toMatchObject([
+      {
+        stage: 'board',
+        host_restore_ref: first,
+        guest_return: 'fresh-page',
+        guest_board_ms: expect.any(Number),
+      },
+    ])
+    Socket.last.say(hostAway())
+    hostBack()
+    Socket.last.play(1, matchId, 'constructed', true, next)
+    Socket.last.say(hostAway())
+    midgame(HOST) // The replacement connection already dropped too.
+    await settle()
+    expect(receipts()).toHaveLength(1)
+    hostBack()
+    Socket.last.play(1, matchId, 'constructed', true, next)
+    midgame(GUEST)
+    await settle()
+    expect(receipts()).toHaveLength(1)
+    midgame(HOST) // Same turn, but now the board can show a real wait for another seat.
+    await settle()
+    expect(receipts()).toMatchObject([
+      { host_restore_ref: first },
+      {
+        stage: 'returned',
+        host_restore_ref: next,
+        guest_return: 'same-page',
+        recovery_ms: expect.any(Number),
+      },
+    ])
+    expect(
+      rows().filter((row) => row.event === 'table.trace' && row.stage === 'interrupted'),
+    ).toHaveLength(1)
+    Socket.last.say(hostAway())
+    hostBack()
+    Socket.last.play(1, matchId, 'constructed', true, next)
+    hand(GUEST)
+    await settle()
+    expect(receipts()).toHaveLength(2)
+    room.dispose()
+    open()
+    hostBack()
+    Socket.last.play(1, matchId, 'constructed', true, next)
+    hand(GUEST)
+    await settle()
+    const secondPage = receipts().at(-1)
+    expect(receipts()).toHaveLength(3)
+    expect(secondPage).toMatchObject({ host_restore_ref: next, guest_return: 'fresh-page' })
+    expect(secondPage?.page_ref).not.toEqual(receipts()[1]?.page_ref)
+  } finally {
+    trace.mockRestore()
+  }
+})
+
+test('a guest already in the lobby is not a fresh page when it misses the original deal', async () => {
+  const trace = spyOn(reporting, 'sendGameHealth').mockImplementation(() => {})
+  try {
+    open()
+    Socket.last.say(lobby(GUEST))
+    Socket.last.say(hostAway())
+    Socket.last.say(table(GUEST, 'playing'))
+    const ref = crypto.randomUUID()
+    Socket.last.play(1, `browser-${crypto.randomUUID()}`, 'constructed', true, ref)
+    hand(GUEST)
+    await settle()
+    expect(trace.mock.calls.at(-1)?.[0]).toMatchObject({
+      stage: 'board',
+      host_restore_ref: ref,
+      guest_return: 'same-page',
+      guest_board_ms: undefined,
+    })
+  } finally {
+    trace.mockRestore()
+  }
+})
+
 test('a knocked-out host losing the engine while others play reports a stop', async () => {
   const trace = spyOn(reporting, 'sendGameHealth').mockImplementation(() => {})
   try {
@@ -752,6 +913,31 @@ test('a knocked-out host losing the engine while others play reports a stop', as
     await settle()
     expect(trace.mock.calls.at(-1)?.[0]).toMatchObject({ role: 'host', stage: 'stopped' })
   } finally {
+    trace.mockRestore()
+  }
+})
+
+test('a Friends host with three bots is not sampled as a solo match', async () => {
+  const trace = spyOn(reporting, 'sendGameHealth').mockImplementation(() => {})
+  const audience = spyOn(reporting, 'gameHealthAudience').mockReturnValue(true)
+  const share = spyOn(featureGates, 'observationShare').mockReturnValue(10)
+  try {
+    const seats = [seat(HOST), ...[2, 3, 4].map((i) => seat(i, { kind: 'computer' }))]
+    await hostPlaying(undefined, { seats, format: 'commander' }, [HOST])
+    hand(HOST)
+    await settle()
+    expect(trace.mock.calls.map(([line]) => line)).toEqual([
+      expect.objectContaining({
+        role: 'host',
+        play: 'friends',
+        people: 1,
+        seats: 4,
+        stage: 'board',
+      }),
+    ])
+  } finally {
+    share.mockRestore()
+    audience.mockRestore()
     trace.mockRestore()
   }
 })

@@ -681,7 +681,9 @@ test('shows dungeon progress as an emblem tile without duplicating the command-z
         name: 'Lost Mine of Phandelver',
         types: 'Dungeon',
         imageUrl: 'https://cards.scryfall.io/normal/front/dungeon.jpg',
-        abilities: { 146074: { text: 'Goblin Lair — Create a Goblin token.' } },
+        abilities: {
+          146074: { text: 'Goblin Lair — Create a Goblin token.', roomName: 'Goblin Lair' },
+        },
       },
     ],
   ])

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { expect, fn, userEvent, within } from 'storybook/test'
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import jsQR from 'jsqr'
 import '@shell/public-theme.css'
 import { InviteLink } from './InviteLink'
@@ -7,7 +7,7 @@ import { InviteLink } from './InviteLink'
 const meta = {
   title: 'Controls/Invite link',
   component: InviteLink,
-  args: { link: 'https://example.org/play/table#aabb0011ccdd2233eeff445566778899' },
+  args: { kind: 'table', link: 'https://example.org/play/table#aabb0011ccdd2233eeff445566778899' },
   decorators: [
     (Story) => (
       <div className="public-theme">
@@ -20,6 +20,18 @@ const meta = {
 export default meta
 
 type Story = StoryObj<typeof meta>
+
+function trackInvites() {
+  const before = window.umami
+  const track = fn<NonNullable<Window['umami']>['track']>()
+  window.umami = { track, identify: () => {} }
+  return {
+    track,
+    restore: () => {
+      window.umami = before
+    },
+  }
+}
 
 function mockSharing(share?: Navigator['share']): () => void {
   const originalShare = Object.getOwnPropertyDescriptor(navigator, 'share')
@@ -45,6 +57,7 @@ function retryCopy(inDialog: boolean): NonNullable<Story['play']> {
     const canvas = within(canvasElement)
     const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
     const writeText = fn(async (_link: string) => {}).mockRejectedValueOnce(new Error('Denied'))
+    const { track, restore } = trackInvites()
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
     try {
       let controls = canvas
@@ -60,11 +73,23 @@ function retryCopy(inDialog: boolean): NonNullable<Story['play']> {
       await expect(input).toHaveFocus()
       await expect(input.selectionStart).toBe(0)
       await expect(input.selectionEnd).toBe(args.link.length)
+      await expect(track.mock.calls.filter(([, data]) => data?.['method'] === 'copy')).toEqual([])
+      track.mockImplementation((_, data) => {
+        if (data?.['method'] === 'copy') {
+          throw new Error('Tracker unavailable')
+        }
+      })
       await userEvent.click(copy)
       await expect(await controls.findByRole('button', { name: 'Link copied' })).toBeVisible()
+      await userEvent.click(controls.getByRole('button', { name: 'Link copied' }))
       await expect(writeText).toHaveBeenLastCalledWith(args.link)
       await expect(controls.queryByRole('textbox')).toBeNull()
+      await expect(track.mock.calls.filter(([, data]) => data?.['method'] === 'copy')).toEqual([
+        ['invite-action', { kind: args.kind, method: 'copy' }],
+        ['invite-action', { kind: args.kind, method: 'copy' }],
+      ])
     } finally {
+      restore()
       if (original) {
         Object.defineProperty(navigator, 'clipboard', original)
       } else {
@@ -92,12 +117,13 @@ export const OneShareAtATime: Story = {
     return mockSharing(pendingShare)
   },
   play: async ({ canvasElement, args }) => {
-    let finish!: () => void
-    const open = new Promise<void>((resolve) => {
-      finish = resolve
+    let cancel!: () => void
+    const open = new Promise<void>((_, reject) => {
+      cancel = () => reject(new DOMException('Cancelled', 'AbortError'))
     })
     pendingShare.mockReturnValueOnce(open).mockResolvedValue(undefined)
     const share = within(canvasElement).getByRole('button', { name: 'Share invite' })
+    const { track, restore } = trackInvites()
     try {
       await userEvent.dblClick(share)
       await expect(pendingShare).toHaveBeenCalledTimes(1)
@@ -105,12 +131,19 @@ export const OneShareAtATime: Story = {
         title: 'Forge invite',
         url: args.link,
       })
+      await expect(track).not.toHaveBeenCalled()
+      cancel()
+      await open.catch(() => {})
+      await expect(track).not.toHaveBeenCalled()
+      await userEvent.click(share)
+      await expect(pendingShare).toHaveBeenCalledTimes(2)
+      await expect(track.mock.calls).toEqual([
+        ['invite-action', { kind: 'table', method: 'share' }],
+      ])
     } finally {
-      finish()
-      await open
+      cancel()
+      restore()
     }
-    await userEvent.click(share)
-    await expect(pendingShare).toHaveBeenCalledTimes(2)
   },
 }
 
@@ -120,6 +153,7 @@ const verifyInvite: NonNullable<Story['play']> = async ({ canvasElement, args })
   const canvas = within(canvasElement)
   const share = fn<Navigator['share']>(async () => {})
   const restore = mockSharing(share)
+  const analytics = trackInvites()
   try {
     const trigger = canvas.getByRole('button', { name: 'Show QR' })
     await userEvent.click(trigger)
@@ -140,7 +174,19 @@ const verifyInvite: NonNullable<Story['play']> = async ({ canvasElement, args })
     await expect(trigger).toHaveFocus()
     await userEvent.click(canvas.getByRole('button', { name: 'Share invite' }))
     await expect(share).toHaveBeenCalledWith({ title: 'Forge invite', url: args.link })
+    await userEvent.click(trigger)
+    const reopened = await screen.findByRole('dialog', { name: 'Invite friends' })
+    const reopenedImage = await within(reopened).findByRole<HTMLImageElement>('img')
+    await reopenedImage.decode()
+    await waitFor(() =>
+      expect(analytics.track.mock.calls).toEqual([
+        ['invite-action', { kind: args.kind, method: 'qr' }],
+        ['invite-action', { kind: args.kind, method: 'share' }],
+        ['invite-action', { kind: args.kind, method: 'qr' }],
+      ]),
+    )
   } finally {
+    analytics.restore()
     restore()
   }
 }
@@ -148,6 +194,9 @@ const verifyInvite: NonNullable<Story['play']> = async ({ canvasElement, args })
 export const TableInvite: Story = { play: verifyInvite }
 
 export const DraftInvite: Story = {
-  args: { link: 'https://example.org/play/table?pod#aabb0011ccdd2233eeff445566778899' },
+  args: {
+    kind: 'pod',
+    link: 'https://example.org/play/table?pod#aabb0011ccdd2233eeff445566778899',
+  },
   play: verifyInvite,
 }

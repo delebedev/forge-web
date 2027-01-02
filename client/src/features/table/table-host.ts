@@ -1,6 +1,6 @@
 /** The host's game: one match in this page's engine, with the guests' pages playing through the relay. */
 import { deckFormatFor, type TableEvent, type TableSeat } from '@contract/table-wire'
-import { copiesOver } from '@engine/runtime/match-copies'
+import { copiesOver, copyLoadBlocked } from '@engine/runtime/match-copies'
 import { GameReleases } from '@engine/runtime/game-releases'
 import { HostJournal } from '@engine/worker/host-journal'
 export { forgetHostGame } from '@engine/worker/host-journal'
@@ -15,6 +15,7 @@ import type { BrowserFriendMatch } from '@engine/worker/friend-match'
 import { ANALYTICS_RELEASE, statsId } from '@shared/observability/analytics'
 import { featureGates } from '@shared/release/feature-gates'
 import { hostFault } from './table-health'
+import type { HostRestoreTrace } from './host-restore-trace'
 import type { TablePacket } from './table-link'
 
 export type Deal = Extract<TableEvent, { type: 'deal' }>
@@ -44,6 +45,7 @@ export class TableHost {
   private restoredEngine = false
   private match?: BrowserFriendMatch
   private journal?: HostJournal
+  private restore?: HostRestoreTrace
   private readonly code?: string
 
   get matchId(): string | undefined {
@@ -82,12 +84,14 @@ export class TableHost {
 
   private getEngine(gameId?: string, copyId?: string): HostEngine {
     const savedEngine = gameId ? this.journal?.savedEngine : undefined
+    const copyStopped =
+      !!this.code && (savedEngine ? copyLoadBlocked(copyId, 'table') : copiesOver(copyId, 'table'))
     const images =
       !!this.code &&
-      !copiesOver(copyId) &&
+      !copyStopped &&
       (gameId ? featureGates.forGame(gameId) : featureGates.nextGame()).isOn('match_copies_3')
     if (gameId && !images) {
-      this.journal?.skipCopies()
+      this.journal?.skipCopies(copyStopped ? 'after-failure' : 'disabled')
     }
     // A deck check can warm the worker before the game receives its gate answer.
     if (
@@ -121,8 +125,10 @@ export class TableHost {
     { game, format, players, resume }: Deal,
     matchId: string,
     attemptId: string,
+    restore?: HostRestoreTrace,
   ): Promise<'started' | 'stale' | (ReturnType<typeof hostFault> & { player?: number })> {
     this.reset()
+    this.restore = restore
     this.game = game
     this.format = format
     const guests = new Map<number, Guest>()
@@ -158,6 +164,7 @@ export class TableHost {
             seats: players.map(({ seat }) => seat),
           },
           !!resume,
+          restore?.progress,
         )
         if (this.game !== game) {
           journal.close()
@@ -189,7 +196,12 @@ export class TableHost {
       }
       this.match = match
       this.guests = guests
-      if (this.journal && engine instanceof BrowserEngine && engine.images) {
+      if (
+        this.journal &&
+        engine instanceof BrowserEngine &&
+        engine.images &&
+        !copiesOver(copyId, 'table')
+      ) {
         this.journal.enableCopies(
           copyId,
           () => greStore.turnNumber,
@@ -200,6 +212,7 @@ export class TableHost {
         matchId: match.matchId,
         gameType: deckFormatFor(format),
         ...(format === 'commander-2hg' && { twoHeadedGiant: true }),
+        ...(format === 'commander-archenemy' && { archenemy: true }),
         privateMatch: true,
         attemptId,
         replayAttemptId: resume ? this.journal?.setup.attemptId : undefined,
@@ -219,6 +232,7 @@ export class TableHost {
       if (this.game !== game) {
         return 'stale'
       }
+      restore?.progress.failed(error)
       this.reset()
       const fault = hostFault(error)
       return error instanceof BrowserDeckRejected ? { ...fault, player: error.seat } : fault
@@ -266,6 +280,8 @@ export class TableHost {
               player: guest.player,
               format: this.format,
               matchId: match.matchId,
+              receipts: true,
+              hostRestoreRef: this.restore?.boardTrace?.pageRef,
             })
           }
         }
@@ -314,7 +330,14 @@ export class TableHost {
       case 'frame': {
         const guest = this.guests.get(seat)
         if (packet.game === this.game && guest?.attached && this.match) {
+          if (packet.answer !== undefined) {
+            this.send(seat, { kind: 'receipt', game: packet.game, answer: packet.answer })
+          }
+          const restore = packet.answer === undefined ? undefined : this.restore
           await this.guestSent(this.match, guest.player, packet.bytes)
+          if (restore && restore === this.restore) {
+            restore.processed(guest.player)
+          }
         }
         break
       }
@@ -325,16 +348,22 @@ export class TableHost {
       }
       case 'catalog': {
         const guest = this.guests.get(seat)
-        if (!guest?.attached || !this.match) {
-          return
-        }
-        const cards = await this.match.guestCardMeta(guest.player, packet.ids)
-        this.send(seat, { kind: 'cards', id: packet.id, cards: Object.fromEntries(cards) })
+        const cards =
+          guest?.attached && this.match
+            ? await this.match.guestCardMeta(guest.player, packet.ids).catch(() => null)
+            : null
+        this.send(seat, {
+          kind: 'cards',
+          id: packet.id,
+          cards: cards ? Object.fromEntries(cards) : {},
+          ...(!cards && { unavailable: true }),
+        })
       }
     }
   }
 
   reset(): void {
+    this.restore = undefined
     this.journal?.close()
     this.journal = undefined
     // A rematch always uses the current release, even after loading a retained engine.

@@ -1,5 +1,6 @@
 import { expect, mock, spyOn, test } from 'bun:test'
 import type { GateName } from '@contract/feature-gates'
+import { endCopies } from '@engine/runtime/match-copies'
 import { greStore } from '@engine/runtime/gre-store'
 import { BrowserEngine } from '@engine/worker/browser-engine'
 import { HostJournal } from '@engine/worker/host-journal'
@@ -18,18 +19,28 @@ const deal: Deal = {
   })),
 }
 
-for (const scenario of ['gate stopped', 'copy interrupted', 'resume with copies']) {
+for (const scenario of ['gate stopped', 'copy interrupted', 'resume with copies', 'slow copy']) {
   test(`host worker selection after a deck check: ${scenario}`, async () => {
     const on = new GateAnswers<GateName>(new Map([['match_copies_3', { on: true, sent: 'on' }]]))
     const next = spyOn(featureGates, 'nextGame').mockReturnValue(on)
     const resume = scenario !== 'gate stopped'
     const enabled = scenario === 'resume with copies'
+    const canLoad = enabled || scenario === 'slow copy'
     const gate = spyOn(featureGates, 'forGame').mockImplementation((id) =>
       resume && id === 'stats-current' ? on : new GateAnswers(),
     )
-    const read = spyOn(localStore, 'getItem').mockImplementation((key) =>
-      key === 'forge:gre:copying' && scenario === 'copy interrupted' ? 'stats-original' : null,
-    )
+    const marker = new Map<string, string>()
+    const read = spyOn(localStore, 'getItem').mockImplementation((key) => marker.get(key) ?? null)
+    const write = spyOn(localStore, 'setItem').mockImplementation((key, value) => {
+      marker.set(key, value)
+      return true
+    })
+    if (scenario === 'copy interrupted') {
+      marker.set('forge:gre:copying:table', 'stats-original')
+    }
+    if (scenario === 'slow copy') {
+      endCopies('stats-original', 'too-slow', 'table')
+    }
     const enableCopies = mock(() => {})
     const skipCopies = mock(() => {})
     const open = spyOn(HostJournal, 'open').mockImplementation(
@@ -69,8 +80,11 @@ for (const scenario of ['gate stopped', 'copy interrupted', 'resume with copies'
       expect(
         await host.start({ ...deal, ...(resume && { resume: true }) }, 'match', 'current'),
       ).toBe('started')
-      expect(engines).toEqual([true, enabled])
-      expect(skipCopies).toHaveBeenCalledTimes(enabled ? 0 : 1)
+      expect(engines).toEqual([true, canLoad])
+      expect(skipCopies).toHaveBeenCalledTimes(canLoad ? 0 : 1)
+      if (!canLoad) {
+        expect(skipCopies).toHaveBeenCalledWith(resume ? 'after-failure' : 'disabled')
+      }
       expect(enableCopies).toHaveBeenCalledTimes(enabled ? 1 : 0)
       if (enabled) {
         expect(enableCopies).toHaveBeenCalledWith(
@@ -81,7 +95,7 @@ for (const scenario of ['gate stopped', 'copy interrupted', 'resume with copies'
       }
     } finally {
       host.dispose()
-      for (const spy of [next, gate, read, open, connect]) {
+      for (const spy of [next, gate, read, write, open, connect]) {
         spy.mockRestore()
       }
     }

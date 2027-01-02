@@ -246,11 +246,6 @@ export function createFixture(startId = 100) {
       opponentSeatId: OPPONENT_SEAT,
       currentMatchId: 'catalogue',
       currentGameType: 'constructed',
-      messageTypeFeed: [],
-      lastMessage: '',
-      trafficStats: { sentBytes: 0, recvBytes: 0, sentMessages: 0, recvMessages: 0 },
-      logs: [],
-      errorCount: 0,
     }
   }
 

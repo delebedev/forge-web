@@ -23,7 +23,7 @@ export function controls(frame: () => TableFrame, current: () => Scene) {
   // stack. Keep the order in which the player picked its new targets.
   let retarget:
     { id: number; generation?: number; name: string; targets: Map<number, string> } | undefined
-  let cast: { id: number; payment?: string; generation?: number } | undefined
+  let cast: { id: number; generation?: number } | undefined
   return {
     binding,
     dispose() {
@@ -33,16 +33,13 @@ export function controls(frame: () => TableFrame, current: () => Scene) {
         queueMicrotask(() => last.unmount())
       }
     },
-    // Draft labels are local to this match. Only the bound family owns answers.
-    paymentHint: () =>
-      cast && cast.generation === frame().board.motionGeneration ? cast?.payment : undefined,
     drawChoice(
       host: HTMLElement,
       assignment: HTMLElement,
       displayed: Scene,
       inert: boolean,
       inspect: (c: Card) => void,
-      preview: (c?: Card) => void,
+      preview: (c?: Card, markSource?: boolean) => void,
       menu?: OfferMenu,
     ) {
       const prompt = displayed.choice
@@ -77,7 +74,6 @@ export function controls(frame: () => TableFrame, current: () => Scene) {
           createElement(PromptDock, {
             prompt: displayed.recordedPrompt,
             binding: null,
-            targetArrows: board.targetArrows,
             onHover: (view) => preview(view ? card(view) : undefined),
             onInspect: (view) => inspect(card(view)),
             cards: [
@@ -163,11 +159,6 @@ export function controls(frame: () => TableFrame, current: () => Scene) {
               cast: {
                 view: bound?.view ?? prompt,
                 controls: bound?.controls ?? null,
-                note: (text: string) => {
-                  if (pending && cast === pending) {
-                    pending.payment = text
-                  }
-                },
               },
             }),
           )
@@ -184,8 +175,8 @@ export function controls(frame: () => TableFrame, current: () => Scene) {
             binding: live,
             cards,
             battlefield,
-            targetArrows: board?.targetArrows,
             inspect,
+            preview: (source) => preview(source, true),
             notice: board?.actionNotice ?? undefined,
           }),
         )
@@ -226,7 +217,6 @@ export function controls(frame: () => TableFrame, current: () => Scene) {
           binding: live,
           onHover: (view) => preview(view ? card(view) : undefined),
           cards,
-          targetArrows: board?.targetArrows,
           inspectableCards: board?.inspectableCards,
           notice: board?.actionNotice,
         }),

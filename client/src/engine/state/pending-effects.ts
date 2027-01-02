@@ -1,4 +1,5 @@
-import { GameObjectType, Visibility, ZoneType } from '../generated/gre'
+import { cardView } from './gre-card-view'
+import { CardType, GameObjectType, Visibility, ZoneType } from '../generated/gre'
 import { effectView } from './emblem-projection'
 import type { GreTables } from './gre-tables'
 import type { CardMeta, CardView } from './gre-view-types'
@@ -17,6 +18,18 @@ export function pendingEffects(
 ): PendingEffect[] {
   const effects: PendingEffect[] = []
   for (const holder of tables.objects.values()) {
+    if (
+      holder.cardTypes?.includes(CardType.Scheme) &&
+      holder.visibility === Visibility.Public &&
+      !holder.isFacedown &&
+      tables.zones.get(holder.zoneId ?? 0)?.type === ZoneType.Command
+    ) {
+      const source = cardView(holder, [], metadata, undefined, ZoneType.Command)
+      if (source) {
+        effects.push({ source, label: 'Scheme', count: 1 })
+      }
+      continue
+    }
     if (
       holder.type !== GameObjectType.TriggerHolder ||
       holder.visibility !== Visibility.Public ||

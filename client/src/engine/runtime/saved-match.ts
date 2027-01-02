@@ -68,8 +68,13 @@ export interface SavedMatchStorage {
   load(): Promise<SavedMatch | null>
   /** Replaces whatever was saved with a new match on keys older pages ignore. */
   begin(meta: SavedMatchMeta, inputs: Uint8Array[]): Promise<void>
-  /** Atomically replaces this exact save, retiring its writer identity even on older pages. */
-  promote(original: SavedMatch, destination: SavedMatch, signal: AbortSignal): Promise<void>
+  /** Atomically replaces this exact save and its writer, optionally moving the last copy with it. */
+  promote(
+    original: SavedMatch,
+    destination: SavedMatch,
+    signal: AbortSignal,
+    keepCopy?: boolean,
+  ): Promise<void>
   /** Claims the only trial for this saved attempt without modifying the save. */
   claimCrossBuild(saved: SavedMatch, signal: AbortSignal): Promise<boolean>
   crossBuildSpent(attemptId: string): Promise<boolean>
@@ -209,6 +214,10 @@ export class IndexedDbSavedMatches implements SavedMatchStorage {
     }
   }
 
+  hasSave(): Promise<boolean> {
+    return this.transact('readonly', async (tx) => !!(await this.current(tx)))
+  }
+
   load(): Promise<SavedMatch | null> {
     return this.transact('readonly', async (tx) => {
       const current = await this.current(tx)
@@ -240,7 +249,12 @@ export class IndexedDbSavedMatches implements SavedMatchStorage {
     })
   }
 
-  promote(original: SavedMatch, destination: SavedMatch, signal: AbortSignal): Promise<void> {
+  promote(
+    original: SavedMatch,
+    destination: SavedMatch,
+    signal: AbortSignal,
+    keepCopy = false,
+  ): Promise<void> {
     const { inputs, ...meta } = destination
     return this.transact(
       'readwrite',
@@ -251,6 +265,11 @@ export class IndexedDbSavedMatches implements SavedMatchStorage {
         const promoted = await this.promotion(tx)
         const store = tx.objectStore(META)
         const sameGame = original.config.matchId === meta.config.matchId
+        const sameEngine = original.config.engineBuild === meta.config.engineBuild
+        const copy: SavedCopy | undefined =
+          keepCopy && sameGame && sameEngine
+            ? await request(store.get(copyKey(original.attemptId)))
+            : undefined
         const spent = (await request(store.get(CROSS_BUILD))) === original.attemptId
         await this.retireLegacy(tx, sameGame ? original.config.matchId : undefined)
         signal.throwIfAborted()
@@ -260,12 +279,12 @@ export class IndexedDbSavedMatches implements SavedMatchStorage {
         } else {
           this.retirePromotion(tx, promoted)
         }
-        if (spent && original.config.engineBuild === meta.config.engineBuild) {
+        if (spent && sameEngine) {
           store.put(meta.attemptId, CROSS_BUILD)
         } else {
           store.delete(CROSS_BUILD)
         }
-        await this.writeSave(tx, meta, inputs)
+        await this.writeSave(tx, meta, inputs, copy)
       },
       signal,
     )
@@ -355,10 +374,18 @@ export class IndexedDbSavedMatches implements SavedMatchStorage {
     tx.objectStore(INPUTS).clear()
   }
 
-  private writeSave(tx: IDBTransaction, save: SavedMatchMeta, inputs: Uint8Array[]): Promise<void> {
+  private writeSave(
+    tx: IDBTransaction,
+    save: SavedMatchMeta,
+    inputs: Uint8Array[],
+    copy?: SavedCopy,
+  ): Promise<void> {
     const store = tx.objectStore(META)
     this.putMeta(tx, save)
     store.delete(everyCopy())
+    if (copy) {
+      store.put(copy, copyKey(save.attemptId))
+    }
     this.deleteInputs(store, save.attemptId)
     store.put(true, wholeKey(save.attemptId))
     inputs.forEach((bytes, index) => store.put(bytes, [save.attemptId, index]))
@@ -502,7 +529,12 @@ export class MemorySavedMatches implements SavedMatchStorage {
     this.copy = null
   }
 
-  async promote(original: SavedMatch, destination: SavedMatch, signal: AbortSignal): Promise<void> {
+  async promote(
+    original: SavedMatch,
+    destination: SavedMatch,
+    signal: AbortSignal,
+    keepCopy = false,
+  ): Promise<void> {
     signal.throwIfAborted()
     if (original.attemptId === destination.attemptId || !this.currentIs(original)) {
       throw new SavedMatchReplaced()
@@ -513,7 +545,13 @@ export class MemorySavedMatches implements SavedMatchStorage {
         ? destination.attemptId
         : undefined
     this.saved = structuredClone(destination)
-    this.copy = null
+    if (
+      !keepCopy ||
+      original.config.matchId !== destination.config.matchId ||
+      original.config.engineBuild !== destination.config.engineBuild
+    ) {
+      this.copy = null
+    }
   }
 
   async claimCrossBuild(saved: SavedMatch, signal: AbortSignal): Promise<boolean> {
@@ -575,4 +613,4 @@ export class MemorySavedMatches implements SavedMatchStorage {
   }
 }
 
-export const savedMatches: SavedMatchStorage = new IndexedDbSavedMatches()
+export const savedMatches = new IndexedDbSavedMatches()

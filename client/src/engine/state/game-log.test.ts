@@ -968,3 +968,33 @@ test('a reveal of the whole hand names a companion whose view was already standi
     'Shock reveals Soul Warden and Island.',
   ])
 })
+
+test('a scheme stays readable after leaving command even when metadata arrives late', () => {
+  const log = new GameLog()
+  const motion = {
+    type: [AnnotationType.SyntheticEvent],
+    affectorId: 2,
+    affectedIds: [2],
+    details: [
+      { key: 'type', valueInt32: [1000] },
+      { key: 'grp_id', valueInt32: [905] },
+    ],
+  }
+  const state = applyGsm(initial, {
+    gameStateId: 2,
+    annotations: [motion, { ...motion, details: [] }],
+  })
+  log.append(initial, state, false)
+  expect([...log.schemeIds()]).toEqual([905])
+  expect(
+    log.snapshot(new Map([[905, { name: 'The Test', rulesText: 'Draw a card.' }]])),
+  ).toMatchObject([
+    {
+      text: 'Opponent sets The Test in motion.',
+    },
+  ])
+  for (let id = 3; id <= GAME_LOG_LIMIT + 2; id++) {
+    log.append(initial, applyGsm(initial, { gameStateId: id, annotations: [cast] }), false)
+  }
+  expect([...log.schemeIds()]).toEqual([])
+})

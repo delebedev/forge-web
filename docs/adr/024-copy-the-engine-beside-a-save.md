@@ -76,8 +76,12 @@ sequenceDiagram
   Note over P,W: The player goes on. Any no: a new engine and the full replay
 ```
 
-A successful resume stores the match as a new save without a copy. The next
-copy follows as soon as the player has a decision.
+A successful solo resume gives the save a new writer. Normally the next
+decision can make a fresh copy. If the game stopped capturing because one was
+slow, a verified image moves with the save and can be used again. If it does
+not fit, the save is committed without it. A table host keeps its existing
+journal and image. Solo and table saves track stopped and interrupted copies
+separately.
 
 ## When every input replays instead
 
@@ -93,9 +97,10 @@ copy follows as soon as the player has a decision.
 - **An earlier copy of this match went wrong,** or its last resume failed. The
   copy may be what the page could not hold.
 
-In one resume the copy is tried once and the full replay once. If that fails
-too, the page stops and keeps the save. After two failed resumes in a row a
-reload no longer tries by itself: the player gets the offer to resume.
+In one resume the copy is tried once and the full replay once. A copy that
+fails to load or replay is not tried again on later returns. If full replay
+fails too, the page stops and keeps the save. After two failed solo resumes in
+a row a reload no longer tries by itself: the player gets the offer to resume.
 
 ## When a copy goes wrong as it is made
 
@@ -107,7 +112,8 @@ reload no longer tries by itself: the player gets the offer to resume.
   deleted and the move is written again. If it still does not fit, the match
   plays on unsaved, and a resume from the shorter save tells the player that
   the latest choices are undone. The save records that by a deletion, which a
-  full browser still takes, so it also outlives a killed browser.
+  full browser still takes, so it also outlives a killed browser. A table does
+  not apply a move unless its input is safely in the journal.
 
 After any of these but the first, and after a page or an engine that died
 _while_ a copy was made, the rest of that match runs on an engine started
@@ -173,8 +179,8 @@ On a Mac mini, in desktop Chrome:
 
 ## Limits
 
-- A second crash right after a resume, before the next copy is stored, replays every input. So does a crash while a copy is made.
-- A copy that stops the engine for over 3 seconds is the last of its game, which then resumes from its inputs.
+- A crash during capture falls back to replay. An interrupted write can leave an earlier complete image beside the input log.
+- A copy that stops the engine for over 3 seconds is the last capture of its game. An intact image can still be used on returns; the game takes no more copies.
 - A browser that cannot make, pack or store a copy plays on without, and the match resumes from its inputs.
 
 ## Who gets copies

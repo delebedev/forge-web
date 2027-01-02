@@ -254,9 +254,12 @@ export function mountSurface(
       scene,
       game.inert,
       showCard,
-      (card) => {
+      (card, markSource) => {
         if (wide.matches) {
           desktopView.preview(card)
+          if (markSource) {
+            world?.preview(card)
+          }
         }
       },
       menu,

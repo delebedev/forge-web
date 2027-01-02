@@ -60,6 +60,7 @@ export type GameEvent =
   | LifeEvent
   | ChoiceEvent
   | { kind: 'chance'; chance: Chance; source: CardReference | null }
+  | { kind: 'scheme'; seatId: number; card: CardReference }
   | { kind: 'monarch'; seatId: number }
 
 /**
@@ -282,6 +283,16 @@ export function projectGameEvents(previous: GameState, state: GameState): GameEv
   for (const annotation of annotations) {
     const affector = annotation.affectorId ?? 0
     const affected = annotation.affectedIds ?? []
+    if (
+      annotationHasType(annotation, AnnotationType.SyntheticEvent) &&
+      annotationDetailInt(annotation, 'type') === 1000
+    ) {
+      const card = cardReference(annotationDetailInt(annotation, 'grp_id'))
+      if (card && affector) {
+        events.push({ kind: 'scheme', seatId: affector, card })
+      }
+      continue
+    }
     if (annotationHasType(annotation, AnnotationType.RevealedCardCreated)) {
       // A private look names a temporary view, not the face-down permanent.
       for (const id of affected) {

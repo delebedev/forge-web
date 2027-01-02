@@ -44,7 +44,7 @@ test('a solo start shows the selected playmat without the battlefield or its con
     )
     expect(html).toContain('data-playmat=')
     expect(html).not.toContain('aria-label="Battlefield"')
-    expect(html).not.toContain('Board options')
+    expect(html).not.toContain('Game menu')
     if (browserPhase !== 'idle') {
       expect(html).toContain('Cancel')
     }
@@ -80,7 +80,7 @@ test('an embedded puzzle leaves loading, the objective and options to its host',
     greStore['publish']()
     const hosted = render(true)
     const standalone = render(false)
-    for (const label of ['Puzzle objective', 'Board options', 'Report a bug']) {
+    for (const label of ['Puzzle objective', 'Game menu']) {
       expect(hosted).not.toContain(label)
       expect(standalone).toContain(label)
     }
@@ -103,14 +103,14 @@ test('a private table keeps its options available before the deal', () => {
     <GrePlay browserPhase="active" privateTable={{ controls: <button>Leave table</button> }} />,
   )
   expect(html).toContain('data-playmat=')
-  expect(html).toContain('Board options')
+  expect(html).toContain('Game menu')
   expect(html).not.toContain('Battlefield')
 })
 
 test('a private table without controls still owns its loading feedback', () => {
   const html = renderToStaticMarkup(<GrePlay browserPhase="active" privateTable={{}} />)
   expect(html).toContain('data-playmat=')
-  expect(html).not.toContain('Board options')
+  expect(html).not.toContain('Game menu')
   expect(html).not.toContain('Starting game')
 })
 
@@ -120,7 +120,7 @@ test('a start that failed before the first hand keeps only the playmat behind th
   )
   expect(html).toContain('data-playmat=')
   expect(html).toContain('The game download didn’t finish.')
-  expect(html).not.toContain('Board options')
+  expect(html).not.toContain('Game menu')
   expect(html).not.toContain('role="progressbar"')
 })
 
@@ -185,7 +185,7 @@ test('a table before the deal names the people who are away', () => {
     </TablePeopleContext>,
   )
   expect(html).toContain('Waiting for Ada and Bo to reconnect.')
-  expect(html).not.toContain('Board options')
+  expect(html).not.toContain('Game menu')
   expect(html).not.toContain('Starting game')
 })
 

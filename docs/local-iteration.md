@@ -64,7 +64,7 @@ and `bun x vite preview --mode board-review` together. Only the listed puzzles
 are bundled. Use a trusted local network and a dedicated output directory if
 you also build for release. Never publish this preview.
 
-In solo play, open **Board options → Save moment**, optionally describe what
+In solo play, open **Game menu → Save moment**, optionally describe what
 felt wrong, then choose **Save replay**. Copy the link or open it from the
 review page on the same device. The replay opens read-only at the saved
 decision. Step back to see how it happened. It preserves game messages,
@@ -89,7 +89,7 @@ Every card picture, on the board and on every other page, becomes a blank one of
 the same size, so the layout stays as it is. Remove the key to bring the art back.
 In a browser test call `hideCardArt(page)` from `e2e/support/card-art.ts`. Storybook's
 Card art toolbar item is the same switch, and `bun run shots` turns it on unless
-you pass `--art`. **Hide card art** in Board options is a player's setting: it covers
+you pass `--art`. **Show card art** in Settings → Sound & board is a player's setting: it covers
 only the board and rearranges the stack.
 
 ### Edit and troubleshoot
@@ -174,10 +174,14 @@ the telemetry check sends events to external sinks.
 
 Enabled in production without release-specific configuration. Set
 `VITE_CROSS_BUILD_SOLO_RESUME=off` at build time to disable it, or `=on` to
-enable it locally. Save a Constructed or Commander match on one engine,
-then serve another engine and reopen it on the same origin. A different
-engine must pass replay validation before it can take over; same-build
-resume and Recover game use their own existing replay checks.
+enable it locally. Save a solo Constructed or Commander game after answering
+a decision. Serve a different engine on the same origin. If the original
+engine is still available and compatible, [the page uses it](deployment.md#a-saved-solo-game-and-a-new-engine).
+
+To exercise the fallback, have the local server return HTTP 404 for
+`/browser-engine/releases/<saved-engine-id>.json` before reopening the save.
+A network error leaves the lookup retryable. Recover game uses its own replay
+checks and cannot start a cross-build trial.
 
 The trial requires a saved decision, visible board, RNG position and one
 bound answer at the end of the save. An absent AI-cut record or a nonempty

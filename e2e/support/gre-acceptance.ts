@@ -85,21 +85,18 @@ export async function runGreAcceptanceSteps(
   await keepOpeningHandIfPrompt(page)
   const fullControl = page.getByRole('button', { name: 'Full control', exact: true })
   if (options.fullControl ?? scenario.headless?.full_control) {
-    const setting = page.getByRole('button', { name: /^Full control(?: · On)?$/ })
-    const menuButton = page.getByRole('button', { name: 'Board options', exact: true })
-    const openMenu = !(await setting.isVisible()) && (await menuButton.isVisible())
+    const menuButton = page.getByRole('button', { name: 'Game menu', exact: true })
+    const openMenu = !(await fullControl.isVisible()) && (await menuButton.isVisible())
     if (openMenu) {
       await menuButton.click()
     }
-    await expect(setting).toBeVisible({
+    await expect(fullControl).toBeVisible({
       timeout: 20_000,
     })
-    if (await fullControl.isVisible()) {
+    if ((await fullControl.getAttribute('aria-pressed')) !== 'true') {
       await fullControl.click()
     }
-    await expect(
-      page.getByRole('button', { name: 'Full control · On', exact: true }),
-    ).toHaveAttribute('aria-pressed', 'true')
+    await expect(fullControl).toHaveAttribute('aria-pressed', 'true')
     if (openMenu) {
       await menuButton.click()
     }

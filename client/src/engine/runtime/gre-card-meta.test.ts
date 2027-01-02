@@ -2,6 +2,50 @@ import { httpCardMeta } from '@shared/api/http-test-fixtures'
 import { expect, test } from 'bun:test'
 import { parseGreCardMeta } from './gre-card-meta'
 
+test('a combined tap and sacrifice cost survives card metadata decoding', () => {
+  const ability = {
+    text: 'Add one mana of any color.',
+    tapsSource: true,
+    otherActivationCost: 'Sacrifice this token',
+  }
+  const meta = parseGreCardMeta({ 42: { abilities: { 7: ability } } })
+  expect(meta.get(42)?.abilities?.[7]).toMatchObject(ability)
+})
+
+test('definition fields survive decoding with the declared face order', () => {
+  const abilities = {
+    7: { text: 'Draw a card.', loyaltyCost: '−X' },
+    9: { text: 'Draw a card.', loyaltyCost: '+1' },
+    12: { text: 'Scry 1.', roomName: 'The — Hall' },
+    13: { text: 'Mountaincycling {2}', keywordTitle: 'Mountaincycling' },
+    14: { text: 'Return target permanent.', modeTitle: 'Advanced' },
+  }
+  const card = parseGreCardMeta({
+    42: { loyaltyAbilityGrpIds: [9, 7, '7', 0, 9], abilities },
+  }).get(42)
+  expect(card?.loyaltyAbilityGrpIds).toEqual([9, 7])
+  expect(card?.abilities).toMatchObject(abilities)
+})
+
+test('only positive integer Fabricate amounts survive ability metadata decoding', () => {
+  const abilities = parseGreCardMeta({
+    42: {
+      abilities: {
+        7: { text: 'Fabricate', fabricateAmount: 2 },
+        8: { text: 'Fabricate', fabricateAmount: 0 },
+        9: { text: 'Fabricate', fabricateAmount: 1.5 },
+        10: { text: 'Fabricate', fabricateAmount: '1' },
+      },
+    },
+  }).get(42)?.abilities
+  expect(abilities).toEqual({
+    7: { text: 'Fabricate', manaCost: null, fabricateAmount: 2 },
+    8: { text: 'Fabricate', manaCost: null },
+    9: { text: 'Fabricate', manaCost: null },
+    10: { text: 'Fabricate', manaCost: null },
+  })
+})
+
 test('card metadata parses localized ability presentation', () => {
   const metadata = parseGreCardMeta({
     42: httpCardMeta(42, {

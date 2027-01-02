@@ -5,6 +5,7 @@ import { GuestPrintings } from './guest-printings'
 import type { CardMeta } from '../state/gre-view-types'
 import type { HostJournal } from './host-journal'
 import type { BrowserMatchSource } from './browser-match-source'
+import { HostRestoreError } from './host-restore-progress'
 
 export type BrowserFriendMatch = {
   matchId: string
@@ -25,7 +26,7 @@ export type FriendsDeal = [
   decks: string[],
   people: number[],
   seed: number,
-  gameType: 'constructed' | 'commander' | 'commander-2hg' | 'draft',
+  gameType: 'constructed' | 'commander' | 'commander-2hg' | 'commander-archenemy' | 'draft',
   onGuestFrame: FriendMatchState['onGuestFrame'],
   matchId?: string,
   journal?: HostJournal,
@@ -66,23 +67,26 @@ export async function openFriends(
       onGuestFrame(seat, frame)
     },
   }
+  const progress = journal?.restoreProgress
+  const ready = (restart?: boolean) =>
+    progress ? progress.load(() => worker.ready(restart)) : worker.ready(restart)
   let attemptedCopy = false
   const start = async (cuts?: number[], copy?: EngineCopy) => {
     if (copy && matchId) {
       attemptedCopy = true
       const restored = await worker.load(matchId, copy, cuts ?? [], friend)
       if ((await engine.randomPosition()) !== copy.random) {
-        throw new Error('Random stream differs from the copy')
+        throw new HostRestoreError('random-differs', 'Random stream differs from the copy')
       }
       return restored
     }
     if (attemptedCopy) {
-      await worker.ready(true)
+      await ready(true)
     }
     return worker.deal(friend, cuts)
   }
   if (journal) {
-    await worker.ready()
+    await ready()
   }
   const match = journal
     ? await journal.openMatch(engine.releaseId, start, worker.replay, () => engine.liveAiClock())

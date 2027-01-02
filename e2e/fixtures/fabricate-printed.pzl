@@ -1,0 +1,21 @@
+# Mechanic: Weaponcraft Enthusiast's own Fabricate 2 trigger offers counters or Servos.
+# Forcing: Weaponcraft Enthusiast is the only spell and the only Fabricate source.
+# AI behavior: No opposing cards compete with the trigger.
+# Failure modes: No decision, missing outcomes, or a wrong answer to the decision.
+# Card roles: Weaponcraft Enthusiast supplies the trigger; Swamp and two Forests pay for it.
+[metadata]
+Name:Printed Fabricate
+Goal:Survive
+Turns:4
+Difficulty:Easy
+Description:Cast Weaponcraft Enthusiast and choose between two +1/+1 counters and two Servos.
+
+[state]
+ActivePlayer=Human
+ActivePhase=Main1
+HumanLife=20
+AILife=20
+humanhand=Weaponcraft Enthusiast
+humanbattlefield=Swamp;Forest;Forest
+humanlibrary=Swamp;Swamp;Swamp;Swamp
+ailibrary=Island;Island;Island;Island

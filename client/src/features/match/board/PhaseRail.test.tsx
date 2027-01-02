@@ -1,23 +1,26 @@
 import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { PhaseRail } from './PhaseRail'
+import { PhaseRail, PHASES } from './PhaseRail'
 
-test('five phases expose exact stops for both turns without an untap stop', () => {
+test('the phase bar reports progress and leaves the eleven timing choices to the menu', () => {
   const html = renderToStaticMarkup(
-    <PhaseRail
-      seat="self"
-      taking
-      phaseName="Beginning"
-      stepName="Upkeep"
-      stops={new Set(['opponent:draw'])}
-      interactive
-      onToggleStop={() => {}}
-    />,
+    <PhaseRail seat="self" taking phaseName="Beginning" stepName="Upkeep" />,
   )
-  expect(html.match(/<summary /g)).toHaveLength(5)
-  expect(html).toContain('aria-label="Your Upkeep stop" aria-pressed="false"')
-  expect(html).toContain('aria-label="Opponent Draw stop" aria-pressed="true"')
-  expect(html).toContain('Your First strike damage stop')
-  expect(html).not.toContain('Untap stop')
+  expect(html).not.toContain('<button')
+  expect(html.match(/<span /g)).toHaveLength(5)
   expect(html).toContain('aria-current="step"')
+  const steps = PHASES.flatMap((p) => p.steps.map(([k]) => k))
+  expect(steps).toEqual([
+    'upkeep',
+    'draw',
+    'main1',
+    'begincombat',
+    'declareattack',
+    'declareblock',
+    'firststrike',
+    'combatdamage',
+    'endcombat',
+    'main2',
+    'end',
+  ])
 })

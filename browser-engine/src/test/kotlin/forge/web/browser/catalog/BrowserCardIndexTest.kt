@@ -26,6 +26,17 @@ class BrowserCardIndexTest {
     }
 
     @Test
+    fun `a scheme has rules on the board but is absent from deck search`() {
+        val cards = ForgeCardRepository.open()
+        val id = assertNotNull(cards.findGrpIdByName("Look Skyward and Despair"))
+        val scheme = cards.cardPresentation(id)
+        assertEquals("Scheme", scheme.types)
+        assertFalse(scheme.rulesText.isNullOrBlank())
+        val index = Json.parseToJsonElement(BrowserCardIndex.write(cards, "catalog", listOf(id))).jsonObject
+        assertTrue(index.getValue("cards").jsonArray.isEmpty())
+    }
+
+    @Test
     fun `projects named cards with faces, search names, commander eligibility and limited sets`() {
         val cards = ForgeCardRepository.open()
         val names = listOf("Delver of Secrets", "Dead // Gone", "Isamaru, Hound of Konda", "Lightning Bolt")

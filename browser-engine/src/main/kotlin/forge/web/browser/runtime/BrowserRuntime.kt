@@ -18,6 +18,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import leyline.ContainedFault
 import leyline.FaultContainment
+import leyline.config.ARCHENEMY_COMMANDER
 import leyline.config.CostChoicePresentation
 import leyline.config.EngineSettings
 import leyline.config.PuzzleDefinition
@@ -218,7 +219,7 @@ object BrowserRuntime {
                 AITimeoutTracker.replayCuts(recordCut, cutNumbers(aiCuts))
             }
             val variant = gameType.trim().lowercase()
-            val commander = variant == "commander" || variant == TEAM_COMMANDER
+            val commander = variant == "commander" || variant == TEAM_COMMANDER || variant == ARCHENEMY_COMMANDER
             require(variant == "constructed" || commander || variant == "draft" || variant == "puzzle") {
                 "Unsupported browser game type: $gameType"
             }
@@ -312,7 +313,7 @@ object BrowserRuntime {
         seat1 = deck1.takeIf { gameType != "puzzle" }?.let { BrowserDecks.source(it, cards, printings) },
         seat2 = deck2.takeIf { gameType != "puzzle" }?.let { BrowserDecks.source(it, cards, printings) },
         additionalAiDecks = additionalDecks.map { BrowserDecks.source(it, cards, printings) },
-        gameVariant = gameType.takeIf { it == "commander" || it == TEAM_COMMANDER || it == "draft" },
+        gameVariant = gameType.takeIf { it == "commander" || it == TEAM_COMMANDER || it == ARCHENEMY_COMMANDER || it == "draft" },
         puzzleDefinition = puzzleId.takeIf { gameType == "puzzle" }?.let { PuzzleDefinition(it, puzzleText) },
         people = people,
     )

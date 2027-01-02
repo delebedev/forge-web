@@ -1,5 +1,7 @@
-import { done, request } from '../runtime/saved-match-idb'
+import { done, request, storageFull } from '../runtime/saved-match-idb'
 import {
+  copyLoadBlocked,
+  endCopies,
   MatchCopier,
   packCopy,
   unpackCopy,
@@ -9,10 +11,15 @@ import {
 import type { EngineCopy } from './engine-tape'
 import { statsId } from '@shared/observability/analytics'
 import { HostReplay, hostFrame, type Entry, type Input } from './host-journal-replay'
+import {
+  HostRestoreError,
+  hostRestoreReason,
+  type HostRestoreProgress,
+} from './host-restore-progress'
 
 type Setup = {
   game: number
-  format: 'commander' | 'commander-2hg' | 'constructed' | 'draft'
+  format: 'commander' | 'commander-2hg' | 'commander-archenemy' | 'constructed' | 'draft'
   seats: number[]
   decks: string[]
   people: number[]
@@ -81,17 +88,28 @@ export async function forgetHostGame(code: string): Promise<void> {
   await replace(code)
 }
 
-async function readGame(code: string, requested: Setup): Promise<Recording> {
+async function readGame(
+  code: string,
+  requested: Setup,
+  progress?: HostRestoreProgress,
+): Promise<Recording> {
   const tx = (await database()).transaction(STORES)
+  const deal = (setup: Setup) =>
+    JSON.stringify([setup.game, setup.format, setup.seats, setup.decks, setup.people])
   const [game, batches, checkpoint] = await Promise.all([
-    request<SavedGame | undefined>(tx.objectStore('games').get(code)),
+    request<SavedGame | undefined>(tx.objectStore('games').get(code)).then((game) => {
+      if (!game || deal(game) !== deal(requested)) {
+        return undefined
+      }
+      // A verified header can identify the restore before a long move log arrives.
+      progress?.identify(game.matchId)
+      return game
+    }),
     request<Entry[][]>(tx.objectStore('moves').getAll(rows(code))),
     request<Checkpoint | undefined>(tx.objectStore('copies').get(code)),
   ])
-  const deal = (setup: Setup) =>
-    JSON.stringify([setup.game, setup.format, setup.seats, setup.decks, setup.people])
-  if (!game || deal(game) !== deal(requested)) {
-    throw new Error('The saved game does not match this deal')
+  if (!game) {
+    throw new HostRestoreError('not-saved', 'The saved game does not match this deal')
   }
   return { game, entries: batches.flat(), checkpoint }
 }
@@ -102,9 +120,11 @@ async function readGame(code: string, requested: Setup): Promise<Recording> {
  */
 export class HostJournal {
   readonly setup: Setup
+  readonly restoreProgress?: HostRestoreProgress
   private readonly code: string
   private readonly db: IDBDatabase
   private saved?: Recording
+  private copySkipped?: 'disabled' | 'after-failure'
   private replay?: HostReplay
   private decoding = Promise.resolve()
   private pending: Entry[] = []
@@ -115,20 +135,28 @@ export class HostJournal {
   private turn = () => 0
   private flushTimer?: ReturnType<typeof setTimeout>
 
-  private constructor(code: string, db: IDBDatabase, setup: Setup, saved?: Recording) {
+  private constructor(
+    code: string,
+    db: IDBDatabase,
+    setup: Setup,
+    saved?: Recording,
+    progress?: HostRestoreProgress,
+  ) {
     this.code = code
     this.db = db
     this.setup = saved?.game ?? setup
     this.saved = saved
+    this.restoreProgress = progress
   }
 
-  static async open(code: string, setup: Setup, resume: boolean) {
+  static async open(code: string, setup: Setup, resume: boolean, progress?: HostRestoreProgress) {
     const db = await database()
     const journal = new HostJournal(
       code,
       db,
       setup,
-      resume ? await readGame(code, setup) : undefined,
+      resume ? await readGame(code, setup, progress) : undefined,
+      progress,
     )
     writers.get(code)?.close()
     writers.set(code, journal)
@@ -139,8 +167,9 @@ export class HostJournal {
     return this.saved?.game.engineBuild
   }
 
-  skipCopies() {
+  skipCopies(why: 'disabled' | 'after-failure' = 'disabled') {
     if (this.saved) {
+      this.copySkipped = why
       this.saved.checkpoint = undefined
     }
   }
@@ -172,12 +201,28 @@ export class HostJournal {
     if (!this.pending.length) {
       return
     }
-    const tx = this.db.transaction('moves', 'readwrite')
     const batch = this.pending
-    tx.objectStore('moves').add(batch, [this.code, this.offset])
     this.pending = []
-    try {
+    const write = async () => {
+      this.check()
+      const tx = this.db.transaction('moves', 'readwrite')
+      tx.objectStore('moves').add(batch, [this.code, this.offset])
       await done(tx)
+    }
+    try {
+      await write().catch(async (error: unknown) => {
+        if (!storageFull(error)) {
+          throw error
+        }
+        this.check()
+        this.copier?.stop()
+        this.copier = undefined
+        endCopies(statsId(this.setup)!, 'save-needs-room', 'table')
+        const tx = this.db.transaction('copies', 'readwrite')
+        tx.objectStore('copies').delete(this.code)
+        await done(tx)
+        await write()
+      })
       this.offset += batch.length
     } catch (error) {
       this.pending.unshift(...batch)
@@ -200,7 +245,7 @@ export class HostJournal {
     }
     const replay = this.replay
     this.decoding = this.decoding.then(async () => {
-      const frame = await hostFrame(seat, bytes)
+      const frame = await hostFrame(seat, bytes, !!replay)
       if (!frame || this.closed || this.replay !== replay) {
         return
       }
@@ -248,7 +293,7 @@ export class HostJournal {
   ) {
     this.turn = turn
     let offset = 0
-    this.copier = new MatchCopier(
+    const copier = new MatchCopier(
       game,
       (begins) =>
         this.schedule(async () => {
@@ -263,6 +308,9 @@ export class HostJournal {
         // Keep engine images separate from the input log. Packing runs outside the input queue.
         const packed = await packCopy({ ...copy, tape: [] })
         this.check()
+        if (this.copier !== copier) {
+          return
+        }
         const tx = this.db.transaction('copies', 'readwrite')
         tx.objectStore('copies').put(
           { matchId: this.setup.matchId, offset, copy: packed } satisfies Checkpoint,
@@ -270,7 +318,9 @@ export class HostJournal {
         )
         await done(tx)
       },
+      { slot: 'table' },
     )
+    this.copier = copier
   }
 
   async openMatch<T extends { source: { interrupted: AbortSignal } }>(
@@ -287,17 +337,26 @@ export class HostJournal {
       return match
     }
     const { game, checkpoint, entries } = this.saved
+    const copyId = statsId(game)!
     if (game.engineBuild !== engineBuild) {
-      throw new Error('This table needs the engine it started on')
+      throw new HostRestoreError('engine-changed', 'This table needs the engine it started on')
     }
+    const progress = this.restoreProgress
+    progress?.rebuild()
     const cuts = entries.flatMap((entry) => ('cut' in entry ? [entry.cut] : []))
+    let loaded = false
     const restore = async (offset: number, copy?: EngineCopy) => {
       this.check()
       const replay = (this.replay = new HostReplay())
       const match = await start(cuts, copy)
-      await replay.replay(entries.slice(offset), send, match.source.interrupted)
+      loaded = true
+      const decision = await replay.replay(entries.slice(offset), send, match.source.interrupted)
+      await replay.settle(match.source.interrupted)
       if (await liveClock()) {
-        throw new Error('The restored AI reached an unrecorded decision')
+        throw new HostRestoreError(
+          'ai-search-unrepeatable',
+          'The restored AI reached an unrecorded decision',
+        )
       }
       await this.decoding
       this.check()
@@ -307,26 +366,46 @@ export class HostJournal {
       for (const frame of replay.tail()) {
         this.observe(frame)
       }
+      progress?.verified(decision)
       return match
     }
+    const blocked = copyLoadBlocked(copyId, 'table')
     if (
       checkpoint &&
+      !blocked &&
       checkpoint.matchId === game.matchId &&
       Number.isSafeInteger(checkpoint.offset) &&
       checkpoint.offset > 0 &&
       checkpoint.offset <= entries.length
     ) {
+      let refused: Parameters<HostRestoreProgress['replaying']>[0] = 'load-failed'
+      let why: Parameters<HostRestoreProgress['replaying']>[1]
+      progress?.copying()
       try {
-        return await whileLoadingCopy(statsId({ attemptId: game.attemptId })!, async () => {
+        return await whileLoadingCopy(copyId, async () => {
           const copy = await unpackCopy(checkpoint.copy, { config: { engineBuild }, inputs: [] })
           if (typeof copy === 'string') {
+            if (copy === 'other-engine' || copy === 'damaged' || copy === 'inputs-differ') {
+              refused = copy
+            }
             throw new Error('The stored copy is unusable')
           }
           return restore(checkpoint.offset, copy)
         })
-      } catch {
+      } catch (error) {
+        this.check()
+        endCopies(copyId, 'return-failed', 'table')
         // Starting over discards the worker that loaded the rejected image.
+        if (loaded || (error instanceof HostRestoreError && error.reason === 'random-differs')) {
+          refused = 'replay-failed'
+          why = hostRestoreReason(error, 'replay')
+        }
       }
+      progress?.replaying(refused, why)
+    } else {
+      progress?.replaying(
+        blocked ? 'after-failure' : checkpoint ? 'inputs-differ' : (this.copySkipped ?? 'absent'),
+      )
     }
     return restore(0)
   }

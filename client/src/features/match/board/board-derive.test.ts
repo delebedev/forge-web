@@ -7,7 +7,7 @@ import {
   attachmentsOf,
   lanesOf,
   manaOffersOf,
-  paymentChoices,
+  labelPaymentSources,
   pilesOf,
   promptCandidateIds,
   supportKindsOf,
@@ -328,25 +328,19 @@ const tapOffer = (card: CardView) => ({
   name: `Tap ${card.name}`,
 })
 const choiceNames = (tapped: CardView[], others: CardView[] = []) =>
-  paymentChoices(
-    {
-      kind: 'payCosts',
-      interactionKey: 1,
-      message: 'Pay cost',
-      canSubmit: true,
-      optional: { cost: '{1}', declineLabel: 'Don’t pay' },
-      payCostCandidates: tapped.map(tapOffer),
-    },
-    [...tapped, ...others],
-  ).map(({ name }) => name)
+  labelPaymentSources(tapped.map(tapOffer), [...tapped, ...others]).map(({ name }) => name)
 
-test('a payment lists copies in the same state once, and nothing when that leaves one choice', () => {
+test('a payment retains each offered copy and a lone manual source', () => {
   const forests = [
     permanent('Forest'),
     permanent('Forest', { grpId: 9, artwork: { imageUrl: 'other-art' } }),
   ]
-  expect(choiceNames(forests)).toEqual([])
-  expect(choiceNames([...forests, permanent('Island')])).toEqual(['Tap Forest', 'Tap Island'])
+  expect(choiceNames(forests.slice(0, 1))).toEqual(['Tap Forest'])
+  expect(choiceNames([...forests, permanent('Island')])).toEqual([
+    'Tap Forest',
+    'Tap Forest',
+    'Tap Island',
+  ])
 })
 
 test('a payment lists copies that differ, each saying how', () => {
@@ -363,26 +357,6 @@ test('a payment lists copies that differ, each saying how', () => {
     'Tap Forest (Utopia Sprawl)',
     'Tap Forest',
     'Tap Forest (+1/+1 ×3, 3/3)',
-  ])
-})
-
-test('casting payments keep the doomed mana source distinct from an untargeted copy', () => {
-  const forest = permanent('Forest')
-  const doomed = permanent('Forest')
-  const choices = paymentChoices(
-    {
-      kind: 'payCosts',
-      interactionKey: 1,
-      message: 'Pay costs',
-      canSubmit: true,
-      payCostCandidates: [forest, doomed].map(tapOffer),
-    },
-    [forest, doomed],
-    [{ id: 'stone-rain', kind: 'targetSpec', from: '1000', to: String(doomed.instanceId) }],
-  )
-  expect(choices.map(({ name, instanceId }) => [name, instanceId])).toEqual([
-    ['Tap Forest', forest.instanceId],
-    ['Tap Forest (targeted)', doomed.instanceId],
   ])
 })
 

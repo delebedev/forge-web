@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import type { GreTables } from './gre-tables'
-import { cardViewForAction } from './gre-card-view'
+import { cardView, cardViewForAction } from './gre-card-view'
 import { applyGsmToTables } from './gre-tables'
 import { type CardMeta } from './gre-view-types'
 import { cardsInZone } from './gre-zone-queries'
@@ -18,6 +18,87 @@ import { cardBodyFromView, type ComposedCardBodyModel } from '@shared/cards/Comp
 function emptyTables(): GreTables {
   return { objects: new Map(), zones: new Map(), players: new Map() }
 }
+
+test('a linked face can contain slashes in its own name', () => {
+  const meta = new Map<number, CardMeta>([
+    [1, { grpId: 1, name: 'Front', linkedFaceGrpIds: [2] }],
+    [2, { grpId: 2, name: 'Back // Name', linkedFaceGrpIds: [1] }],
+  ])
+  const card = cardView({ instanceId: 10, grpId: 1 }, [], meta)
+  expect(card?.linkedFaces?.map((face) => face.name)).toEqual(['Back // Name'])
+})
+
+test('catalogue face links keep split halves, adventures and MDFCs in the card reader', () => {
+  const rows: CardMeta[] = [
+    { grpId: 1, name: 'Fire // Ice', linkedFaceGrpIds: [2, 3] },
+    { grpId: 2, name: 'Fire', linkedFaceGrpIds: [3] },
+    { grpId: 3, name: 'Ice', linkedFaceGrpIds: [2] },
+    { grpId: 4, name: 'Bonecrusher Giant', linkedFaceGrpIds: [5] },
+    { grpId: 5, name: 'Stomp', linkedFaceGrpIds: [4] },
+    { grpId: 6, name: 'Bala Ged Recovery', linkedFaceGrpIds: [7] },
+    { grpId: 7, name: 'Bala Ged Sanctuary', linkedFaceGrpIds: [6] },
+    { grpId: 8, name: 'Servo', linkedFaceGrpIds: [] },
+    { grpId: 9, name: 'Lost Mine of Phandelver', linkedFaceGrpIds: [] },
+  ]
+  const meta = new Map(rows.map((row) => [row.grpId, row]))
+  const faces = (grpId: number) =>
+    cardView({ instanceId: 10, grpId }, [], meta)?.linkedFaces?.map((face) => face.name)
+  expect(faces(1)).toEqual(['Fire', 'Ice'])
+  expect(faces(2)).toEqual(['Ice'])
+  expect(faces(4)).toEqual(['Stomp'])
+  expect(faces(6)).toEqual(['Bala Ged Sanctuary'])
+  expect(faces(8)).toBeUndefined()
+  expect(faces(9)).toBeUndefined()
+})
+
+test('loyalty comparison reads the shown definition and hides a face-down definition', () => {
+  const tables = applyGsmToTables(emptyTables(), {
+    zones: [{ zoneId: 28, type: ZoneType.Battlefield, objectInstanceIds: [100, 101] }],
+    gameObjects: [
+      { instanceId: 100, grpId: 10, zoneId: 28, ownerSeatId: 1, controllerSeatId: 1 },
+      {
+        instanceId: 101,
+        grpId: 10,
+        zoneId: 28,
+        ownerSeatId: 1,
+        controllerSeatId: 1,
+        isFacedown: true,
+      },
+    ],
+  })
+  const meta = new Map<number, CardMeta>([
+    [
+      10,
+      {
+        grpId: 10,
+        linkedFaceGrpIds: [11],
+        loyaltyAbilityGrpIds: [9],
+        abilities: {
+          9: { text: 'Draw a card.', loyaltyCost: '+1' },
+        },
+      },
+    ],
+    [
+      11,
+      {
+        grpId: 11,
+        loyaltyAbilityGrpIds: [7, 6],
+        abilities: {
+          6: { text: 'Scry 1.', loyaltyCost: '0' },
+          7: { text: 'Draw a card.', loyaltyCost: '−X' },
+          8: { text: 'Draw a card.', loyaltyCost: '−1' },
+        },
+      },
+    ],
+  ])
+  tables.copyDefinitions = new Map([[100, 11]])
+  const [shown, hidden] = cardsInZone(tables, ZoneType.Battlefield, 1, [], meta)
+  expect(shown?.loyaltyAbilities).toEqual([
+    { grpId: 7, cost: '−X', text: 'Draw a card.' },
+    { grpId: 6, cost: '0', text: 'Scry 1.' },
+  ])
+  expect(hidden?.loyaltyAbilities).toBeUndefined()
+})
 
 test('Vehicle inspection keeps printed stats while battlefield stats follow creature state', () => {
   const tables = applyGsmToTables(emptyTables(), {

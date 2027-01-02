@@ -7,8 +7,7 @@
 import { ActionType, GameObjectType } from '@engine/generated/gre'
 import type { CardView, LegalAction, PayCostCandidate } from '@engine/state/gre-view-types'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
-import type { PaymentPromptView, PromptView } from '@engine/state/gre-prompt-types'
-import type { BoardArrow } from '@engine/state/arrow-view'
+import type { PromptView } from '@engine/state/gre-prompt-types'
 
 export function battlefieldOf(board: BoardSnapshot) {
   return (
@@ -214,66 +213,43 @@ export function attachmentsOf(cards: CardView[]): Map<number, CardView[]> {
   return groups
 }
 
-export function paymentChoices(
-  view: PaymentPromptView,
-  cards: CardView[],
-  targetArrows: readonly BoardArrow[] = [],
-): PayCostCandidate[] {
-  const candidates = view.payCostCandidates ?? []
-  if (view.attackCost) {
-    return candidates
-  }
-  const mana = manaChoices(
-    candidates.filter(({ actionType }) => actionType === ActionType.ActivateMana),
-    cards,
-    view.optional ? [] : targetArrows,
-    !!view.optional,
-  )
-  // With one optional mana choice, the Pay button already chooses it.
-  if (view.optional) {
-    return mana.length > 1 ? mana : []
-  }
-  return [...candidates.filter(({ actionType }) => actionType !== ActionType.ActivateMana), ...mana]
-}
-
-/** Identically named sources say what sets them apart; only optional payments group equivalent choices. */
-function manaChoices(
+/** Disambiguate repeated labels while keeping every offered instance and option reachable. */
+export function labelPaymentSources(
   candidates: PayCostCandidate[],
   cards: CardView[],
-  targetArrows: readonly BoardArrow[],
-  collapse: boolean,
 ): PayCostCandidate[] {
+  if (candidates.length < 2) {
+    return candidates
+  }
+  const labels = new Map<string, number>()
+  for (const { name } of candidates) {
+    labels.set(name, (labels.get(name) ?? 0) + 1)
+  }
+  if (labels.size === candidates.length) {
+    return candidates
+  }
   const byId = new Map(cards.map((card) => [card.instanceId, card]))
   const attachments = attachmentsOf(cards)
-  const targeted = new Set(targetArrows.map(({ to }) => Number(to)))
-  const choices = new Map<string, { state: string; candidate: PayCostCandidate }[]>()
-  for (const candidate of candidates) {
+  return candidates.map((candidate) => {
     const card = byId.get(candidate.instanceId)
-    const state = [
-      card ? stateText(card, attachments.get(card.instanceId) ?? []) : '',
-      targeted.has(candidate.instanceId) ? 'targeted' : '',
-    ]
-      .filter(Boolean)
-      .join(', ')
-    const offer = `${candidate.name}/${candidate.abilityGrpId}`
-    const copies = choices.get(offer) ?? []
-    choices.set(offer, copies)
-    if (!collapse || !copies.some((choice) => choice.state === state)) {
-      copies.push({ state, candidate })
-    }
-  }
-  return [...choices.values()].flatMap((copies) => {
-    const differs = copies.some(({ state }) => state !== copies[0]!.state)
-    return copies.map(({ state, candidate }) =>
-      differs && state ? { ...candidate, name: `${candidate.name} (${state})` } : candidate,
-    )
+    const state =
+      card && (labels.get(candidate.name) ?? 0) > 1
+        ? stateText(card, attachments.get(card.instanceId) ?? [])
+        : ''
+    return state ? { ...candidate, name: `${candidate.name} (${state})` } : candidate
   })
 }
 
 /** What sets a permanent apart from an untouched copy of its card. */
 function stateText(card: CardView, attachments: CardView[]): string {
   return [
-    ...attachments.map((attachment) => attachment.name).sort(),
+    ...attachments
+      .map(({ name, chosenValues }) =>
+        chosenValues?.length
+          ? `${name}: ${chosenValues.map(({ label }) => label).join(', ')}`
+          : name,
+      )
+      .sort(),
     ...(card.counters ?? []).map(({ name, count }) => `${name} ×${count}`),
     /\bcreature\b/i.test(card.typeLine) ? card.powerToughness : '',
     card.damage ? `${card.damage} damage` : '',

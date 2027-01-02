@@ -711,7 +711,7 @@ export const Ended: StoryObj<Args & { end: TableEnd }> = {
 }
 
 async function openMenu() {
-  await userEvent.click(screen.getByRole('button', { name: 'Board options' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Game menu' }))
 }
 
 export const ReconnectAsHost: Story = {

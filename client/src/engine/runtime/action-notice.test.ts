@@ -188,14 +188,14 @@ test('a refused answer is explained until the player answers again', async () =>
   const { store, deliver } = await harness()
   deliver(rejection(INVALID_OPTION_SELECTION, DISTRIBUTION_RESP))
   expect(store.snapshot().actionNotice).toBe(REFUSED_ANSWER_NOTICE)
-  expect(store.snapshot().errorCount).toBe(0)
+  expect(store.errorCount).toBe(0)
 })
 
 test('refused mana choices show the notice instead of counting an error', async () => {
   const { store, deliver } = await harness()
   deliver(rejection(UNPAYABLE_COST, CASTING_TIME_OPTIONS_RESP))
   expect(store.snapshot().actionNotice).toBe(UNPAYABLE_MANA_CHOICE_NOTICE)
-  expect(store.snapshot().errorCount).toBe(0)
+  expect(store.errorCount).toBe(0)
   expect(store.rejectionCount).toBe(1)
 })
 
@@ -242,7 +242,7 @@ test('a rolled-back cast publishes the notice and keeps it over the same offer',
   expect(published).toBe(TAP_NOTICE)
   expect(store.snapshot().actionNotice).toBe(TAP_NOTICE)
   expect(store.snapshot().manaSourceHints).toEqual([200])
-  expect(store.snapshot().errorCount).toBe(0)
+  expect(store.errorCount).toBe(0)
   expect(store.rejectionCount).toBe(1)
   unsubscribe()
 })
@@ -262,7 +262,7 @@ test('an ordinary offer or other rejection shows no notice', async () => {
   deliver(rejection(REQ_RESP_MISMATCH), availableActions(2, 2, offered))
   expect(store.snapshot().actionNotice).toBeNull()
   expect(store.snapshot().manaSourceHints).toEqual([])
-  expect(store.snapshot().errorCount).toBe(1)
+  expect(store.errorCount).toBe(1)
   expect(store.rejectionCount).toBe(1)
 })
 
@@ -360,7 +360,7 @@ test('a play the engine stopped offering explains itself instead of failing sile
   expect(refused).toBeInstanceOf(StaleActionError)
   expect(source.sent.length).toBe(0)
   expect(store.snapshot().actionNotice).toBe(STALE_ACTION_NOTICE)
-  expect(store.snapshot().errorCount).toBe(0)
+  expect(store.errorCount).toBe(0)
   await store.passPriority()
   expect(store.snapshot().actionNotice).toBeNull()
 })

@@ -1,6 +1,7 @@
 import { artworkFrom } from '@shared/cards/card-artwork'
 import { enumName } from '@engine/wire/gre-proto'
-import { printedTapCost, stackAbilityRules } from './ability-text'
+import { stackAbilityRules } from './ability-text'
+import { manaAbilityTapsSource } from './gre-ability-view'
 import { forgeCounterTotals } from './counter-state'
 import { emblemCardView } from './emblem-projection'
 import {
@@ -22,6 +23,7 @@ import {
   presentationObject,
 } from './gre-tables'
 import type { GameObject, GreTables } from './gre-tables'
+import { abilityCard } from './gre-view-types'
 import type {
   CardFaceView,
   CardMeta,
@@ -66,8 +68,8 @@ export function cardView(
       ) {
         return false
       }
-      const effect = meta?.abilities?.[action.abilityGrpId]?.text.trim()
-      return printedTapCost(effect, meta?.rulesText)
+      const id = action.abilityGrpId
+      return manaAbilityTapsSource(id, abilityCard(id, meta, cardMeta)?.abilities?.[id])
     })
   const colors = currentColors(described)
   const ability =
@@ -76,7 +78,9 @@ export function cardView(
     const mode = sourceMeta?.abilities?.[id]
     return mode?.text ? [{ grpId: id, text: mode.text }] : []
   })
+  const loyaltyAbilities = object.isFacedown ? undefined : printedLoyaltyAbilities(meta)
   return {
+    ...(loyaltyAbilities?.length ? { loyaltyAbilities } : {}),
     instanceId: object.instanceId,
     grpId,
     objectType: object.type ?? 0,
@@ -153,19 +157,21 @@ export function cardView(
   }
 }
 
+function printedLoyaltyAbilities(meta: CardMeta | undefined) {
+  return meta?.loyaltyAbilityGrpIds?.flatMap((grpId) => {
+    const ability = meta.abilities?.[grpId]
+    return ability?.loyaltyCost ? [{ grpId, cost: ability.loyaltyCost, text: ability.text }] : []
+  })
+}
+
 function linkedFaceViews(
   meta: CardMeta | undefined,
   cardMeta: Map<number, CardMeta>,
 ): CardFaceView[] | undefined {
-  const direct = meta?.linkedFaceGrpIds
+  const views = meta?.linkedFaceGrpIds
     ?.map((id) => cardMeta.get(id))
     .filter((face) => face != null)
-  const parent = direct?.length === 1 && direct[0]?.name?.includes('//') ? direct[0] : undefined
-  const faces = parent
-    ? parent.linkedFaceGrpIds?.map((id) => cardMeta.get(id)).filter((face) => face != null)
-    : direct
-  const views = faces
-    ?.filter((face) => face.grpId !== meta?.grpId && !face.name?.includes('//'))
+    .filter((face) => face.grpId !== meta?.grpId)
     .map((face) => ({
       grpId: face.grpId,
       name: face.name ?? 'Card face',

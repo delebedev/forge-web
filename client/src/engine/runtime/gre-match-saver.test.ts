@@ -30,7 +30,7 @@ const request = { type: 30, msgId: 5, gameStateId: 4, systemSeatIds: [1] } as GR
 const spies: { mockRestore(): void }[] = []
 afterEach(() => {
   spies.splice(0).forEach((spy) => spy.mockRestore())
-  localStore.removeItem('forge:gre:copying')
+  localStore.removeItem('forge:gre:copying:solo')
   localStore.removeItem('forge:gre:saveShort')
 })
 
@@ -302,6 +302,58 @@ describe('a copy beside the moves', () => {
     expect(copiesOver('stats-attempt-1')).toBe(true)
   })
 
+  it('gives a retained image’s room to a move after recovery, without a copier', async () => {
+    const storage = new MemorySavedMatches()
+    const saver = new GreMatchSaver(storage)
+    saver.sourceAttached(config)
+    await saver.settled()
+    await storage.saveCopy(config.attemptId, await copies.packCopy(copy))
+    copies.endCopies('stats-attempt-1', 'too-slow')
+    const append = storage.append.bind(storage)
+    storage.append = async (...args) => {
+      if (storage.copy) {
+        throw full()
+      }
+      await append(...args)
+    }
+    const input = await move(2)
+    saver.framesSent(input)
+    await saver.settled()
+    expect((await storage.load())?.inputs).toEqual([input])
+    expect(storage.copy).toBeNull()
+    expect(await isSaveShort(storage, config.attemptId)).toBe(false)
+    expect(copies.copyLoadBlocked('stats-attempt-1')).toBe(true)
+  })
+
+  it('commits a recovered game without its last image when the promotion runs out of room', async () => {
+    const storage = new MemorySavedMatches()
+    const saver = new GreMatchSaver(storage)
+    saver.sourceAttached(config)
+    await saver.settled()
+    const original = (await storage.load())!
+    await storage.saveCopy(config.attemptId, await copies.packCopy(copy))
+    const promote = spyOn(storage, 'promote').mockRejectedValueOnce(full())
+    const collector = new BrowserReplayCollector(config)
+    const input = Uint8Array.from(await move(2))
+    collector.outgoing(input)
+    const destination = { ...config, attemptId: 'new-writer', replayAttemptId: config.attemptId }
+    await commitRebuiltSave(
+      storage,
+      destination,
+      { collector, checkpoint: null, history: [], batches: [], frames: new FrameChain() },
+      original,
+      new AbortController().signal,
+      true,
+    )
+    expect(promote).toHaveBeenCalledTimes(2)
+    expect(await storage.load()).toMatchObject({
+      attemptId: destination.attemptId,
+      inputs: [input],
+    })
+    expect(storage.copy).toBeNull()
+    expect(copies.copyLoadBlocked('stats-attempt-1')).toBe(true)
+  })
+
   it('marks the save as short when the move does not fit without it either', async () => {
     const resume = spyOn(analytics, 'trackGameResume').mockImplementation(() => {})
     spies.push(resume)
@@ -372,5 +424,52 @@ describe('a copy beside the moves', () => {
     await saver.settled()
     expect((await storage.load())?.inputs).toEqual([bytes])
     expect(copiesOver('stats-attempt-1')).toBe(false)
+  })
+
+  it('keeps inputs sent during a slow capture and its packing and cancels its write for a move', async () => {
+    const storage = new MemorySavedMatches()
+    const saver = new GreMatchSaver(storage)
+    const clock = spyOn(performance, 'now')
+    const take = Promise.withResolvers<typeof copy>()
+    const packing = Promise.withResolvers<void>()
+    const pack = Promise.withResolvers<void>()
+    const writing = Promise.withResolvers<void>()
+    const packCopy = copies.packCopy
+    spies.push(
+      clock,
+      spyOn(copies, 'packCopy').mockImplementation(async (image) => {
+        packing.resolve()
+        await pack.promise
+        return packCopy(image)
+      }),
+    )
+    storage.saveCopy = (_attempt, _copy, signal?: AbortSignal) =>
+      new Promise<void>((_, reject) => {
+        signal!.addEventListener('abort', () => reject(signal!.reason as Error))
+        writing.resolve()
+      })
+    const started = Promise.withResolvers<void>()
+    saver.sourceAttached(config)
+    saver.copyWith(() => {
+      started.resolve()
+      return take.promise
+    }, true)
+    const moves = await Promise.all([2, 3, 4].map(move))
+    await started.promise
+    saver.framesSent(moves[0]!)
+    await saver.settled()
+    clock.mockReturnValue(performance.now() + 3_001)
+    take.resolve(copy)
+    await packing.promise
+    saver.framesSent(moves[1]!)
+    await saver.settled()
+    expect((await storage.load())?.inputs).toEqual(moves.slice(0, 2))
+    pack.resolve()
+    await writing.promise
+    saver.framesSent(moves[2]!)
+    await saver.settled()
+    expect((await storage.load())?.inputs).toEqual(moves)
+    expect(storage.copy).toBeNull()
+    expect(copiesOver('stats-attempt-1')).toBe(true)
   })
 })

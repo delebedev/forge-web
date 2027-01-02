@@ -188,9 +188,26 @@ export class FeatureGates<Name extends string> {
 
   /** An open page asks whether a gate it has was stopped. The page itself changes only in `applyStops`. */
   async check(force = false): Promise<void> {
-    if (this.mayPlay() && (force || this.deps.now() - this.askedAt >= CHECK_INTERVAL_MS)) {
+    if (
+      (this.mayPlay() || this.names.some((name) => this.observationShare(name) !== undefined)) &&
+      (force || this.deps.now() - this.askedAt >= CHECK_INTERVAL_MS)
+    ) {
       await this.ask()
     }
+  }
+
+  /** The current configured share if this browser is selected. No wait, override, or event tag. */
+  observationShare(name: Name): number | undefined {
+    if (!this.deps.gates[name].background || !this.allows(name)) {
+      return
+    }
+    const shares = this.shares ?? parsed(this.deps.storage.getItem(SAVED_KEY))
+    const share = shares && Object.hasOwn(shares, name) ? shares[name] : undefined
+    if (!isShare(share) || share === 0) {
+      return
+    }
+    const device = this.device()
+    return device !== null && gatePick(name, device) < share ? share : undefined
   }
 
   /** A move to another page: turns off what this page heard was stopped. */
@@ -242,7 +259,9 @@ export class FeatureGates<Name extends string> {
     const game = this.nextGame()
     const open = this.shares === null && this.device() !== null
     return this.names.some(
-      (name) => game.isOn(name) || (open && this.allows(name) && this.own(name) === null),
+      (name) =>
+        !this.deps.gates[name].background &&
+        (game.isOn(name) || (open && this.allows(name) && this.own(name) === null)),
     )
   }
 
@@ -266,7 +285,11 @@ export class FeatureGates<Name extends string> {
     }
     const shares = this.shares ?? parsed(this.deps.storage.getItem(SAVED_KEY))
     return new GateAnswers(
-      new Map(this.names.map((name) => [name, this.decideOne(name, shares, device)])),
+      new Map(
+        this.names
+          .filter((name) => !this.deps.gates[name].background)
+          .map((name) => [name, this.decideOne(name, shares, device)]),
+      ),
     )
   }
 

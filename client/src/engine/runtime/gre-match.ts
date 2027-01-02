@@ -171,6 +171,12 @@ export function parseGreMatchConfig(raw: string): GreStartConfig | null {
       }
       config.twoHeadedGiant = true
     }
+    if (parsed['archenemy'] === true) {
+      if (config.twoHeadedGiant || config.additionalAiDecks?.length !== 2) {
+        return null
+      }
+      config.archenemy = true
+    }
     if (isGreGameType(parsed['gameType'])) {
       config.gameType = parsed['gameType']
     }

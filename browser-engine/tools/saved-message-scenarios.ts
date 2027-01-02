@@ -91,6 +91,14 @@ export const scenarios: Record<string, Scenario> = {
       await player.passUntil('optionalAction')
     },
   },
+  'fabricate-printed': {
+    puzzle: 'e2e/fixtures/fabricate-printed.pzl',
+    prompt: 'optionalAction',
+    play: async (player) => {
+      await player.cast('Weaponcraft Enthusiast')
+      await player.passUntil('optionalAction')
+    },
+  },
   'choose-card-type': {
     puzzle: 'e2e/fixtures/winding-way-type-choice.pzl',
     prompt: 'selectN',

@@ -1,6 +1,8 @@
 import type { GateName } from '@contract/feature-gates'
+import { GameHealthInputSchema, type TableTraceMessage } from '@contract/game-health'
 import { featureGates, GateAnswers } from '@shared/release/feature-gates'
 import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test'
+import { createHash } from 'node:crypto'
 import { ActionType, ZoneType, type GREToClientMessage } from '@engine/generated/gre'
 import { localStore } from '@shared/browser-storage'
 import { LiveMatchMarkers } from './browser-match-marker'
@@ -9,6 +11,7 @@ import { availableActions, fullGameState } from '../testing/gre-test-frames'
 import { FakeSource } from '../testing/fake-source'
 import { offlineGreStore } from '../testing/offline-match'
 import type { GreStartConfig } from './start'
+import * as reporting from './game-health'
 
 type AnalyticsEvent = { name: string; data?: Record<string, string | number | boolean> }
 
@@ -18,6 +21,7 @@ function captureAnalytics(): { events: AnalyticsEvent[]; restore(): void } {
   Object.defineProperty(globalThis, 'window', {
     configurable: true,
     value: {
+      location: new URL('https://forgeweb.app/play/game'),
       sessionStorage: { getItem: () => null },
       umami: {
         track: (name: string, data?: Record<string, string | number | boolean>) =>
@@ -125,6 +129,129 @@ function readyEvents() {
     ({ name, data }) => name === 'browser-lifecycle' && data?.['stage'] === 'board-ready',
   )
 }
+
+test('a deal, a restored puzzle page, a retry and a private playable position trace independently of outcomes', async () => {
+  const audience = spyOn(reporting, 'gameHealthAudience').mockReturnValue(true)
+  const share = spyOn(featureGates, 'observationShare').mockReturnValue(10)
+  const lines: TableTraceMessage[] = []
+  const send = spyOn(reporting, 'sendGameHealth').mockImplementation((message) => {
+    lines.push({ ...message, page_release: 'abcdef1' } as TableTraceMessage)
+    throw new Error('reporting unavailable')
+  })
+  const health = spyOn(reporting.gameHealth, 'send').mockImplementation(() => {})
+  try {
+    const puzzle = {
+      gameType: 'puzzle',
+      matchId: 'puzzle-deal',
+      attemptId: 'puzzle-board-trace',
+      challengeId: 'some-content',
+    } as const
+    let receive = connect({ attemptId: 'constructed-board-trace' })
+    receive(hand(1))
+    expect(lines).toEqual([])
+    receive(playOffer(1))
+    await playCard()
+    receive(draw(3))
+    receive = connect(puzzle)
+    receive(hand(1), playOffer(1))
+    store.disconnect('interrupted')
+    const recovered = {
+      ...puzzle,
+      matchId: 'recovered-deal',
+      traceMatchId: puzzle.matchId,
+      attemptId: 'recovered-page',
+      replayAttemptId: puzzle.attemptId,
+    }
+    receive = connect(recovered)
+    receive(hand(1), playOffer(1))
+    store.clearSession('interrupted')
+    store = offlineGreStore({ liveMatches })
+    receive = connect({ ...recovered, attemptId: 'restore-page' })
+    receive(hand(1), playOffer(1))
+    store.disconnect('interrupted', { leaving: true })
+    receive = connect({ ...puzzle, matchId: 'retry-deal', attemptId: 'retry-page' })
+    receive(hand(1), playOffer(1))
+    receive = connect({
+      ...puzzle,
+      matchId: 'position-deal',
+      privateMatch: true,
+      attemptId: 'linked-page',
+    })
+    receive(hand(1), playOffer(1))
+    store.clearSession()
+    receive = connect({
+      gameType: 'commander',
+      archenemy: true,
+      additionalAiDecks: ['60 Mountain', '60 Island'],
+      matchId: 'archenemy-deal',
+      attemptId: 'archenemy-board-trace',
+    })
+    receive(hand(1), playOffer(1))
+    store.clearSession()
+    const beforeExcluded = health.mock.calls.length
+    receive = connect(
+      { ...puzzle, matchId: 'read-only', privateMatch: true, attemptId: undefined },
+      false,
+    )
+    receive(hand(1), playOffer(1))
+    expect(health.mock.calls).toHaveLength(beforeExcluded)
+    share.mockReturnValue(undefined)
+    receive = connect({ matchId: 'not-sampled', attemptId: 'gate-off' })
+    receive(hand(1), playOffer(1))
+    await new Promise((resolve) => setTimeout(resolve, 15))
+    const boards = lines.filter(({ stage }) => stage === 'board')
+    expect(boards.map(({ game_type }) => game_type).sort()).toEqual([
+      'commander-archenemy',
+      'constructed',
+      'puzzle',
+      'puzzle',
+      'puzzle',
+      'puzzle',
+    ])
+    expect(lines).toHaveLength(14)
+    const gameRef = (id: string) =>
+      createHash('sha256').update(`forge-table:${id}`).digest('hex').slice(0, 32)
+    expect(lines.find(({ stage }) => stage === 'ended')).toMatchObject({
+      game_ref: gameRef('match-1'),
+    })
+    expect(new Set(boards.map(({ game_ref }) => game_ref)).size).toBe(5)
+    const puzzlePages = boards.filter(({ game_ref }) => game_ref === gameRef(puzzle.matchId))
+    expect(new Set(puzzlePages.map(({ page_ref }) => page_ref)).size).toBe(2)
+    expect(
+      puzzlePages.map((page) =>
+        lines.filter(({ page_ref }) => page_ref === page.page_ref).map(({ stage }) => stage),
+      ),
+    ).toEqual(
+      expect.arrayContaining([
+        ['board', 'interrupted', 'returned', 'left'],
+        ['board', 'left'],
+      ]),
+    )
+    const position = boards.find(({ game_ref }) => game_ref === gameRef('position-deal'))
+    expect(position).toMatchObject({ role: 'solo', play: 'solo', sample_share: 10, people: 1 })
+    expect(position?.seats).toBeUndefined()
+    const archenemy = boards.find(({ game_ref }) => game_ref === gameRef('archenemy-deal'))
+    expect(archenemy).toMatchObject({
+      game_type: 'commander-archenemy',
+      role: 'solo',
+      play: 'solo',
+      seats: 4,
+      people: 1,
+    })
+    for (const line of lines) {
+      expect(GameHealthInputSchema.safeParse(line).error).toBeUndefined()
+      expect(JSON.stringify(line)).not.toMatch(/some-content|puzzle-deal|position-deal|deck-1/)
+    }
+    expect(
+      health.mock.calls.filter(([line]) => 'event' in line && line.event === 'game.ended'),
+    ).toHaveLength(1)
+  } finally {
+    health.mockRestore()
+    send.mockRestore()
+    share.mockRestore()
+    audience.mockRestore()
+  }
+})
 
 test('the first decision marks the board ready once for a player', () => {
   const receive = connect()

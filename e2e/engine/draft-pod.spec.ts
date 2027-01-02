@@ -191,7 +191,7 @@ test('friends recover their own packs and play the decks they built', async ({
     // The lower draft seat hosts the game, even when someone else owns the pod.
     expect(guestPod.deal()).toEqual([decks[1], decks[0]])
     expect(hostPod.deal()).toBeUndefined()
-    await button(page, 'Board options').click()
+    await button(page, 'Game menu').click()
     await button(page, 'Concede').click()
     await button(page, 'Concede game').click()
     await expect(guest.getByRole('dialog', { name: 'Victory' })).toBeVisible()

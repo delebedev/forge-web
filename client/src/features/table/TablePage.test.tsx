@@ -132,6 +132,9 @@ test('conceding, leaving and closing the table say what each costs', () => {
   const host = { ...guest, you: 1 }
   const text = (table: TableState, act: 'concede' | 'leave' | 'stop') =>
     question(askNow(table, { act }), table)
+  const heroes = { ...guest, format: 'commander-archenemy' as const }
+  expect(text(heroes, 'concede').text).toContain('All three heroes lose')
+  expect(text(heroes, 'leave').text).toContain('All three heroes lose')
   const paired = { ...guest, format: 'commander-2hg' as const }
   expect(text(paired, 'concede').text).toContain('You and your teammate lose')
   expect(text(paired, 'leave').text).toContain('You and your teammate lose')

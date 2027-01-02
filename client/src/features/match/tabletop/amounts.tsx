@@ -1,12 +1,11 @@
 import type { PromptBinding } from '@engine/runtime/prompts/family'
 import type { CardView } from '@engine/state/gre-view-types'
-import type { BoardArrow } from '@engine/state/arrow-view'
 import { promptHeading } from '@engine/state/gre-prompt-view'
 import { card, type Card } from './cards'
 import { Decision, Stepper } from './decision'
 import { isRenderableStackCard } from './stack'
 import { Cost } from './mana'
-import { paymentChoices } from '../board/board-derive'
+import { labelPaymentSources } from '../board/board-derive'
 
 type AmountBinding = Extract<PromptBinding, { kind: 'numericInput' | 'distribution' | 'payCosts' }>
 
@@ -14,15 +13,15 @@ export function Amounts({
   binding: b,
   cards,
   battlefield = [],
-  targetArrows,
   inspect,
+  preview,
   notice,
 }: {
   binding: AmountBinding
   cards: CardView[]
   battlefield?: CardView[]
-  targetArrows?: readonly BoardArrow[]
   inspect: (c: Card) => void
+  preview?: (c?: Card) => void
   notice?: string
 }) {
   const { view } = b
@@ -34,7 +33,11 @@ export function Amounts({
   const limit = b.kind === 'distribution' ? b.view.maxSelect : (costs?.amountToGather ?? 0)
   const optional = costs?.optional
   const attack = costs?.attackCost
-  const payable = costs ? paymentChoices(costs, cards, targetArrows) : []
+  const payable = labelPaymentSources(costs?.payCostCandidates ?? [], cards)
+  const previewSource = (id: number) => {
+    const source = cards.find((c) => c.instanceId === id)
+    preview?.(source && card(source))
+  }
   const submitLabel = numeric
     ? (numeric.numericAmount || numeric.unit ? 'Choose ' : 'Choose X = ') + numeric.numericValue
     : costs
@@ -152,8 +155,16 @@ export function Amounts({
           <button
             key={[c.actionIndex, c.instanceId, c.abilityGrpId, c.manaColor].join('/')}
             className="cast-action"
-            aria-label={attack ? c.name : undefined}
-            onClick={() => void b.controls?.pay(c)}
+            aria-label={c.name}
+            data-instance-id={c.instanceId}
+            onMouseEnter={() => previewSource(c.instanceId)}
+            onMouseLeave={() => preview?.()}
+            onFocus={() => previewSource(c.instanceId)}
+            onBlur={() => preview?.()}
+            onClick={() => {
+              preview?.()
+              void b.controls?.pay(c)
+            }}
           >
             <Cost text={c.name} />
           </button>

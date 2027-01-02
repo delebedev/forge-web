@@ -1,0 +1,19 @@
+.row {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  width:100%;
+  min-height:var(--row-height,44px);
+  border:0;
+  background:none;
+  color:var(--public-text);
+  text-align:left;
+  padding:0 8px;
+  font:inherit;
+  cursor:pointer;
+}
+.row:hover:not(:disabled) {background:var(--public-field)}
+.row:focus-visible {outline-offset:-3px}
+.row:disabled {opacity:.6;cursor:default}
+.next {color:var(--public-muted);font-size:22px;line-height:1.3}

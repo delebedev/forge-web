@@ -8,17 +8,22 @@ import { isRecord } from '@engine/state/gre-records'
 import { deckRejectionOf } from './deck-rejection'
 export { BrowserDeckRejected } from './deck-rejection'
 import type {
-  BrowserFailureCategory,
   BrowserFailureDiagnostic,
   BrowserFailureKind,
   BrowserFailureOperation,
   BrowserFailureStage,
 } from '@shared/observability/analytics'
-import { BrowserDiagnostics, BrowserEngineFailure } from './browser-diagnostics'
+import {
+  BrowserDiagnostics,
+  BrowserEngineFailure,
+  failureCategory,
+  FAILURE_STAGE_BY_EVENT,
+} from './browser-diagnostics'
 export { BrowserEngineFailure } from './browser-diagnostics'
 import { currentBrowserPreflight, reportUnsupportedBrowser } from './browser-support'
 import { parseGreCardMeta } from '../runtime/gre-card-meta'
 import { BrowserCommandTracker } from './browser-command-tracker'
+import { CatalogTimeout, commandDelay } from './catalog-timeout'
 import {
   WORKER_PROTOCOL,
   type EngineCommandMessages,
@@ -83,6 +88,7 @@ export class BrowserEngine implements BrowserMatchHost {
   private readonly policy: Required<Omit<BrowserEnginePolicy, 'initializationTimeoutMs'>>
   private assetWait?: BrowserEngineEvent
   private readonly commands: BrowserCommandTracker
+  private readonly catalogTimeout = new CatalogTimeout()
   private readonly history = new BrowserDiagnostics()
   private failureCapture: Promise<void> | null = null
   private diagnosticReply: ((value: unknown) => void) | null = null
@@ -166,28 +172,30 @@ export class BrowserEngine implements BrowserMatchHost {
         operation === 'initialize' ? this.initializationTimeoutMs() : this.policy.commandTimeoutMs,
       ceilingFor: (operation) =>
         operation === 'initialize' ? this.initializationCeilingMs() : undefined,
-      onTimeout: ({ commandId, operation, phase, deadline, queueDurationMs, timerLatenessMs }) => {
+      onTimeout: (timeout) => {
+        const { operation, phase, commandId } = timeout
+        const heartbeat = this.heartbeatPending
+          ? 'pending'
+          : this.heartbeatResponsive
+            ? 'responsive'
+            : 'not-started'
+        const detail = commandDelay(timeout, heartbeat)
+        if (operation === 'metadata') {
+          this.commands.reject(
+            commandId,
+            this.catalogTimeout.expire(this.worker, this.lastStage, detail),
+          )
+          return
+        }
+        const message = `Browser engine ${operation} ${phase === 'dispatch' ? 'did not start' : 'timed out'}.`
         this.fail(
           this.failureFor(
-            phase === 'dispatch'
-              ? `Browser engine ${operation} did not start. Start a new game to retry.`
-              : `Browser engine ${operation} timed out. Start a new game to retry.`,
+            `${message} Start a new game to retry.`,
             operation,
             'timeout',
             undefined,
             undefined,
-            {
-              commandId,
-              commandPhase: phase,
-              commandDeadline: deadline,
-              queueDurationMs,
-              timerLatenessMs,
-              heartbeatState: this.heartbeatPending
-                ? 'pending'
-                : this.heartbeatResponsive
-                  ? 'responsive'
-                  : 'not-started',
-            },
+            detail,
           ),
         )
       },
@@ -201,7 +209,12 @@ export class BrowserEngine implements BrowserMatchHost {
     deck1: string,
     deck2: string,
     seed: number,
-    gameType: 'constructed' | 'commander' | 'commander-2hg' | 'puzzle' = 'constructed',
+    gameType:
+      | 'constructed'
+      | 'commander'
+      | 'commander-2hg'
+      | 'commander-archenemy'
+      | 'puzzle' = 'constructed',
     matchId?: string,
     puzzle?: { id: string; text: string },
     /** A replay's recorded AI cuts; see `liveAiClock`. */
@@ -335,7 +348,15 @@ export class BrowserEngine implements BrowserMatchHost {
   }
 
   async fetchCardMeta(ids: number[]) {
-    return parseGreCardMeta(await this.request('metadata', { ids }))
+    const source = this.currentSource
+    try {
+      return parseGreCardMeta(await this.request('metadata', { ids }))
+    } catch (error) {
+      if (source && this.currentSource === source && !source.interrupted.aborted && !this.failure) {
+        this.catalogTimeout.observe(source.matchId, this.friendMatch ? 'host' : 'solo', error)
+      }
+      throw error
+    }
   }
   async validatePuzzle(text: string): Promise<unknown> {
     await this.ready()
@@ -477,16 +498,21 @@ export class BrowserEngine implements BrowserMatchHost {
     deck1: string,
     deck2: string,
     seed: number,
-    gameType: 'constructed' | 'commander' | 'commander-2hg' | 'draft' | 'puzzle',
+    gameType:
+      'constructed' | 'commander' | 'commander-2hg' | 'commander-archenemy' | 'draft' | 'puzzle',
     matchId?: string,
     puzzle?: { id: string; text: string },
     friend?: FriendMatchState,
     aiCuts?: number[] | null,
     additionalAiDecks?: string[],
   ): Promise<BrowserMatch> {
-    await this.ready(this.matches >= this.policy.maxMatchesPerWorker)
+    await this.ready(
+      this.matches >= this.policy.maxMatchesPerWorker ||
+        this.catalogTimeout.unanswered !== undefined,
+    )
 
     this.currentSource?.stop()
+    this.catalogTimeout.finish('unobserved')
     this.currentSource = null
     this.friendMatch = null
     this.tape = null
@@ -703,6 +729,9 @@ export class BrowserEngine implements BrowserMatchHost {
 
   private destroyWorker(error: Error): void {
     this.assetWait = undefined
+    this.catalogTimeout.finish('unobserved')
+    this.catalogTimeout.cancelSupported = false
+    this.catalogTimeout.unanswered = undefined
     this.stopHeartbeat()
     this.currentSource?.stop()
     this.currentSource = null
@@ -728,6 +757,7 @@ export class BrowserEngine implements BrowserMatchHost {
         ? error
         : this.failureFor(error.message, 'worker-load', 'unexpected', undefined, error)
     this.failure = failure
+    this.catalogTimeout.finish('stopped')
     this.currentSource?.receiveError()
     this.stopHeartbeat()
     this.failureCapture = this.captureFailure(failure)
@@ -759,6 +789,7 @@ export class BrowserEngine implements BrowserMatchHost {
       if (Number.isSafeInteger(id) && id > this.lastGameStateId) {
         this.lastGameStateId = id
         this.commands.progress()
+        this.catalogTimeout.advance(this.currentSource?.matchId)
       }
     }
   }
@@ -827,16 +858,20 @@ export class BrowserEngine implements BrowserMatchHost {
       this.receiveBusy()
       return
     }
-    if (data.event === 'reply' || data.event === 'frame' || data.event === 'command-start') {
+    if (data.event === 'frame') {
       this.endQuiet()
     }
-    if (data.event === 'command-start') {
+    if (data.event === 'command-start' || data.event === 'metadata-start') {
       this.receiveCommandStart(data)
       this.onEvent(data)
       return
     }
     if (data.event === 'match-error') {
       this.receiveMatchError(data)
+      return
+    }
+    if (data.event === 'runtime-trap' && typeof data.data === 'string') {
+      this.fail(this.failureFor(data.data, 'match', 'engine-error'))
       return
     }
     if (data.event === 'download-progress') {
@@ -887,12 +922,18 @@ export class BrowserEngine implements BrowserMatchHost {
     this.onEvent(data)
     if (data.event === 'reply' && isRecord(data.data)) {
       const id = Number(data.data['id'])
+      if (id === this.catalogTimeout.unanswered) {
+        this.catalogTimeout.unanswered = undefined
+      }
       const operation = this.commands.operation(id)
       if (operation) {
         this.history.command(id, operation, data.data['error'] ? 'error' : 'reply')
       }
       if (!operation) {
         return
+      }
+      if (operation !== 'metadata') {
+        this.endQuiet()
       }
       if (data.data['error']) {
         const failure = this.failureFor(
@@ -942,6 +983,7 @@ export class BrowserEngine implements BrowserMatchHost {
       this.currentSource?.matchId === data.data
     ) {
       this.currentSource.receiveClose()
+      this.catalogTimeout.finish('unobserved')
       this.stopHeartbeat()
     }
   }
@@ -1072,7 +1114,16 @@ export class BrowserEngine implements BrowserMatchHost {
       return
     }
     const id = Number(data.data['id'])
-    this.history.command(id, this.commands.operation(id) ?? 'unknown', 'start')
+    if (data.event === 'command-start' && data.data['type'] === 'metadata') {
+      this.commands.legacyMetadataStarted()
+    }
+    const operation = this.commands.operation(id)
+    if (operation) {
+      if (operation !== 'metadata') {
+        this.endQuiet()
+      }
+      this.history.command(id, operation, operation === 'metadata' ? 'lookup-start' : 'start')
+    }
     this.commands.started(id, data.data['queueDurationMs'])
   }
 
@@ -1133,21 +1184,10 @@ export class BrowserEngine implements BrowserMatchHost {
   }
 
   private recordStage(event: BrowserEngineEvent): void {
-    const stages: Partial<Record<string, BrowserFailureStage>> = {
-      'worker-online': 'worker-online',
-      initializing: 'initializing',
-      'release-ready': 'release-ready',
-      'module-verified': 'module-verified',
-      'runtime-ready': 'runtime-ready',
-      'facade-ready': 'engine-ready',
-      'catalog-download-start': 'catalog-download',
-      'catalog-assets-ready': 'catalog-assets-ready',
-      initialized: 'catalog-ready',
-      started: 'match-started',
-    }
-    this.lastStage = stages[event.event] ?? this.lastStage
+    this.lastStage = FAILURE_STAGE_BY_EVENT[event.event] ?? this.lastStage
     if (event.event === 'worker-online' && isRecord(event.data)) {
       this.runtimeLoaderReady = event.data['runtimeReady'] === true
+      this.catalogTimeout.cancelSupported = event.data['metadataLane'] === true
       this.runtimeVersion =
         typeof event.data['runtimeVersion'] === 'string' ? event.data['runtimeVersion'] : undefined
     }
@@ -1157,7 +1197,7 @@ export class BrowserEngine implements BrowserMatchHost {
     message: string,
     operation: BrowserFailureOperation,
     kind: BrowserFailureKind,
-    category = this.failureCategory(operation),
+    category = failureCategory(operation, this.runtimeLoaderReady, this.lastStage),
     cause?: unknown,
     detail: Partial<BrowserFailureDiagnostic> = {},
   ): BrowserEngineFailure {
@@ -1184,28 +1224,6 @@ export class BrowserEngine implements BrowserMatchHost {
       },
       cause === undefined ? undefined : { cause },
     )
-  }
-
-  private failureCategory(operation: BrowserFailureOperation): BrowserFailureCategory {
-    if (operation === 'heartbeat') {
-      return 'heartbeat'
-    }
-    if (operation === 'metadata') {
-      return 'catalog'
-    }
-    if (operation !== 'initialize') {
-      return operation === 'worker-load' ? 'worker' : 'runtime'
-    }
-    if (!this.runtimeLoaderReady || this.lastStage === 'worker-online') {
-      return 'runtime'
-    }
-    if (this.lastStage.startsWith('catalog')) {
-      return 'catalog'
-    }
-    if (this.lastStage === 'engine-ready' || this.lastStage === 'module-verified') {
-      return 'runtime'
-    }
-    return 'asset'
   }
 
   private assertAvailable(): void {

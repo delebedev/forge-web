@@ -23,8 +23,9 @@ Take the first answer that fits:
 A signal goes to one place. Game start and ending, sign-ins, deck imports and unsupported browsers are
 the exception: Better Stack needs a total that shows a bad release, once per page load for the last
 two, and Umami needs one that shows how people get on over weeks, attempt by attempt for imports. Table pages also
-report hiding, leaving and page closure to both. Umami counts page exits over time. A
-[table trace](#table-tracing) lets an operator compare the exits across one game’s seats.
+report leaving and page closure to both. Umami counts page exits over time, including hiding.
+A [table trace](#table-tracing) compares exits across one game’s seats and remembers hiding
+on the next observation, if there is one.
 Keep the diagnostic references out of Umami.
 
 ## Rules for all of them
@@ -39,8 +40,8 @@ Keep the diagnostic references out of Umami.
   `game.failed` may carry the browser's random id, so its player can be sent a letter about it, and
   the server adds the account from the session, never from the message. A refused start names neither
   browser nor account.
-  A healthy game’s `table.trace` can also be linked to a stored game. An operator who
-  knows its match ID can derive the same `game_ref` ([ADR 026](adr/026-table-tracing.md)).
+  An operator who knows the identity of a game can derive the same `game_ref`
+  ([ADR 026](adr/026-table-tracing.md)). A table uses its stored match ID.
   Each page has a random `page_ref` for that game only.
 - `game.ready` brings the browser's random id only to count players. The server never logs it.
 - Except for the fixed-shape identifiers above, fields use short lists or numbers. No free text from the player.
@@ -140,6 +141,12 @@ A table host's `reason=runtime` failure can include the command that reported it
 and a known exception class (`error_class`) and message (`error_message`). The server accepts only
 predefined values, never a raw message or stack.
 
+- `game.catalog-timeout` is not a game failure. Once per game in the solo page or table host's
+  worker, it says whether a display lookup was still queued or had started, and whether a newer
+  game state arrived (`advanced`), the worker failed (`stopped`), or neither was observed within
+  a minute (`unobserved`). A heartbeat is not board progress. A worker from an older release can
+  leave the lookup phase `unknown`. This message carries no game, person or card identifier.
+
 - **Starts:** `game.ready` + `game.failed` with `phase=start`, `saved=false`.
 - **Failed share:** `game.failed` with `phase=start`, `saved=false` / starts.
 - **Crashed share:** `game.failed` with `phase=play`, `saved=false` / `game.ready`.
@@ -210,22 +217,92 @@ internet are therefore not counted. The messages have no key that joins two of t
 ## Table tracing
 
 [ADR 026](adr/026-table-tracing.md) explains the per-game join. `table.trace` records one
-page's view. Group by `game_ref` and player slot (`seat`, host 1), then by `page_ref` and
-`seq`. The player slot is the engine seat, which can differ from a lobby chair. Compare
-reporting seats with `people` where available. Never count these lines as game starts or
-use a reference as a metric label. Each page's elapsed time starts locally. Server receipt
-times only approximate the order across devices.
+page's view of a playable board, including solo matches and puzzles. Group by `game_ref`
+and player slot (`seat`; solo or host is 1), then by `page_ref` and `seq`. The player slot
+is the engine seat, which can differ from a lobby chair. Compare distinct reporting seats
+with `people` where available. `seats` includes the AI, but a puzzle does not guess a
+total. Never count these lines as game starts or use a reference as a metric label. Each
+page's elapsed time starts locally. Server receipt times only approximate the order across
+devices.
 
-- `board` means a playable projection was shown on this page. A guest reconnecting on the
-  same page can report `interrupted` and then `returned` with time to the restored board.
+- `game_type`, `play` and `role` are separate. A host who deals only to AI is still
+  a Friends host. A guest initially seated through a Nearby scan reports Nearby even when
+  forwarded; a link guest stays Friends after a direct upgrade. A returning page without
+  original entry evidence says `unknown`. At a game with guests, their known entry paths
+  distinguish Nearby, Friends and mixed joins; the host's role does not imply what the
+  guests did.
+- Friends' tables are always traced. `game_observations` limits only solo matches
+  and puzzles, by browser, and defaults to off.
+  `sample_share` is the configured percentage the reporting page qualified under, frozen
+  when it attaches; it is not a receipt rate. A retry is a new
+  attempt, as is an embed or shared position that deals a fresh board on reload.
+
+- `board` means a playable projection was shown on this page. A guest reconnecting or a
+  solo match recovering on the same page can report `interrupted` then `returned` with time
+  to the restored board.
   A fresh page starts its own sequence. Missing reports cannot establish abandonment.
-- `hidden` records the first backgrounding. `stall` records the first sampled foreground
+- A guest trace can carry its last `answer_issue`: `refused` means the local link did not
+  take an answer; `unconfirmed` means the answer was still waiting on a receipt when its
+  deadline, connection or game ended. `answer_wait_ms` is the elapsed wait for that receipt,
+  not engine processing time. `returned` marks the board coming back, not whether the host
+  applied the answer. Direct Nearby connections keep their normal recovery window before rejoin.
+- `was_hidden` remembers backgrounding on subsequent observations without a separate
+  receipt. Older pages can send a `hidden` stage. `stall` records the first sampled foreground
   delay of at least 500 ms. After a decision change one animation callback measures the
   wait for a frame opportunity. Pending changes share a sample. Hiding cancels it.
   `frame_delay_ms` is the largest completed sample. It is absent before any samples.
-- `ended` means game over or this guest is out. `left` and `pagehide` report explicit
+- `ended` means game over or this guest is out. `left` and `pagehide` report
   exits. `stopped` is other teardown and does not say the game crashed. The counts for
   permanents, tokens and waits are peaks from the local board when available.
+- `relay-handover` means this page's forwarding socket received close code 1012. It does
+  not say a direct guest or the host engine stopped. On host `pagehide`, `working_on`
+  identifies the known executing worker command, if any; `waiting_on` describes the local
+  board's last wait. `working_on=send` means a game message, not necessarily a decision.
+
+### How a host returned
+
+One `restore-started` and one `restore-resumed`, `restore-failed` or `restore-unfinished`
+describe a saved friends game reopening. The start has only `page_ref`. `restore-identified`
+and subsequent observations on that page carry `game_ref` once the saved header names it.
+`via=reload` or `return` describes how
+the attempt began, not why the preceding page went away. `restore-unfinished` means an
+observed exit or stop during the attempt. A start without an outcome is unknown: a receipt
+can be lost or the page can die. If storage never told the page which game it was, the
+attempt has no `game_ref`; it cannot be joined to a game. Older pages did not report these
+stages. Solo [game-resume](analytics.md#browser-local-lifecycle) is unchanged.
+
+- `restore_step` is `save` (opening the journal), `start` (loading a worker), or `replay`
+  (reconstructing the game). `restore_path` is `copy` or `replay` once selected.
+  `engine_copy=used` means the copy and its remaining inputs made it through the checks.
+  Other values give the reason for full replay: `absent`, `disabled`, `after-failure`,
+  `damaged`, `other-engine`, `inputs-differ`, `load-failed` or `replay-failed`. On
+  `replay-failed`, `copy_reason` names the bounded check or failure class. The final
+  attempt has its own `reason` if it fails or stops.
+- `duration_ms` measures the whole attempt; `load_ms` measures worker readiness, including
+  a fresh worker after a failed copy; `replay_ms` is rebuild work after the initial load,
+  excluding another worker load. Both attempted rebuilds count when a copy fails. Missing
+  stages weren't measured. `was_hidden` includes hiding during the attempt; time spent
+  hidden or while the device sleeps can affect elapsed times. `saved_decision_reached=true` means a durable decision frame
+  after the last replayed input matched. A save ending in an input, or a copy with no such
+  durable tail to compare, can restore successfully and leave this field unknown.
+- `expected_guests` is a mask of held human guest engine seats at restore start, with
+  seat 1 at bit 0. It excludes seats given up, not eliminated players who still hold a seat.
+  The host's successful rebuild does not establish whether any of those seats returned or played.
+- `guest_join=true` means the host ties guests' observations to this restore. Each guest page's
+  first playable `board` or `returned` for the attempt carries `host_restore_ref`, the
+  host's `page_ref`. To count seats rather than page returns, take the first receipt per
+  host restore and seat. `guest_return` distinguishes `fresh-page` from `same-page`:
+  `guest_board_ms` measures from table entry on a page that opened an already running game,
+  and `recovery_ms` measures from an observed same-page interruption. Time in the lobby
+  is not a return. These are that guest's own elapsed times.
+  The guest must still be connected and have an actionable decision or a visible wait
+  for another seat. Another drop before the board is usable waits for the next deal,
+  without ending the current interruption.
+- The host sends at most one `answer-processed` per expected `answer_seat` per restore.
+  `duration_ms` runs from the host's restore start through the worker processing the
+  first answer marked by the guest. A transport receipt is earlier, and a processed
+  answer can be rejected by the rules. A seat may have no decision to answer. Missing
+  observations do not say that a guest never returned or never played.
 
 A trace is best effort and production only. Its endpoint has separate hourly limits
 per address and globally, so interruptions cannot crowd out game failures. A table with

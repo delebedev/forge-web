@@ -1,6 +1,11 @@
 import { decodeMessage } from '@engine/wire/gre-proto'
 import { isRecord } from '@engine/state/gre-records'
-import type { BrowserFailureDiagnostic } from '@shared/observability/analytics'
+import type {
+  BrowserFailureCategory,
+  BrowserFailureDiagnostic,
+  BrowserFailureOperation,
+  BrowserFailureStage,
+} from '@shared/observability/analytics'
 import {
   sanitizeBrowserFailureSnapshot,
   INITIALIZATION_STAGES,
@@ -9,6 +14,43 @@ import {
 } from '@shared/observability/browser-failure-snapshot'
 
 const MAX_COMMANDS = 32
+export const FAILURE_STAGE_BY_EVENT: Readonly<Partial<Record<string, BrowserFailureStage>>> = {
+  'worker-online': 'worker-online',
+  initializing: 'initializing',
+  'release-ready': 'release-ready',
+  'module-verified': 'module-verified',
+  'runtime-ready': 'runtime-ready',
+  'facade-ready': 'engine-ready',
+  'catalog-download-start': 'catalog-download',
+  'catalog-assets-ready': 'catalog-assets-ready',
+  initialized: 'catalog-ready',
+  started: 'match-started',
+}
+
+export function failureCategory(
+  operation: BrowserFailureOperation,
+  runtimeReady: boolean,
+  stage: BrowserFailureStage,
+): BrowserFailureCategory {
+  switch (operation) {
+    case 'heartbeat':
+      return 'heartbeat'
+    case 'metadata':
+      return 'catalog'
+    case 'worker-load':
+      return 'worker'
+    case 'initialize':
+      if (!runtimeReady || stage === 'worker-online') {
+        return 'runtime'
+      }
+      if (stage.startsWith('catalog')) {
+        return 'catalog'
+      }
+      return stage === 'engine-ready' || stage === 'module-verified' ? 'runtime' : 'asset'
+    default:
+      return 'runtime'
+  }
+}
 
 export class BrowserEngineFailure extends Error {
   readonly diagnostic: BrowserFailureDiagnostic

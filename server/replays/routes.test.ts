@@ -148,6 +148,18 @@ test('admission budgets replenish per device, address and globally', () => {
   expect(admission.admit('peer-5', 'nat')).toMatchObject({ scope: 'ip' })
   now = 6_000
   expect(admission.admit('abusive', 'other')).toBeNull()
+
+  const global = new ReplayAdmission(() => now)
+  for (let i = 0; i < 80; i++) {
+    expect(global.admit(`device-${i}`, `address-${i}`)).toBeNull()
+  }
+  expect(global.admit('next', 'next')).toMatchObject({ scope: 'global' })
+  now += 49
+  expect(global.admit('next', 'next')).toMatchObject({ scope: 'global' })
+  now++
+  expect(global.admit('next', 'next')).toBeNull()
+  expect(global.admit('extra', 'extra')).toMatchObject({ scope: 'global' })
+
   const crowded = new ReplayAdmission(() => 0, 3)
   expect(crowded.admit('a', 'x')).toBeNull()
   expect(crowded.admit('b', 'y')).toEqual({

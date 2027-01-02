@@ -127,7 +127,7 @@ async function takeLetter() {
   return sheet
 }
 
-/** Passes priority with the Space key, pressed only while he is in this phase. The board may not take keys at once. */
+/** The board may not take keys at once. */
 const passWithSpace = (answers: () => Promise<unknown[]>, during?: string) =>
   waitFor(
     async () => {
@@ -234,29 +234,21 @@ export const Keyboard: Story = {
 }
 
 export const Shortcut: Story = {
-  name: 'Space while he comes and waits',
+  name: 'Space while he waits',
   play: async ({ mount }) => {
-    for (const until of ['running', 'waiting']) {
-      const { answers } = await openBoard(mount, fleshgorger)
-      await phase(until)
-      await passWithSpace(answers, until)
-    }
+    const { answers } = await openBoard(mount, fleshgorger)
+    await phase('waiting')
+    await passWithSpace(answers, 'waiting')
   },
 }
 
 export const ShortcutWithLetter: Story = {
-  name: 'Space while the letter is open and he leaves',
+  name: 'Space while the letter is open',
   play: async ({ mount }) => {
-    for (const until of ['open', 'leaving']) {
-      const { answers } = await openBoard(mount, fleshgorger)
-      await phase('waiting')
-      const sheet = await takeLetter()
-      if (until === 'leaving') {
-        await userEvent.click(within(sheet).getByRole('button', { name: 'Feed it to him' }))
-      }
-      await phase(until)
-      await passWithSpace(answers, until)
-    }
+    const { answers } = await openBoard(mount, fleshgorger)
+    await phase('waiting')
+    await takeLetter()
+    await passWithSpace(answers, 'open')
   },
 }
 
@@ -381,7 +373,7 @@ export const Ignored: Story = {
     await expect(asked).toEqual(['GET /api/letters'])
 
     await openBoard(mount, fleshgorger, 'game-2')
-    await phase('running')
+    await phase('waiting')
     await expect(asked).toEqual(['GET /api/letters', 'GET /api/letters'])
   },
 }
@@ -418,7 +410,6 @@ export const SignedOut: Story = {
     // Signing in elsewhere meanwhile does not take the browser's letter away.
     authStore.setAuthenticated({ id: 'player-1', name: 'Player' })
     await userEvent.click(within(sheet).getByRole('button', { name: 'Feed it to him' }))
-    await phase('leaving')
     await gone()
     await expect(asked).toEqual(['GET /api/letters', 'POST /api/letters/letter-1/read'])
     const sent = new Set(devices)

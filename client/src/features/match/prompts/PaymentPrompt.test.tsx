@@ -1,6 +1,5 @@
 import { createFixture } from '../catalogue/fixture-builder'
 import { bindingFor, encodedPromptHarness } from '@engine/testing/prompt-test-harness'
-import { ActionType, ManaColor } from '@engine/generated/gre'
 import { buttons, describedMarkers } from './prompt-renderer-test-helpers'
 import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -53,21 +52,11 @@ test('payment renderer invokes bound offers and keeps waiting and read-only cont
     type: 36,
     msgId: 1,
     gameStateId: 4,
-    payCostsReq: {
-      manaCost: [{ color: [ManaColor.Generic], count: 2 }],
-      paymentActions: {
-        actions: [
-          { actionType: ActionType.MakePayment, instanceId: 101, abilityGrpId: 201 },
-          { actionType: ActionType.ActivateMana, instanceId: 101, abilityGrpId: 202 },
-        ],
-      },
-    },
+    payCostsReq: { paymentActions: { actions: [{ actionType: 12, instanceId: 101 }] } },
   })
   const bound = bindingFor(h.owner, 'payCosts')
   const active = buttons(PaymentPrompt({ view: bound.view, controls: bound.controls }))
-  const offers = active.filter((button) => button.props['data-instance-id'] === 101)
-  expect(offers).toHaveLength(2)
-  offers[1]!.props.onClick()
+  active.find((button) => button.props['data-instance-id'] === 101)!.props.onClick()
   await Bun.sleep(0)
   expect(h.sent).toHaveLength(1)
   const waiting = bindingFor(h.owner, 'payCosts')
@@ -81,39 +70,6 @@ test('payment renderer invokes bound offers and keeps waiting and read-only cont
       (button) => button.props.disabled,
     ),
   ).toBe(true)
-})
-
-test('casting payments distinguish an enchanted mana source from its plain copy', () => {
-  const { card } = createFixture()
-  const first = card('Forest')
-  const second = card('Forest')
-  const sprawl = {
-    ...card('Utopia Sprawl'),
-    attachedTo: { kind: 'permanent' as const, instanceId: first.instanceId },
-  }
-  const html = renderToStaticMarkup(
-    <PaymentPrompt
-      cards={[first, second, sprawl]}
-      controls={null}
-      view={{
-        interactionKey: 1,
-        kind: 'payCosts',
-        message: 'Pay costs',
-        canSubmit: true,
-        payCostCandidates: [first, second].map((source, actionIndex) => ({
-          interactionKey: 1,
-          actionIndex,
-          actionType: ActionType.ActivateMana,
-          instanceId: source.instanceId,
-          grpId: source.grpId,
-          abilityGrpId: 123,
-          name: 'Tap Forest',
-        })),
-      }}
-    />,
-  )
-  expect(html).toContain('Tap Forest (Utopia Sprawl)')
-  expect(html).toContain('>Tap Forest<')
 })
 
 test('bound payment finish does not require a selection-ready flag', () => {

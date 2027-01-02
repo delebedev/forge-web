@@ -657,7 +657,7 @@
 .tile:has(.pileCount) .manaHintBadge { top: 26px; }
 
 /* A phone board fits the whole hand and the action rail into the screen width, and its
-   tiles follow the board's card size so the Board options sliders keep working. */
+   tiles follow the board's card size so the Game menu sliders keep working. */
 @media (max-width: 600px) {
   :global([data-board]) .tile { --card-w: var(--board-card-w, 88px); }
   :global([data-board]) .handCard.compact { --card-w: var(--board-hand-card-w, 92px); }

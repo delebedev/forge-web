@@ -1,3 +1,4 @@
+import { useCurrentList } from './use-current-list'
 import { useInstallPlatform } from '@shared/pwa/install'
 import { InstallGuide, requestInstall } from '@shared/pwa/InstallGuide'
 import { tableInvite } from '@shared/table-invite'
@@ -19,7 +20,13 @@ import type { GameTypeId } from './game-types'
 import { COMMANDER_DECKS, startersFor } from './preconstructed'
 import { pickDuelOpponent, type DuelOpponent } from './random-opponent'
 import { playablePicks, podLineup } from './pod-lineup'
-import { pickedDeckPlayable } from './setup-game-start'
+import {
+  ARCHENEMY_SEATS,
+  formatForTable,
+  pickedDeckPlayable,
+  type SetupTable,
+  type GameStartConfig,
+} from './setup-game-start'
 import { canWarmEngine } from './warm-engine'
 import { useFriendAvailability } from '@features/friends/use-friend-availability'
 import { useGreSessionSnapshot, useBoardSnapshot } from '@engine/runtime/hooks'
@@ -36,61 +43,9 @@ import styles from './GameSetup.module.css'
 
 const MIRROR = 'The same deck as yours'
 const RANDOM = 'A random deck'
-
-export interface GameStartConfig {
-  gameType: GameTypeId
-  twoHeadedGiant?: boolean
-  seed?: number
-  format?: string
-  mode: 'play'
-  deckList?: string
-  opponentDeckList?: string
-  opponentPreconId?: string
-  additionalAiDecks?: string[]
-  savedDecks?: number[]
-  deck1List?: string
-  deck2List?: string
-}
-
-/** A pick remembered from an earlier visit may predate edits made in Decks, or a move to the account. */
-function useCurrentList(deck: DeckDetail | null, show: (deck: DeckDetail) => void) {
-  const library = useDecksSnapshot()
-  const refreshed = useRef<string | null>(null)
-  const latest = useRef(deck)
-  useEffect(() => {
-    latest.current = deck
-  }, [deck])
-  useEffect(() => {
-    const moved = deck && decksStore.current(deck)
-    if (moved && moved !== deck) {
-      show(moved)
-      return
-    }
-    const saved = deck && library.decks.find(({ id }) => id === deck.id)
-    const key = saved && JSON.stringify([saved.id, saved.name, saved.content])
-    // The library loads one deck at a time.
-    if (
-      !key ||
-      (saved.name === deck.name && saved.content === deck.content) ||
-      refreshed.current === key ||
-      decksStore.snapshot().loadingDetail
-    ) {
-      return
-    }
-    refreshed.current = key
-    void decksStore.fetchDeckDetail(saved.id).then((current) => {
-      // The player may have chosen another deck since.
-      if (current && current.id === latest.current?.id) {
-        show(current)
-      }
-    })
-  }, [library.decks, library.loadingDetail, deck, show])
-}
-
 export function GameSetup({
   initialGameType = 'commander',
-  initialFourPlayer = false,
-  initialTeams = false,
+  initialTable = 'duel',
   onTableChange,
   onRetryBrowser,
   playerDeck,
@@ -106,9 +61,8 @@ export function GameSetup({
   browserAvailability,
 }: {
   initialGameType?: GameTypeId
-  initialFourPlayer?: boolean
-  initialTeams?: boolean
-  onTableChange?: (value: 'duel' | 'pod' | 'teams') => void
+  initialTable?: SetupTable
+  onTableChange?: (value: SetupTable) => void
   onRetryBrowser?: () => void
   playerDeck: DeckDetail | null
   onChooseDeck: (deck: DeckDetail) => void
@@ -133,8 +87,7 @@ export function GameSetup({
   const friends = useFriendAvailability(
     !tableInvite && !(session.config?.matchId && board.connected && !board.gameOver),
   )
-  const [pairs, setPairs] = useState(initialTeams)
-  const [fourPlayer, setFourPlayer] = useState(initialFourPlayer)
+  const [table, setTable] = useState<SetupTable>(initialTable)
   const library = useDecksSnapshot()
   const accountScope = useAccountScope(library.accountId)
   const picked =
@@ -145,7 +98,7 @@ export function GameSetup({
   })
   useLayoutEffect(() => {
     onSetupChange?.()
-  }, [accountScope, chosenOpponent, fourPlayer, gameType, onSetupChange, pairs, playerDeck, pod])
+  }, [accountScope, chosenOpponent, gameType, onSetupChange, playerDeck, pod, table])
   const podPicks = Object.fromEntries(
     Object.entries(pod.scope === accountScope ? pod.picks : {}).map(([seat, deck]) => [
       seat,
@@ -154,12 +107,14 @@ export function GameSetup({
   )
   const opponentPicks = playablePicks(podPicks, library.decks)
   const commander = gameType === 'commander'
-  const teams = commander && fourPlayer && pairs
+  const fourPlayer = commander && table !== 'duel'
+  const teams = fourPlayer && table === 'teams'
+  const archenemy = fourPlayer && table === 'archenemy'
   const [installOpen, setInstallOpen] = useState(false)
   const installPlatform = useInstallPlatform()
   const hint = browserHint(fourPlayer ? 'four-player' : 'duel')
   const format = commander ? 'commander' : 'constructed'
-  const matchFormat = teams ? 'commander-2hg' : format
+  const matchFormat = formatForTable(format, table)
   const starters = startersFor(format)
   const playerCommander = playerDeck?.commandZone?.[0]?.name
   const podDecks = podLineup(COMMANDER_DECKS, playerCommander, opponentPicks)
@@ -188,7 +143,11 @@ export function GameSetup({
   const opponents: SeatDeck[] = fourPlayer
     ? podDecks.map((deck, seat) => ({
         seat: `opponent-${seat + 1}`,
-        owner: teams && seat === 0 ? 'Your teammate' : `Opponent ${teams ? seat : seat + 1}`,
+        owner: archenemy
+          ? ARCHENEMY_SEATS[seat]!
+          : teams && seat === 0
+            ? 'Your teammate'
+            : `Opponent ${teams ? seat : seat + 1}`,
         deck,
         change: 'tiles',
       }))
@@ -240,6 +199,7 @@ export function GameSetup({
       return {
         gameType: 'commander',
         ...(teams && { twoHeadedGiant: true }),
+        ...(archenemy && { archenemy: true }),
         mode: 'play',
         opponentDeckList: deckDetailToGreDeck(podDecks[0])!,
         additionalAiDecks: podDecks.slice(1).map((deck) => deckDetailToGreDeck(deck)!),
@@ -293,7 +253,7 @@ export function GameSetup({
       formatSelections.current[gameType] = playerDeck
     }
     setGameType(type)
-    setFourPlayer(false)
+    setTable('duel')
     setPicked((opponent) => (opponent === 'mirror' ? 'random' : opponent))
     onGameTypeChange?.(type)
     const last = formatSelections.current[type]
@@ -384,20 +344,20 @@ export function GameSetup({
             <div className={styles.matchup} data-duel={!fourPlayer ? '' : undefined}>
               {commander && (
                 <Segmented
-                  label="Computer opponents"
-                  value={teams ? 'teams' : fourPlayer ? 'pod' : 'duel'}
+                  label="Matchup"
+                  value={table}
                   options={{
                     duel: 'Duel',
                     pod: 'Four players',
                     teams: <PreviewLabel>2 vs 2</PreviewLabel>,
+                    archenemy: <PreviewLabel>Archenemy · 3 vs 1</PreviewLabel>,
                   }}
                   onChange={(value) => {
                     trackSetupAction('change-table', {
-                      format: value === 'teams' ? 'commander-2hg' : format,
+                      format: formatForTable(format, value),
                       players: value === 'duel' ? 2 : 4,
                     })
-                    setFourPlayer(value !== 'duel')
-                    setPairs(value === 'teams')
+                    setTable(value)
                     onTableChange?.(value)
                   }}
                 />
@@ -418,7 +378,12 @@ export function GameSetup({
             </div>
             <div className={styles.setupNotes}>
               <p className={styles.rules}>
-                {teams ? (
+                {archenemy ? (
+                  <>
+                    Three heroes share turns and 60 life. The Archenemy starts with 60 life and sets
+                    a scheme in motion each turn.
+                  </>
+                ) : teams ? (
                   'Two-Headed Giant · 60 life per team'
                 ) : (
                   <>
@@ -502,7 +467,7 @@ export function GameSetup({
                 className={styles.friends}
                 href={'/play/friends?format=' + matchFormat}
               >
-                Play with a friend
+                {archenemy ? 'Invite friends' : 'Play with a friend'}
               </a>
             )}
           </div>

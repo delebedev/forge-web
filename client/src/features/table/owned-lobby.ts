@@ -308,12 +308,10 @@ export class OwnedLobby {
       const request = this.requests.get(packet.id)
       this.requests.delete(packet.id)
       if (!request || request.peer !== peer) {
-        return
+        return false
       }
       packet = { ...packet, id: request.id }
     }
-    if (peer) {
-      this.link.send(peer, tablePacketBytes(seat, packet))
-    }
+    return !!peer && this.link.send(peer, tablePacketBytes(seat, packet))
   }
 }

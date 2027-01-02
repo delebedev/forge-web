@@ -1,5 +1,6 @@
 import { describe, expect, it, jest, spyOn } from 'bun:test'
 import { encodeMessage } from '@engine/wire/gre-proto'
+import { gameHealth } from '../runtime/game-health'
 import type { GreFrameBatch, GreFrameSink } from '../runtime/gre-frame-source'
 import { BrowserMatchSource, type BrowserEngineEvent } from './browser-match-source'
 import {
@@ -26,6 +27,7 @@ class FakeWorker {
   terminated = false
   respond = true
   holdSends = false
+  holdMetadata = false
   holdStarts = false
   failNextStart = false
   rejectNextStart: Record<string, unknown> | null = null
@@ -84,7 +86,7 @@ class FakeWorker {
     queueMicrotask(() => {
       if (this.emitCommandStart) {
         this.emit({
-          event: 'command-start',
+          event: command.type === 'metadata' ? 'metadata-start' : 'command-start',
           data: { id: command.id, type: command.type, queueDurationMs: 0 },
           at: 0,
         })
@@ -92,6 +94,7 @@ class FakeWorker {
       if (
         !this.respond ||
         (command.type === 'send' && this.holdSends) ||
+        (command.type === 'metadata' && this.holdMetadata) ||
         (command.type === 'start' && this.holdStarts)
       ) {
         return
@@ -1089,7 +1092,7 @@ describe('BrowserEngine', () => {
     engine.dispose()
   })
 
-  it('attributes a queued metadata timeout to the active send command', async () => {
+  it('expires a queued lookup separately and still fails a send that stops progressing', async () => {
     const worker = new SerializedWorker()
     const events: BrowserEngineEvent[] = []
     const engine = new BrowserEngine(
@@ -1110,19 +1113,27 @@ describe('BrowserEngine', () => {
       expect(engine.diagnostics().failed).toBe(false)
       expect(worker.startedTypes).toEqual(['initialize', 'start', 'send'])
     }
+    expect(await metadata).toMatchObject({
+      diagnostic: {
+        category: 'catalog',
+        operation: 'metadata',
+        kind: 'timeout',
+        commandPhase: 'dispatch',
+      },
+    })
+    expect(worker.terminated).toBe(false)
     for (let attempt = 0; attempt < 20 && !worker.terminated; attempt++) {
       await wait(5)
     }
-
-    const failure = await metadata
-    expect(failure).toBeInstanceOf(BrowserEngineFailure)
-    expect((failure as BrowserEngineFailure).diagnostic).toMatchObject({
-      category: 'runtime',
-      operation: 'send',
-      kind: 'timeout',
-      lastStage: 'match-started',
-      commandPhase: 'execution',
-      heartbeatState: 'responsive',
+    expect(engine.failureCause()).toMatchObject({
+      diagnostic: {
+        category: 'runtime',
+        operation: 'send',
+        kind: 'timeout',
+        lastStage: 'match-started',
+        commandPhase: 'execution',
+        heartbeatState: 'responsive',
+      },
     })
     expect(worker.startedTypes).toEqual(['initialize', 'start', 'send'])
     expect(worker.heartbeats).toBeGreaterThan(0)
@@ -1197,7 +1208,7 @@ describe('BrowserEngine', () => {
     engine.dispose()
   })
 
-  it('game state progress does not extend metadata execution or command dispatch', async () => {
+  it('rejects queued or started lookups, but the same engine takes the next play', async () => {
     for (const emitCommandStart of [true, false]) {
       const worker = new FakeWorker()
       const engine = new BrowserEngine(
@@ -1212,18 +1223,172 @@ describe('BrowserEngine', () => {
       worker.respond = false
       worker.emitCommandStart = emitCommandStart
       const metadata = engine.fetchCardMeta([1]).catch((error: unknown) => error)
-      for (const id of [1, 2, 3, 4, 5, 6]) {
-        await wait(10)
-        await stateFrame(worker, match.matchId, id)
-        await match.source.flush()
-      }
-      expect(engine.diagnostics().failed).toBe(true)
       const failure = await metadata
       expect((failure as BrowserEngineFailure).diagnostic).toMatchObject({
         operation: 'metadata',
         kind: 'timeout',
         commandPhase: emitCommandStart ? 'execution' : 'dispatch',
       })
+      expect(engine.diagnostics().failed).toBe(false)
+      expect(worker.terminated).toBe(false)
+      const expired = worker.commands.find(({ type }) => type === 'metadata')!
+      worker.emit({ event: 'reply', data: { id: expired.id, error: 'Too late' }, at: 0 })
+      worker.respond = true
+      await engine.sendAndWait(match.source, new Uint8Array([1]))
+      await stateFrame(worker, match.matchId, 1)
+      await match.source.flush()
+      expect(engine.diagnostics().failed).toBe(false)
+      engine.dispose()
+    }
+  })
+
+  it.each([false, true])(
+    'records a lookup timeout only after observing whether play went on (host=%s)',
+    async (host) => {
+      const worker = new FakeWorker()
+      const engine = new BrowserEngine(
+        () => {},
+        () => worker as unknown as Worker,
+        { commandTimeoutMs: 10 },
+      )
+      const report = spyOn(gameHealth, 'send').mockImplementation(() => {})
+      try {
+        worker.emit({ event: 'worker-online', data: { metadataLane: true }, at: 0 })
+        const match = host
+          ? await engine.createFriendMatch(['a', 'b'], [1, 2], 42, 'constructed', () => {})
+          : await engine.createMatch('a', 'b', 42)
+        match.source.start(sink().value)
+        worker.emitCommandStart = !host
+        worker.respond = false
+        const failure = await engine.fetchCardMeta([1]).catch((error: unknown) => error)
+        expect(failure).toBeInstanceOf(BrowserEngineFailure)
+        expect(report).not.toHaveBeenCalled()
+        worker.respond = true
+        await engine.sendAndWait(match.source, new Uint8Array([1]))
+        expect(report).not.toHaveBeenCalled()
+        await stateFrame(worker, match.matchId, 1)
+        await match.source.flush()
+        expect(report).toHaveBeenCalledTimes(1)
+        expect(report).toHaveBeenCalledWith(
+          expect.objectContaining({
+            event: 'game.catalog-timeout',
+            role: host ? 'host' : 'solo',
+            lookup_phase: host ? 'queued' : 'started',
+            play: 'advanced',
+          }),
+        )
+      } finally {
+        engine.dispose()
+        report.mockRestore()
+      }
+    },
+  )
+
+  it('does not report a retired match lookup as a timeout in a rematch', async () => {
+    const worker = new FakeWorker()
+    const engine = new BrowserEngine(
+      () => {},
+      () => worker as unknown as Worker,
+      {
+        commandTimeoutMs: 30,
+      },
+    )
+    const report = spyOn(gameHealth, 'send').mockImplementation(() => {})
+    try {
+      await engine.createMatch('a', 'b', 42)
+      worker.holdMetadata = true
+      const lookup = engine.fetchCardMeta([1]).catch((error: unknown) => error)
+      const next = await engine.createMatch('a', 'b', 43)
+      next.source.start(sink().value)
+      expect(await lookup).toBeInstanceOf(BrowserEngineFailure)
+      await stateFrame(worker, next.matchId, 1)
+      await next.source.flush()
+      expect(report).not.toHaveBeenCalled()
+      expect(engine.diagnostics().failed).toBe(false)
+    } finally {
+      engine.dispose()
+      report.mockRestore()
+    }
+  })
+
+  it('lets an older worker keep draining metadata even after the page stopped waiting for it', async () => {
+    const worker = new FakeWorker()
+    jest.useFakeTimers()
+    const engine = new BrowserEngine(
+      () => {},
+      () => worker as unknown as Worker,
+      {
+        commandTimeoutMs: 60,
+      },
+    )
+    try {
+      const match = await engine.createMatch('a', 'b', 42)
+      worker.emitCommandStart = worker.respond = false
+      const lookup = engine.fetchCardMeta([1]).catch((error: unknown) => error)
+      jest.advanceTimersByTime(50)
+      const next = engine.sendAndWait(match.source, new Uint8Array([1]))
+      jest.advanceTimersByTime(50)
+      expect(await lookup).toBeInstanceOf(BrowserEngineFailure)
+      const id = worker.commands.find((command) => command.type === 'metadata')!.id
+      worker.emit({ event: 'command-start', data: { id, type: 'metadata' }, at: 0 })
+      jest.advanceTimersByTime(40)
+      expect(engine.diagnostics().failed).toBe(false)
+      const reply = worker.commands.find((command) => command.type === 'send')!
+      worker.emit({ event: 'reply', data: { id: reply.id, result: 'true' }, at: 0 })
+      await next
+    } finally {
+      engine.dispose()
+      jest.useRealTimers()
+    }
+  })
+
+  it('reports a late module trap even though the lookup promise already expired', async () => {
+    const worker = new FakeWorker()
+    const engine = new BrowserEngine(
+      () => {},
+      () => worker as unknown as Worker,
+      {
+        commandTimeoutMs: 10,
+      },
+    )
+    try {
+      const match = await engine.createMatch('a', 'b', 42)
+      worker.holdMetadata = true
+      expect(await engine.fetchCardMeta([1]).catch((error: unknown) => error)).toBeInstanceOf(
+        BrowserEngineFailure,
+      )
+      worker.emit({ event: 'runtime-trap', data: 'RuntimeError: unreachable', at: 0 })
+      expect(match.source.interrupted.aborted).toBe(true)
+      await engine.failureCaptured()
+      expect(worker.terminated).toBe(true)
+    } finally {
+      engine.dispose()
+    }
+  })
+
+  it('replaces a permanently held catalog lane only at the next match', async () => {
+    const first = new FakeWorker()
+    const second = new FakeWorker()
+    const workers = [first, second]
+    const engine = new BrowserEngine(
+      () => {},
+      () => workers.shift() as unknown as Worker,
+      {
+        commandTimeoutMs: 10,
+      },
+    )
+    try {
+      const match = await engine.createMatch('a', 'b', 42)
+      first.holdMetadata = true
+      expect(await engine.fetchCardMeta([1]).catch((error: unknown) => error)).toBeInstanceOf(
+        BrowserEngineFailure,
+      )
+      await engine.sendAndWait(match.source, new Uint8Array([1]))
+      expect(first.terminated).toBe(false)
+      await engine.createMatch('a', 'b', 43)
+      expect(first.terminated).toBe(true)
+      expect(second.commands.some(({ type }) => type === 'start')).toBe(true)
+    } finally {
       engine.dispose()
     }
   })
@@ -1657,10 +1822,10 @@ describe('BrowserEngine', () => {
       () => workers.shift() as unknown as Worker,
       { commandTimeoutMs: 5, diagnosticTimeoutMs: 10 },
     )
-    await engine.createMatch('a', 'b', 42)
+    const match = await engine.createMatch('a', 'b', 42)
     expect(first.commands.some((c) => c.type === 'failure-diagnostic')).toBe(false)
     first.respond = false
-    const error = await engine.fetchCardMeta([1]).catch((e) => e)
+    const error = await engine.sendAndWait(match.source, new Uint8Array([1])).catch((e) => e)
     expect(error.diagnostic.snapshot.runtime).toBe('timed-out')
     expect(first.terminated).toBe(true)
     await engine.createMatch('a', 'b', 43)

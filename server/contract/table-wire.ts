@@ -16,15 +16,29 @@ export const HOST_GRACE_MS = 60_000
 /** The same before and between games, when nobody is kept from playing: a host may leave the page to send the invite. */
 export const LOBBY_GRACE_MS = 600_000
 
-export const TableFormatSchema = z.enum(['commander', 'commander-2hg', 'constructed', 'draft'])
+export const TableFormatSchema = z.enum([
+  'commander',
+  'commander-2hg',
+  'commander-archenemy',
+  'constructed',
+  'draft',
+])
 export type TableFormat = z.infer<typeof TableFormatSchema>
 
 export function deckFormatFor(format: TableFormat) {
-  return format === 'commander-2hg' ? 'commander' : format
+  return teamTable(format) ? 'commander' : format
+}
+
+export function teamTable(format: TableFormat): format is 'commander-2hg' | 'commander-archenemy' {
+  return format === 'commander-2hg' || format === 'commander-archenemy'
+}
+
+export function archenemySeat(format: TableFormat, seat: number): boolean {
+  return format === 'commander-archenemy' && seat === TABLE_SEATS
 }
 
 export function seatsFor(format: TableFormat): number {
-  return format === 'commander' || format === 'commander-2hg' ? TABLE_SEATS : 2
+  return deckFormatFor(format) === 'commander' ? TABLE_SEATS : 2
 }
 
 export const TableNameSchema = z.string().trim().min(1).max(24)
@@ -204,7 +218,7 @@ export const TableCommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('started'), game: Game }),
   /** The host's engine cannot start the game, or not go on with it. `player` is whose deck it refused. */
   z.object({ type: z.literal('failed'), game: Game, player: Seat.nullable() }),
-  /** `winner` is a team ID in Two-Headed Giant, otherwise a player number, `computers` once no person is left in the game, or null for a draw. */
+  /** `winner` is a team ID at team tables, otherwise a player number, `computers` once no person is left in the game, or null for a draw. */
   z.object({
     type: z.literal('finished'),
     game: Game,
@@ -260,6 +274,9 @@ export const TABLE_CONTROL = 0
 /** A game frame: the big-endian 32-bit game number, then the unmodified GRE envelope. */
 export const TABLE_FRAME = 1
 export const TABLE_FRAME_HEADER = TABLE_PACKET_HEADER + 4
+/** A guest answer requesting a receipt: game number, receipt number, unchanged GRE bytes. */
+export const TABLE_ANSWER = 2
+export const TABLE_ANSWER_HEADER = TABLE_FRAME_HEADER + 4
 
 /** The JSON body of a control packet. */
 export const TablePeerSchema = z.discriminatedUnion('kind', [
@@ -278,9 +295,18 @@ export const TablePeerSchema = z.discriminatedUnion('kind', [
     player: Seat,
     format: TableFormatSchema,
     matchId: z.string().min(1).max(120),
+    receipts: z.literal(true).optional(),
+    /** Diagnostic only. It grants no access and has no effect on the board. */
+    hostRestoreRef: z.string().uuid().optional(),
   }),
+  z.object({ kind: z.literal('receipt'), game: Game, answer: Game }),
   /** Guest to host: card details for these ids. */
   z.object({ kind: z.literal('catalog'), id: Game, ids: z.array(Game).max(80) }),
-  z.object({ kind: z.literal('cards'), id: Game, cards: z.record(z.string(), z.unknown()) }),
+  z.object({
+    kind: z.literal('cards'),
+    id: Game,
+    cards: z.record(z.string(), z.unknown()),
+    unavailable: z.literal(true).optional(),
+  }),
 ])
 export type TablePeer = z.infer<typeof TablePeerSchema>
