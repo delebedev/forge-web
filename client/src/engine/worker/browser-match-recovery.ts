@@ -10,8 +10,14 @@ import {
 } from '@engine/generated/gre'
 import { decodeMessage } from '@engine/wire/gre-proto'
 import { buildBootstrapMessages } from '@engine/wire/gre-bootstrap'
-import { ANSWERED_REQUEST_TYPES, DECISION_REQUEST_TYPES } from '@engine/wire/gre-decisions'
+import {
+  ANSWERED_REQUEST_TYPES,
+  DECISION_REQUEST_TYPES,
+  isReplayDecision,
+  isReplayEnd,
+} from '@engine/wire/gre-decisions'
 import { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
+import { untilAborted } from '@engine/runtime/saved-match-idb'
 import type { TranscriptBundle } from '@engine/replay/gre-transcript'
 import type { BrowserEngine, BrowserMatch } from './browser-engine'
 import type { EngineCopy } from './engine-tape'
@@ -304,17 +310,22 @@ export async function replayBrowserMatch(
   const batches: GreFrameBatch[] = []
   const frames = new FrameChain()
   let failure: Error | null = null
+  let wake: (() => void) | undefined
+  let latestReplyTo = 0
+  let finished = false
   match.source.start({
     onOpen() {},
     onReset() {},
     onClose: () => {
       failure = new BrowserRecoveryError('The replayed match closed.', 'replayed-match-closed')
+      wake?.()
     },
     onError: () => {
       // An engine that failed reports its own failure, not a replay error.
       failure =
         engine.failureCause() ??
         new BrowserRecoveryError('The replayed match failed.', 'replayed-match-failed')
+      wake?.()
     },
     onBatch: (batch) => {
       if (batch.authenticated) {
@@ -332,7 +343,14 @@ export async function replayBrowserMatch(
         batches.push(batch)
       } else {
         history.push(...batch.messages)
+        for (const message of batch.messages) {
+          if (isReplayDecision(message)) {
+            latestReplyTo = Math.max(latestReplyTo, message.msgId ?? 0)
+          }
+          finished ||= isReplayEnd(message)
+        }
       }
+      wake?.()
     },
   })
   function assertHealthy() {
@@ -481,6 +499,19 @@ export async function replayBrowserMatch(
   }
   const checkpointEnd = history.length
   await replay(plan.tail, crossBuild ? (target?.random ?? undefined) : undefined)
+  const answered = await lastAnswered(sentBytes)
+  // A send can return before the engine finishes the move. Do not split the
+  // state that follows it into the reconnect stream, or switch off replay cuts
+  // while the engine is still using them.
+  while (answered && answered >= latestReplyTo && !finished) {
+    assertHealthy()
+    try {
+      await untilAborted(new Promise<void>((resolve) => (wake = resolve)), signal)
+    } finally {
+      wake = undefined
+    }
+  }
+  assertHealthy()
   // The replayed cuts sit where the replay ends: it emits none of its own.
   collector.continueAiCuts(plan.aiCuts)
   if (plan.aiCuts) {
@@ -489,7 +520,6 @@ export async function replayBrowserMatch(
       throw differs('ai-search-unrepeatable')
     }
   }
-  const answered = plan.copy ? await lastAnswered(sentBytes) : 0
   // A second handshake makes the engine send the whole board again: the resync.
   hydrating = true
   collector.markResume()

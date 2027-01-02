@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { greInput } from './browser-match-recovery'
 import { HostReplay, hostFrame } from './host-journal-replay'
-import { buildGreWrapper, encodeMessage } from '@engine/wire/gre-proto'
+import { buildGreWrapper, decodeMessage, encodeMessage } from '@engine/wire/gre-proto'
 import { ClientMessageType, FailureReason, GREMessageType } from '@engine/generated/gre'
 
 test('replays seat inputs and detach in order, preserving an unflushed answer', async () => {
@@ -9,22 +9,24 @@ test('replays seat inputs and detach in order, preserving an unflushed answer', 
   const sends: number[] = []
   await replay.replay(
     [
-      { seat: 2, bytes: Uint8Array.of(1) },
+      { seat: 2, bytes: await encodeMessage('ClientToMatchServiceMessage', { requestId: 1 }) },
       { seat: 1, digest: 'host' },
       { random: 9 },
       { seat: 2 },
       { seat: 2, digest: 'private' },
-      { seat: 2, bytes: Uint8Array.of(3) },
+      { seat: 2, bytes: await encodeMessage('ClientToMatchServiceMessage', { requestId: 3 }) },
     ],
     async (op) => {
-      sends.push(op.bytes?.[0] ?? -op.seat)
-      if (op.bytes?.[0] === 1) {
+      const id =
+        op.bytes && (await decodeMessage('ClientToMatchServiceMessage', op.bytes)).requestId
+      sends.push(id ?? -op.seat)
+      if (id === 1) {
         // Delivery to each seat is ordered. One seat can get ahead of another during recovery.
         replay.frame({ seat: 2, digest: 'private' })
         replay.frame({ seat: 1, digest: 'host' })
         return 9
       }
-      if (op.bytes?.[0] === 3) {
+      if (id === 3) {
         replay.frame({ seat: 1, digest: 'next' })
       }
       return undefined

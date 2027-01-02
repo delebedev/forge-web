@@ -1,4 +1,4 @@
-import { GREMessageType } from '@engine/generated/gre'
+import { GameStage, GREMessageType, type GREToClientMessage } from '@engine/generated/gre'
 
 /** GRE message types that request a player decision. */
 export const DECISION_REQUEST_TYPES = new Set([
@@ -13,3 +13,22 @@ export const ANSWERED_REQUEST_TYPES = new Set<number>([
   GREMessageType.SearchFromGroupsReq,
   GREMessageType.StringInputReq,
 ])
+
+export function isReplayDecision({
+  type,
+  msgId,
+  actionsAvailableReq,
+}: GREToClientMessage): boolean {
+  return !!(
+    msgId &&
+    ANSWERED_REQUEST_TYPES.has(type ?? 0) &&
+    (type !== GREMessageType.ActionsAvailableReq || actionsAvailableReq?.actions?.length)
+  )
+}
+
+export function isReplayEnd(message: GREToClientMessage): boolean {
+  return (
+    message.type === GREMessageType.IntermissionReq ||
+    message.gameStateMessage?.gameInfo?.stage === GameStage.GameOver
+  )
+}

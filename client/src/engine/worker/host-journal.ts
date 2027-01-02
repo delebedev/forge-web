@@ -245,7 +245,7 @@ export class HostJournal {
     }
     const replay = this.replay
     this.decoding = this.decoding.then(async () => {
-      const frame = await hostFrame(seat, bytes, !!replay && !!this.restoreProgress)
+      const frame = await hostFrame(seat, bytes, !!replay)
       if (!frame || this.closed || this.replay !== replay) {
         return
       }
@@ -351,6 +351,7 @@ export class HostJournal {
       const match = await start(cuts, copy)
       loaded = true
       const decision = await replay.replay(entries.slice(offset), send, match.source.interrupted)
+      await replay.settle(match.source.interrupted)
       if (await liveClock()) {
         throw new HostRestoreError(
           'ai-search-unrepeatable',

@@ -1,6 +1,5 @@
 import { decodeMessage, encodeMessage } from '@engine/wire/gre-proto'
-import { ANSWERED_REQUEST_TYPES } from '@engine/wire/gre-decisions'
-import { GREMessageType } from '@engine/generated/gre'
+import { isReplayDecision, isReplayEnd } from '@engine/wire/gre-decisions'
 import { BROWSER_RECOVERY_TIMEOUT_MS, greInput } from './browser-match-recovery'
 import { frameDigest } from './frame-chain'
 import { HostRestoreError } from './host-restore-progress'
@@ -12,6 +11,7 @@ type Frame = {
   projection?: string
   messageIds?: number[]
   decision?: true
+  terminal?: true
 }
 export type Entry = Input | Frame | { cut: number } | { random: number }
 
@@ -49,13 +49,8 @@ export async function hostFrame(
       projection: frameDigest(encoder.encode(JSON.stringify(projection))),
       messageIds: game.map((message) => message.msgId ?? 0),
       // Only rebuilt frames need the witness. The saved format stays unchanged.
-      ...(verifying &&
-        game.some(
-          ({ type, msgId, actionsAvailableReq }) =>
-            msgId &&
-            ANSWERED_REQUEST_TYPES.has(type ?? 0) &&
-            (type !== GREMessageType.ActionsAvailableReq || actionsAvailableReq?.actions?.length),
-        ) && { decision: true as const }),
+      ...(verifying && game.some(isReplayDecision) && { decision: true as const }),
+      ...(verifying && game.some(isReplayEnd) && { terminal: true as const }),
     }
   } catch {
     // An unknown frame must still match byte for byte.
@@ -72,13 +67,25 @@ async function answered(bytes: Uint8Array) {
 /** Each seat has its own frame stream. Their relative delivery order can vary across workers. */
 export class HostReplay {
   private readonly received = new Map<number, Frame[]>()
-  private waiting?: { seat: number; ready: () => void; busy: () => void; stop: () => void }
+  private waiting?: {
+    accepts: (frame: Frame) => boolean
+    ready: () => void
+    busy: () => void
+    stop: () => void
+  }
+  private pendingAnswer = 0
 
   frame(frame: Frame) {
     const frames = this.received.get(frame.seat) ?? []
     frames.push(frame)
     this.received.set(frame.seat, frames)
-    if (this.waiting?.seat === frame.seat) {
+    if (
+      frame.terminal ||
+      (frame.decision && (frame.messageIds?.at(-1) ?? 0) > this.pendingAnswer)
+    ) {
+      this.pendingAnswer = 0
+    }
+    if (this.waiting?.accepts(frame)) {
       this.waiting.ready()
     }
   }
@@ -92,7 +99,7 @@ export class HostReplay {
   }
 
   /** Only busy marks accepted by the engine up to its busy cap can extend this deadline. */
-  private async wait(seat: number, signal: AbortSignal) {
+  private async wait(accepts: (frame: Frame) => boolean, signal: AbortSignal) {
     signal.throwIfAborted()
     await new Promise<void>((resolve, reject) => {
       let timer: ReturnType<typeof setTimeout>
@@ -124,7 +131,7 @@ export class HostReplay {
         )
       }
       signal.addEventListener('abort', stop, { once: true })
-      this.waiting = { seat, ready: () => finish(), busy, stop }
+      this.waiting = { accepts, ready: () => finish(), busy, stop }
       busy()
     })
   }
@@ -188,7 +195,7 @@ export class HostReplay {
       signal.throwIfAborted()
       if ('digest' in entry) {
         if (!this.received.get(entry.seat)?.length) {
-          await this.wait(entry.seat, signal)
+          await this.wait((frame) => frame.seat === entry.seat, signal)
         }
         const actual = this.received.get(entry.seat)?.shift()
         this.matchFrame(entry, actual)
@@ -201,14 +208,27 @@ export class HostReplay {
         // A logged input can be the last durable entry; an unlogged successor is not verified.
         decision = false
         bytes = entry.bytes
-        random = await send(await this.replayInput(entry))
+        const input = await this.replayInput(entry)
+        const answer = input.bytes && (await greInput(input.bytes))
+        if (answer && !answer.setSettingsReq && answer.respId) {
+          this.pendingAnswer = answer.respId
+        }
+        random = await send(input)
       }
     }
     return decision
   }
 
+  async settle(signal: AbortSignal) {
+    if (this.pendingAnswer) {
+      await this.wait(() => !this.pendingAnswer, signal)
+    }
+  }
+
   // The last committed input can have reached the engine after the last durable output.
   tail() {
-    return [...this.received.values()].flat().map(({ decision: _verification, ...frame }) => frame)
+    return [...this.received.values()]
+      .flat()
+      .map(({ decision: _verification, terminal: _terminal, ...frame }) => frame)
   }
 }
