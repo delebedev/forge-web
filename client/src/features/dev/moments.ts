@@ -6,6 +6,7 @@ import { localStore } from '@shared/browser-storage'
 const indexKey = 'forge:board-review:moments'
 export type Moment = TranscriptBundle & {
   review: {
+    fullGame?: boolean
     turn: number
     step: string
     state: number

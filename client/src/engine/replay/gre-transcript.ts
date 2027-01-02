@@ -291,11 +291,20 @@ export class TranscriptFrameSource implements GreFrameSource {
     this.publishPosition()
   }
 
-  toggle(): void {
-    if (this.timer != null) {
+  get intervalMs(): number {
+    return this.stepMs
+  }
+
+  setStepMs(ms: number): void {
+    const running = this.timer != null
+    if (running) {
       this.pause()
-    } else {
+    }
+    this.stepMs = ms
+    if (running) {
       this.play()
+    } else {
+      this.publishPosition()
     }
   }
 
@@ -306,10 +315,6 @@ export class TranscriptFrameSource implements GreFrameSource {
   /** Deliver the unread part of the current arrival in one publish. */
   stepBatchForward(): void {
     this.advance(this.batchEnd(this.position.index, this.frames.length))
-  }
-
-  stepBack(): void {
-    this.seek(this.position.index - 1)
   }
 
   /** Re-fold from empty up to `index` frames applied. */

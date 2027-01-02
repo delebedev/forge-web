@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ReplayView } from '@features/replay/ReplayView'
+import { Replay } from '@features/replay/Replay'
 import { InteractionCatalogue } from './InteractionCatalogue'
 import { momentPath, recentMoments, type Moment } from './moments'
 import styles from './BoardReview.module.css'
@@ -61,6 +61,13 @@ function SavedMoment({ id }: { id: string }) {
     void open()
     return () => controller.abort()
   }, [id])
+  if (moment?.review.fullGame) {
+    return (
+      <main className={'public-theme ' + styles.replay}>
+        <Replay recording={moment} />
+      </main>
+    )
+  }
   return (
     <main className={'public-theme ' + styles.replay}>
       <header>
@@ -69,7 +76,7 @@ function SavedMoment({ id }: { id: string }) {
           {moment ? moment.label : failed ? 'Replay unavailable or expired' : 'Opening replay…'}
         </span>
       </header>
-      {moment && <ReplayView moment={moment} />}
+      {moment && <Replay recording={moment} startAtEnd />}
     </main>
   )
 }

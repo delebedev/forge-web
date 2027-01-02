@@ -14,10 +14,13 @@ import { EMPTY_GAME_STATE, applyGsm } from '@engine/state/gre-accumulator'
 import type { GreNormalizer } from '@engine/replay/gre-enum-names'
 import type { TranscriptFrame } from '@engine/replay/gre-transcript'
 import { stackEntryCount } from '@engine/state/gre-zone-queries'
-import { GREMessageType, type GREToClientMessage } from '@engine/generated/gre'
+import { ZoneType, GREMessageType, type GREToClientMessage } from '@engine/generated/gre'
 
 /** Stack-occupied stretches, as transport positions (frames applied). */
 export type ReplayTimeline = {
+  openingHand?: number
+  turns: { turn: number; frame: number }[]
+  batchEnds: number[]
   /** `occupied[n]` is true when the stack holds something at position n + 1. */
   occupied: boolean[]
   runs: { start: number; end: number }[]
@@ -30,7 +33,11 @@ export function buildReplayTimeline(
   let state = EMPTY_GAME_STATE
   const occupied: boolean[] = []
 
-  for (const frame of frames) {
+  let openingHand: number | undefined
+  const turns: ReplayTimeline['turns'] = []
+  const batchEnds: number[] = []
+  for (const [index, frame] of frames.entries()) {
+    batchEnds[frame.batchIndex] = index + 1
     const message: GREToClientMessage = normalizer.normalize(frame.message).message
 
     if (
@@ -40,12 +47,23 @@ export function buildReplayTimeline(
       const payload = message.gameStateMessage
       if (payload) {
         state = applyGsm(state, payload)
+        const turn = state.turn.turnNumber
+        if (
+          !openingHand &&
+          !turn &&
+          payload.zones?.some((z) => z.type === ZoneType.Hand && z.objectInstanceIds?.length)
+        ) {
+          openingHand = index + 1
+        }
+        if (turn && turns.at(-1)?.turn !== turn) {
+          turns.push({ turn, frame: index + 1 })
+        }
       }
     }
     occupied.push(stackEntryCount(state.tables) > 0)
   }
 
-  return { occupied, runs: runsOf(occupied) }
+  return { openingHand, turns, batchEnds, occupied, runs: runsOf(occupied) }
 }
 
 function runsOf(occupied: boolean[]): { start: number; end: number }[] {
@@ -68,10 +86,31 @@ function runsOf(occupied: boolean[]): { start: number; end: number }[] {
 }
 
 /** The next stack stretch after `position`, wrapping to the first. */
-export function nextStackRun(timeline: ReplayTimeline, position: number): number | null {
+export function nextStackRun(
+  timeline: Pick<ReplayTimeline, 'runs' | 'occupied'>,
+  position: number,
+): number | null {
   if (timeline.runs.length === 0) {
     return null
   }
   const ahead = timeline.runs.find((run) => run.start > position)
   return (ahead ?? timeline.runs[0]!).start
+}
+
+/** Positions count applied GRE messages, including the initial handshake. */
+export function linkedFrame(
+  hash: string,
+  timeline: ReplayTimeline,
+  total: number,
+  fallback: number,
+) {
+  const params = new URLSearchParams(hash.slice(1))
+  if (params.has('f')) {
+    const frame = Number(params.get('f'))
+    return Number.isSafeInteger(frame) && frame >= 1 && frame <= total ? frame : null
+  }
+  if (params.has('turn')) {
+    return timeline.turns.find((t) => t.turn === Number(params.get('turn')))?.frame ?? null
+  }
+  return fallback
 }

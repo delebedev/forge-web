@@ -101,7 +101,7 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  width: min(880px, calc(100% - 48px));
+  width: min(1100px, calc(100% - 48px));
   max-width: calc(100% - 48px);
   padding: 0.45rem 0.7rem;
   border: 1px solid rgba(255, 255, 255, 0.1);
@@ -115,12 +115,25 @@
 .dim:hover, .dim:focus-within { opacity: 1; }
 
 @media (prefers-reduced-motion: no-preference) {
+  .transport.dim:not(:hover, :focus-within) { transition-delay: 2s; }
   .transport {
     transition: opacity 240ms ease;
   }
 }
 
+.transport select {
+  background: var(--public-surface);
+  color: var(--public-text);
+  border: 1px solid var(--public-line);
+  border-radius: 3px;
+  padding: 0 6px;
+  font: 500 13px var(--public-body);
+  line-height: 36px;
+  height: 38px;
+  white-space: nowrap;
+}
 .transport button {
+  white-space: nowrap;
   min-width: 40px;
   min-height: 38px;
   padding: 6px 12px;
@@ -262,19 +275,17 @@
 .choiceInspector summary { margin-top: 0.6rem; cursor: pointer; }
 .choiceInspector pre { max-height: 18rem; overflow: auto; white-space: pre-wrap; font-size: 0.72rem; }
 
-.completeBanner {
-  position: absolute;
-  top: 0.6rem;
-  left: 50%;
-  z-index: 260;
+.status {
+  order: -1;
+  flex: none;
   margin: 0;
-  padding: 0.4rem 0.7rem;
-  transform: translateX(-50%);
-  border-radius: 0.4rem;
-  background: rgba(74, 180, 120, 0.16);
-  color: #a8ebc2;
-  font-size: 0.78rem;
+  padding: 5px 12px;
+  text-align: center;
+  background: var(--public-surface);
+  color: var(--public-text);
+  font: 500 13px var(--public-body);
 }
+.incomplete { color: #ffcd8c; }
 
 .warning {
   position: absolute;
@@ -291,7 +302,8 @@
 /* The board paints its cards a moment after it has their art. */
 .loading[data-lifted] { opacity: 0; pointer-events: none; transition: opacity .4s ease-out .5s; }
 
-@media (max-width: 760px) {
+@media (max-width: 980px) { .readout { display: none; } }
+@media (max-width: 850px) {
   .stage:not(.continuous) { padding-bottom: calc(105px + env(safe-area-inset-bottom,0px)); }
   .transport {
     box-sizing: border-box;
@@ -299,7 +311,7 @@
     width: calc(100% - 12px);
     max-width: none;
     display: grid;
-    grid-template-columns: auto auto auto auto 1fr auto;
+    grid-template-columns: repeat(8, auto);
     gap: 4px;
     padding: 5px;
   }
@@ -309,4 +321,5 @@
   .file { padding-inline: 5px; }
   .readout { text-align: center; font-size: 11px; }
   .scrub { height: 36px; }
+  .jump { display: none; }
 }

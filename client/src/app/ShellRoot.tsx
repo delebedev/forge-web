@@ -54,8 +54,8 @@ const BrowserChallenge = lazy(() =>
     retry,
   ),
 )
-const ReplayView = lazy(() =>
-  import('@features/replay/ReplayView').then((module) => ({ default: module.ReplayView })),
+const Replay = lazy(() =>
+  import('@features/replay/Replay').then((module) => ({ default: module.Replay })),
 )
 
 const BoardReview =
@@ -214,7 +214,7 @@ function ShellRoute() {
     <AppShell onLeaveMatch={() => void greSession.leave()}>
       {router.route === 'game' && <GameSetupRoute />}
       <Suspense fallback={null}>
-        {router.route === 'replay' && <ReplayView />}
+        {router.route === 'replay' && <Replay />}
         {router.route === 'match' && <MatchRoute />}
       </Suspense>
       {router.route === 'decks' && <DecksView initialDeckId={router.params['deckId']} />}

@@ -194,7 +194,7 @@ test('batch seek preserves complete arrivals and lands on the exact frame inside
     expect(source.position.index).toBe(4)
     expect(store.gameStateId).toBe(4)
 
-    source.stepBack()
+    source.seek(source.position.index - 1)
     expect(source.position.index).toBe(3)
     expect(store.gameStateId).toBe(3)
     states.length = 0
@@ -670,6 +670,30 @@ test('a full replacement discards earlier holds without stalling the next arriva
     expect(source.position.index).toBe(messages.length + 1)
     expect(store.snapshot().stack).toEqual([])
     expect(source.position.playing).toBe(false)
+  } finally {
+    source.stop()
+    jest.useRealTimers()
+  }
+})
+
+test('changing speed replaces the running clock and respects pause', async () => {
+  const { source } = await storeWithSource(
+    bundleOf([{ messages: [gsm(1, []), gsm(2, []), gsm(3, []), gsm(4, [])] }]),
+    { playback: 'message', stepMs: 200 },
+  )
+  jest.useFakeTimers()
+  try {
+    source.play()
+    source.setStepMs(100)
+    jest.advanceTimersByTime(200)
+    expect(source.position.index).toBe(2)
+    source.pause()
+    source.setStepMs(50)
+    jest.advanceTimersByTime(200)
+    expect(source.position.index).toBe(2)
+    source.play()
+    jest.advanceTimersByTime(50)
+    expect(source.position.index).toBe(3)
   } finally {
     source.stop()
     jest.useRealTimers()

@@ -57,7 +57,7 @@ the pod stays connected, then return to the opponent list with their decks.
 - `/challenges` and `/challenges/:challengeId` open the development
   [puzzle launcher](challenges.md). The plural path is distinct from the
   public challenge URL.
-- `/play/replay` opens the [transcript viewer](../client/src/features/replay/ReplayView.tsx) in
+- `/play/replay` opens the [transcript viewer](../client/src/features/replay/Replay.tsx) in
   development. Production resolves the path but shows the missing page.
 - `/dev/game` and `/dev/puzzle/:puzzleId` open a board in development or
   review mode. Only the [board review build](local-iteration.md#review-a-decision-on-another-screen)

@@ -190,7 +190,13 @@ test('landing plays without controls and suspends its hidden table on About', as
     if (
       pathname.startsWith('/browser-engine/') ||
       (pathname.startsWith('/api/') &&
-        !['/api/auth/me', '/api/friends/availability'].includes(pathname))
+        // Shared app startup requests run even with no board mounted.
+        ![
+          '/api/auth/me',
+          '/api/friends/availability',
+          '/api/gates',
+          '/api/loading-messages',
+        ].includes(pathname))
     ) {
       forbidden.push(pathname)
     }

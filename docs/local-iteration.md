@@ -246,3 +246,14 @@ to compare a fresh module against uninterrupted picking. The desktop check
 `bun run e2e draft-pod --workers=1` takes two browsers through a shared draft,
 a reload for each person, deck building, a duel and a return to the same pod.
 It runs separately from the regular engine journeys.
+
+### Watch a complete game in board review
+
+Use the same private moment file and URL as a saved decision. A version 1 GRE bundle with
+`source: "board-review"` and `review.fullGame: true` opens paused on the first board.
+A saved decision still starts at its last frame. Append `#turn=8` or `#f=42` to start elsewhere,
+including inside a same-origin iframe. Frames count applied GRE messages from one, handshake
+included. Leave the rest of the game in the bundle so stepping works both ways.
+The transport offers play, pause, speed, turn and stack navigation. The recorded seat stays
+fixed. An inbound choice shows what the player submitted, without implying acceptance.
+This viewer is available only in board-review mode.

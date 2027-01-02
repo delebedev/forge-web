@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { greNormalizer } from '@engine/replay/gre-enum-names'
 import { parseTranscriptBundle, transcriptFrames } from '@engine/replay/gre-transcript'
-import { buildReplayTimeline, nextStackRun } from './replay-timeline'
+import { buildReplayTimeline, linkedFrame, nextStackRun } from './replay-timeline'
 
 const BUNDLE_URL = new URL(
   '../../../public/replays/cloud-atraxa-vivi-hearthhull-v1.greplay.json',
@@ -85,6 +85,11 @@ test('the next run wraps around so the button always goes somewhere', async () =
 test('the curated transcript has findable stack moments', async () => {
   const bundle = parseTranscriptBundle(await Bun.file(BUNDLE_URL).json())
   const timeline = buildReplayTimeline(transcriptFrames(bundle), await greNormalizer())
+  expect(timeline.turns.map((t) => t.turn)).toEqual([23, 24, 25, 26, 27, 28, 29, 30])
+  expect(linkedFrame('#f=3', timeline, 136, 2)).toBe(3)
+  expect(linkedFrame('#f=137', timeline, 136, 2)).toBeNull()
+  expect(linkedFrame('#turn=24', timeline, 136, 2)).toBe(timeline.turns[1]!.frame)
+  expect(timeline.batchEnds.at(-1)).toBe(136)
   const occupiedFrames = timeline.occupied.filter(Boolean).length
 
   // The point of the markers: the stack is up for a small share of the game, so
@@ -92,4 +97,11 @@ test('the curated transcript has findable stack moments', async () => {
   expect(timeline.runs.length).toBeGreaterThan(5)
   expect(occupiedFrames).toBeGreaterThan(0)
   expect(occupiedFrames).toBeLessThan(timeline.occupied.length / 3)
+})
+
+test('a full game opens on the deal after the commanders arrive', async () => {
+  const wait = stackFrame(1, [])
+  const deal = stackFrame(2, [500])
+  deal.message.gameStateMessage.zones[0]!.type = 'ZoneType_Hand'
+  expect(buildReplayTimeline([wait, deal], await greNormalizer()).openingHand).toBe(2)
 })
