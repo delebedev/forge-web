@@ -45,20 +45,20 @@ const forgeWebDisplayMode =
     ? 'pwa'
     : 'browser'
 
-const embeddedBoardPath = /^\/(play\/position|replay)(\/|$)/
-const embeddedBoardDocument = embeddedBoardPath.test(window.location.pathname)
+const positionPath = /^\/play\/position(\/|$)/
+const positionDocument = positionPath.test(window.location.pathname)
 // Carries its attempt id only, at a table and elsewhere.
 const turnTen = 'turn-10'
 const invitationEvents = new Set(['table-created', 'invite-action', 'guest-joined'])
 
 // Runs before the external tracker so the first pageview follows the same policy.
 window.forgeWebBeforeAnalytics = function (type, payload) {
-  if (embeddedBoardDocument || window.location.hostname !== 'forgeweb.app') {
+  if (positionDocument || window.location.hostname !== 'forgeweb.app') {
     return false
   }
   try {
     let path = new URL(payload.url, window.location.origin).pathname
-    if (embeddedBoardPath.test(path) || path === '/dev' || path.startsWith('/dev/')) {
+    if (positionPath.test(path) || path === '/dev' || path.startsWith('/dev/')) {
       return false
     }
     // The tracker reads the address before the app moves a returning player from Home to Play.

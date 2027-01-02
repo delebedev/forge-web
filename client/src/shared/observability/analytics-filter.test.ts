@@ -39,7 +39,7 @@ function filter(
 
 describe('production analytics filter', () => {
   it('opts the existing tracker into performance without eagerly loading replay', () => {
-    expect(document).toContain('src="/analytics-filter.js?v=22"')
+    expect(document).toContain('src="/analytics-filter.js?v=21"')
     expect(document).toContain('src="https://a.forgeweb.app/script.js?v=3.3.1"')
     expect(document).toContain('data-performance="true"')
     expect(document).not.toContain('src="https://a.forgeweb.app/recorder.js?v=3.3.1"')
@@ -196,7 +196,7 @@ describe('production analytics filter', () => {
     expect(production.length).toBeGreaterThan(10)
     for (const { pattern } of production) {
       const path = pattern.replace(/:\w+/g, 'some-id')
-      if (pattern === '/play/position' || pattern.startsWith('/replay/')) {
+      if (pattern === '/play/position') {
         expect(track({ url: path + '#private' })).toBe(false)
         continue
       }

@@ -34,7 +34,7 @@ export function sessionReplayAllowed(
   const { hostname, pathname } = page.location
   return (
     productionAudience({ production, hostname, smoke: analyticsTraffic(page) === 'smoke' }) &&
-    !/^\/(dev|replay|play\/position)(\/|$)/.test(pathname)
+    !/^\/(dev|play\/position)(\/|$)/.test(pathname)
   )
 }
 

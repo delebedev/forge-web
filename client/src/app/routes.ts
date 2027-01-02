@@ -4,7 +4,6 @@
  */
 
 import type { RouterState } from '@shared/router'
-import { replayPath } from '@features/replay/curated-replays'
 import { updateHead } from './seo'
 
 export interface Route {
@@ -27,7 +26,6 @@ export const ROUTES: Route[] = [
   { pattern: '/play/position', component: 'position' },
   { pattern: '/play/game', component: 'game' },
   { pattern: '/play/limited', component: 'limited' },
-  { pattern: replayPath, component: 'published-replay' },
   { pattern: '/play/replay', component: 'replay' },
   { pattern: '/decks/:deckId', component: 'decks' },
   { pattern: '/decks', component: 'decks' },

@@ -19,7 +19,6 @@ import {
   PLAYTEST_HELP,
   PLAYTEST_INTRO,
 } from '../src/features/playtest/playtest-copy'
-import { replayPath } from '../src/features/replay/curated-replays'
 import { NotFoundPage } from '../src/features/not-found/NotFoundPage'
 import {
   BROWSER_CHALLENGES,
@@ -37,7 +36,6 @@ import {
 
 export const STATIC_META: Record<string, PageMeta> = {
   ...PUBLIC_META,
-  [replayPath]: pageMeta('published-replay'),
   '/login': pageMeta('login'),
   '/play/game': pageMeta('game'),
   '/play/limited': pageMeta('limited'),

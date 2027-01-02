@@ -98,3 +98,10 @@ test('the curated transcript has findable stack moments', async () => {
   expect(occupiedFrames).toBeGreaterThan(0)
   expect(occupiedFrames).toBeLessThan(timeline.occupied.length / 3)
 })
+
+test('a full game opens on the deal after the commanders arrive', async () => {
+  const wait = stackFrame(1, [])
+  const deal = stackFrame(2, [500])
+  deal.message.gameStateMessage.zones[0]!.type = 'ZoneType_Hand'
+  expect(buildReplayTimeline([wait, deal], await greNormalizer()).openingHand).toBe(2)
+})

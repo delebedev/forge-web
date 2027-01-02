@@ -61,6 +61,13 @@ function SavedMoment({ id }: { id: string }) {
     void open()
     return () => controller.abort()
   }, [id])
+  if (moment?.review.fullGame) {
+    return (
+      <main className={'public-theme ' + styles.replay}>
+        <Replay recording={moment} />
+      </main>
+    )
+  }
   return (
     <main className={'public-theme ' + styles.replay}>
       <header>
@@ -69,7 +76,7 @@ function SavedMoment({ id }: { id: string }) {
           {moment ? moment.label : failed ? 'Replay unavailable or expired' : 'Opening replay…'}
         </span>
       </header>
-      {moment && <Replay moment={moment} />}
+      {moment && <Replay recording={moment} startAtEnd />}
     </main>
   )
 }

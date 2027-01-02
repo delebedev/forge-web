@@ -121,7 +121,7 @@
   }
 }
 
-.transport select, .transport a {
+.transport select {
   background: var(--public-surface);
   color: var(--public-text);
   border: 1px solid var(--public-line);
@@ -275,19 +275,17 @@
 .choiceInspector summary { margin-top: 0.6rem; cursor: pointer; }
 .choiceInspector pre { max-height: 18rem; overflow: auto; white-space: pre-wrap; font-size: 0.72rem; }
 
-.completeBanner {
-  position: absolute;
-  top: 0.6rem;
-  left: 50%;
-  z-index: 260;
+.status {
+  order: -1;
+  flex: none;
   margin: 0;
-  padding: 0.4rem 0.7rem;
-  transform: translateX(-50%);
-  border-radius: 0.4rem;
-  background: rgba(74, 180, 120, 0.16);
-  color: #a8ebc2;
-  font-size: 0.78rem;
+  padding: 5px 12px;
+  text-align: center;
+  background: var(--public-surface);
+  color: var(--public-text);
+  font: 500 13px var(--public-body);
 }
+.incomplete { color: #ffcd8c; }
 
 .warning {
   position: absolute;

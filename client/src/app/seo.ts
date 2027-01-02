@@ -90,11 +90,6 @@ export const ROUTE_META: Record<string, PageMeta> = {
     description: 'Your current Magic: The Gathering game.',
     robots: NOINDEX_ROBOTS,
   },
-  'published-replay': {
-    title: `Commander replay | ${SITE_NAME}`,
-    description: 'Watch a four-player Commander game and explore the board turn by turn.',
-    robots: NOINDEX_ROBOTS,
-  },
   private: {
     title: SITE_NAME,
     description: 'Sign in to see your decks and games.',

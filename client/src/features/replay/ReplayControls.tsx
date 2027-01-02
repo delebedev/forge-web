@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import type { TranscriptFrameSource } from '@engine/replay/gre-transcript'
 import { cx } from '@shared/react/cx'
 import { nextStackRun, type ReplayTimeline } from './replay-timeline'
@@ -11,7 +11,6 @@ export function ReplayControls({
   source,
   timeline,
   label,
-  linked,
   seek,
   start,
   children,
@@ -19,31 +18,15 @@ export function ReplayControls({
   source: TranscriptFrameSource
   timeline: ReplayTimeline
   label: string
-  linked: boolean
   seek: (frame: number) => void
   start: () => void
   children: ReactNode
 }) {
   const position = source.position
   const atEnd = position.index >= position.total
-  const [linkStatus, setLinkStatus] = useState('')
   const stackHere = timeline.occupied[position.index - 1] === true
 
   const turn = timeline.turns.filter((t) => t.frame <= position.index).at(-1)
-  const href = new URL(location.href)
-  href.hash = 'f=' + position.index
-  async function copyLink() {
-    try {
-      await navigator.clipboard.writeText(href.href)
-      setLinkStatus('Copied')
-    } catch {
-      setLinkStatus('Copy failed')
-    }
-  }
-  useEffect(() => {
-    setLinkStatus('')
-  }, [position.index])
-
   return (
     <section
       className={cx(styles.transport, position.playing && styles.dim)}
@@ -137,16 +120,6 @@ export function ReplayControls({
         ))}
       </select>
       <output className={styles.readout}>{label}</output>
-      {linked && (
-        <button onClick={() => void copyLink()} title="Copy link to this moment">
-          {linkStatus || 'Copy link'}
-        </button>
-      )}
-      {linked && window.self !== window.top && (
-        <a href={href.href} target="_blank" rel="noreferrer">
-          Expand
-        </a>
-      )}
       {children}
     </section>
   )

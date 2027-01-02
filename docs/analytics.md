@@ -33,7 +33,6 @@ in a table document keep build metadata, static script locations with their sour
 and allowlisted API diagnostics. Error text and breadcrumbs stay in the browser. Table engine
 crashes and frame failures handled by the game remain outside browser error reporting. A linked
 position at `/play/position` stays outside these reports for the lifetime of its document.
-Published replay pages also skip product analytics and session replay, including inside an iframe.
 Each table page leaves its own loss note. It is never a saved solo match or a
 resume offer, and never contains an invite, a seat credential, a name, or error text.
 

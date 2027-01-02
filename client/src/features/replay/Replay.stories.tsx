@@ -36,3 +36,29 @@ export const LoadedTranscript: Story = {
     await waitFor(() => expect(stack()).toBeVisible(), { timeout: 5_000 })
   },
 }
+
+/** A complete game opens on the board and remains navigable in either direction. */
+export const WatchGame: Story = {
+  loaders: [
+    async () => ({
+      recording: await (
+        await fetch('/replays/cloud-atraxa-vivi-hearthhull-v1.greplay.json')
+      ).json(),
+    }),
+  ],
+  render: (_, { loaded }) => <Replay recording={loaded['recording']} />,
+  play: async () => {
+    const body = within(document.body)
+    const turn = await body.findByLabelText('Turn')
+    await expect(body.queryByLabelText('Load transcript')).toBeNull()
+    await expect(body.getByRole('button', { name: 'Play' })).toBeEnabled()
+    const next = body.getByRole('button', { name: 'Step forward' })
+    await userEvent.selectOptions(turn, body.getByRole('option', { name: 'Turn 26' }))
+    const slider = body.getByRole('slider', { name: 'Scrub' }) as HTMLInputElement
+    const at = Number(slider.value)
+    await userEvent.click(next)
+    await expect(slider.value).toBe(String(at + 1))
+    await userEvent.click(body.getByRole('button', { name: 'Step back' }))
+    await expect(slider.value).toBe(String(at))
+  },
+}

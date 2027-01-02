@@ -239,12 +239,7 @@ describe('session replay, when on', () => {
     }
     expect(allowed('https://forgeweb.app/', false)).toBe(false)
     expect(allowed('http://127.0.0.1/')).toBe(false)
-    for (const path of [
-      '/dev/game',
-      '/replay/example#f=4',
-      '/play/position#x',
-      '/play/game?traffic=smoke',
-    ]) {
+    for (const path of ['/dev/game', '/play/position#x', '/play/game?traffic=smoke']) {
       expect(allowed(`https://forgeweb.app${path}`)).toBe(false)
     }
   })
@@ -272,9 +267,8 @@ it('has no board that session replay can see', () => {
   expect(users(/import\('\.\/GameReview'\)|from '\.\/GameReview'/)).toEqual([
     'features/match/GrePlay.tsx',
   ])
-  // The landing's game is a box the recorder leaves empty; only the published game is public.
+  // The landing's game is a box the recorder leaves empty; the replay route exists in development only.
   expect(users(/<Replay\s/)).toEqual(['app/ShellRoot.tsx', 'features/replay/CuratedReplays.tsx'])
   expect(source('features/replay/CuratedReplays.tsx')).toContain("cx(styles.board, 'rr-block')")
-  expect(source('features/replay/Replay.tsx')).toContain('public-theme rr-block')
   expect(source('app/ShellRoot.tsx')).toContain("route === 'replay' && !import.meta.env.DEV")
 })

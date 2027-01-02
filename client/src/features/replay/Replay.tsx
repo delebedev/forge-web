@@ -40,15 +40,16 @@ const ART_WAIT_MS = 2_000
 
 export function Replay({
   curated,
-  moment,
+  recording,
+  startAtEnd = false,
   loop,
 }: {
-  moment?: TranscriptBundle
+  recording?: TranscriptBundle
+  startAtEnd?: boolean
   curated?: CuratedReplay
   loop?: boolean
 }) {
-  const preview = loop !== undefined
-  const linked = !preview && !!(curated || moment)
+  const preview = !!curated
   const [{ store, external }] = useState(() => {
     const store = new GreStore()
     return { store, external: createExternalStore(store) }
@@ -78,7 +79,7 @@ export function Replay({
           onPosition: setPosition,
         })
         await source.ready()
-        if ((moment || curated) && !source.frames.length) {
+        if ((recording || curated) && !source.frames.length) {
           throw new Error('No replay frames were retained.')
         }
         const nextTimeline = preview
@@ -92,15 +93,17 @@ export function Replay({
           return
         }
         // A saved position should land immediately, even after a long combat.
-        store.setDwellPolicy(moment ? NO_DWELL : humanDwellPolicy())
+        store.setDwellPolicy(startAtEnd ? NO_DWELL : humanDwellPolicy())
         attachTranscript(store, source)
         sourceRef.current = source
         setTimeline(nextTimeline)
         setBundleInfo(bundle)
         setError('')
-        setStarted(!!curated || !!moment)
-        if (curated || moment) {
-          const fallback = moment ? source.frames.length : openingFrame(source)
+        setStarted(!!curated || !!recording)
+        if (curated || recording) {
+          const fallback = startAtEnd
+            ? source.frames.length
+            : (nextTimeline.openingHand ?? openingFrame(source))
           const at = preview
             ? fallback
             : linkedFrame(location.hash, nextTimeline, source.frames.length, fallback)
@@ -114,12 +117,12 @@ export function Replay({
         setError(cause instanceof Error ? cause.message : 'Could not read that transcript')
       }
     },
-    [store, curated, moment, preview],
+    [store, curated, recording, preview, startAtEnd],
   )
 
   useEffect(() => {
-    if (moment) {
-      void load(moment)
+    if (recording) {
+      void load(recording)
       return
     }
     const src =
@@ -144,7 +147,7 @@ export function Replay({
         }
       })
     return () => controller.abort()
-  }, [load, curated, moment])
+  }, [load, curated, recording])
 
   useEffect(
     () => () => {
@@ -202,7 +205,7 @@ export function Replay({
     setStarted(true)
     setSelectedChoice(null)
     if (source && atEnd) {
-      seek(openingFrame(source))
+      seek(timeline.openingHand ?? openingFrame(source))
     }
     source?.play()
   }
@@ -226,7 +229,7 @@ export function Replay({
     >
       <Board board={board} interactive={false} replay watchOnly={preview} />
 
-      {!started && !curated && (!moment || loaded) && (
+      {!started && !curated && (!recording || loaded) && (
         <div className={styles.curtain}>
           <div className={styles.card}>
             <p className={styles.eyebrow}>Transcript replay</p>
@@ -283,7 +286,7 @@ export function Replay({
                   : 'Load a transcript bundle to watch a game back.'}
               </p>
             )}
-            {!moment && (
+            {!recording && (
               <label className={styles.file}>
                 {loaded ? 'Load a different transcript' : 'Load transcript'}
                 <input
@@ -307,11 +310,10 @@ export function Replay({
           source={source}
           timeline={timeline}
           label={positionOf(board).label}
-          linked={linked}
           seek={seek}
           start={start}
         >
-          {moment && inbound.length > 0 && (
+          {recording && inbound.length > 0 && (
             <button
               onClick={() => {
                 source?.pause()
@@ -322,7 +324,7 @@ export function Replay({
             </button>
           )}
 
-          {started && !curated && !moment && (
+          {started && !curated && !recording && (
             <label className={styles.file}>
               Load
               <input
@@ -348,10 +350,13 @@ export function Replay({
       )}
       {started && !error && !curated && bundleInfo?.status && (
         <p
-          className={bundleInfo.status.complete ? styles.completeBanner : styles.warning}
+          className={cx(
+            styles.status,
+            (!bundleInfo.status.complete || bundleInfo.status.truncated) && styles.incomplete,
+          )}
           role="status"
         >
-          Seat {bundleInfo.viewerSeatId} ·{' '}
+          {recording && !startAtEnd ? recording.label : 'Replay'} · Seat {bundleInfo.viewerSeatId} ·{' '}
           {bundleInfo.status.truncated
             ? 'Truncated'
             : bundleInfo.status.complete
@@ -378,7 +383,7 @@ export function Replay({
           </details>
         </aside>
       )}
-      {(preview || (linked && !loaded)) && (
+      {(preview || (recording && !loaded)) && (
         <div className={styles.loading} data-lifted={loaded || undefined}>
           <EmptyPlaymat />
           {!loaded &&
