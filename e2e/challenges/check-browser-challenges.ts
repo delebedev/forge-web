@@ -1,27 +1,24 @@
 import assert from 'node:assert/strict'
 import { devices, expect, type Page } from '@playwright/test'
 import { launchEngineBrowser } from '../../tools/lib/engine-browser'
-import { preview } from 'vite'
 import { browserSmokeDiagnostics } from '../../tools/dev/browser-smoke-diagnostics'
+import { PuzzleSchema } from '../../server/contract/wire-schemas'
 import { CHALLENGE_PLAYS, playChallenge } from './challenge-plays'
 import { openPuzzleEmbed } from '../support/puzzle-embed'
-import {
-  BROWSER_CHALLENGES,
-  browserChallengePath,
-  dailyBrowserChallengeId,
-  dailyBrowserChallengePath,
-} from '../../client/src/features/challenges/browser-challenges'
+import { puzzlePath } from '../../client/src/features/challenges/puzzle-path'
+import { challengePreview } from './challenge-preview'
 
-// Exercise the built static site without a login or game server.
+// Exercise the built site and catalog without a login or a server-side match.
 const diagnostics = process.argv.includes('--smoke')
   ? browserSmokeDiagnostics('browser-smoke-output')
   : undefined
 diagnostics?.stage('preview:start')
-const server = await preview({ preview: { host: '127.0.0.1', port: 0, strictPort: true } })
+const server = await challengePreview()
 diagnostics?.stage('browser:launch')
 const browser = await launchEngineBrowser()
 diagnostics?.stage('assets:verify', { browser: browser.version() })
-const base = server.resolvedUrls!.local[0]!
+const { base } = server
+const { dailyId, puzzles } = await server.catalog()
 const releaseResponse = await fetch(new URL('/browser-engine/release.json', base))
 assert.equal(releaseResponse.status, 200)
 assert.doesNotMatch(releaseResponse.headers.get('cache-control') ?? '', /immutable/)
@@ -30,18 +27,21 @@ const workerResponse = await fetch(
 )
 assert.equal(workerResponse.status, 200)
 assert.match(workerResponse.headers.get('cache-control') ?? '', /max-age=300/)
-for (const challenge of BROWSER_CHALLENGES) {
-  assert.equal((await fetch(new URL(`/challenges/${challenge.id}.pzl`, base))).status, 200)
+for (const challenge of puzzles) {
+  const response = await fetch(new URL(`/api/puzzles/${challenge.id}`, base))
+  assert.equal(response.status, 200)
+  assert.match(response.headers.get('content-type') ?? '', /^application\/json\b/i)
+  assert.equal(PuzzleSchema.parse(await response.json()).id, challenge.id)
 }
 
 async function open(page: Page, id: string): Promise<void> {
   diagnostics?.stage('navigation:start', { id })
-  const response = await page.goto(new URL(browserChallengePath(id), base).href)
+  const response = await page.goto(new URL(puzzlePath(id), base).href)
   diagnostics?.stage('navigation:response', { status: response?.status() })
   assert.equal(response?.status(), 200)
   await expect(page.locator('[data-board][data-turn="1"]')).toBeVisible({ timeout: 240_000 })
   diagnostics?.stage('board:ready')
-  const puzzle = BROWSER_CHALLENGES.find((challenge) => challenge.id === id)!
+  const puzzle = puzzles.find((challenge) => challenge.id === id)!
   await expect(page.getByRole('region', { name: 'Puzzle objective' })).toContainText(puzzle.mission)
 }
 
@@ -67,15 +67,15 @@ async function solve(page: Page, id: string): Promise<void> {
 }
 
 /**
- * Every bundled puzzle on a 390x844 touch screen: its solution ends Solved, then after Retry its
+ * Each test puzzle on a 390x844 touch screen: its solution ends Solved, then after Retry its
  * tempting wrong line ends Not solved yet. A puzzle that the wrong line also solves fails here.
  */
 async function playEvery(): Promise<void> {
-  const ids = BROWSER_CHALLENGES.map((challenge) => challenge.id)
+  const ids = puzzles.map((challenge) => challenge.id)
   assert.deepEqual(
     Object.keys(CHALLENGE_PLAYS).sort(),
     [...ids].sort(),
-    'CHALLENGE_PLAYS must cover every bundled puzzle',
+    'The test catalog must contain every fixture',
   )
   for (const id of ids) {
     const context = await browser.newContext({
@@ -97,7 +97,7 @@ async function playEvery(): Promise<void> {
     await context.close()
   }
   console.log(
-    `${ids.length} bundled puzzles: every solution wins and every wrong line loses at 390x844.`,
+    `${ids.length} test puzzles: every solution wins and every wrong line loses at 390x844.`,
   )
 }
 
@@ -115,12 +115,11 @@ async function qualify(): Promise<void> {
   await dailyLink.click()
   await expect(page.getByRole('link', { name: 'Play daily puzzle' })).toHaveAttribute(
     'href',
-    dailyBrowserChallengePath(),
+    puzzlePath(dailyId),
   )
   expect(workers).toHaveLength(0)
   await page.screenshot({ path: 'test-results/daily-puzzle-new.png', fullPage: true })
 
-  const dailyId = dailyBrowserChallengeId()
   await open(page, dailyId)
   await solve(page, dailyId)
   expect(workers).toHaveLength(1)
@@ -129,17 +128,18 @@ async function qualify(): Promise<void> {
   await expect(page).toHaveURL(/\/puzzles$/)
   await expect(page.getByRole('link', { name: 'Replay daily' })).toHaveAttribute(
     'href',
-    dailyBrowserChallengePath(),
+    puzzlePath(dailyId),
   )
   await expect(page.getByRole('link', { name: /^Next:/ })).toBeVisible()
   await page.screenshot({ path: 'test-results/daily-puzzle-complete.png', fullPage: true })
 
-  for (const challenge of BROWSER_CHALLENGES) {
+  for (const challenge of puzzles) {
     await open(page, challenge.id)
     await solve(page, challenge.id)
   }
 
-  await open(page, BROWSER_CHALLENGES[0]!.id)
+  const boltId = 'bolt-at-three-v1'
+  await open(page, boltId)
   await page.getByRole('button', { name: 'Pass turn' }).click()
   await expect(
     page.getByRole('dialog').getByRole('heading', { name: 'Not solved yet' }),
@@ -151,18 +151,17 @@ async function qualify(): Promise<void> {
   )
   await page.getByRole('dialog').getByRole('button', { name: 'Retry' }).click()
   await expect(page.locator('[data-board][data-turn="1"]')).toBeVisible({ timeout: 90_000 })
-  await solve(page, BROWSER_CHALLENGES[0]!.id)
+  await solve(page, boltId)
 
   await context.close()
 
   const errorContext = await browser.newContext()
   const errorPage = await errorContext.newPage()
-  await errorPage.route('**/challenges/bolt-at-three-v1.pzl', (route) =>
-    route.fulfill({ status: 503 }),
-  )
-  await errorPage.goto(new URL(browserChallengePath(BROWSER_CHALLENGES[0]!.id), base).href)
+  const detailRoute = `**/api/puzzles/${boltId}`
+  await errorPage.route(detailRoute, (route) => route.fulfill({ status: 503 }))
+  await errorPage.goto(new URL(puzzlePath(boltId), base).href)
   await expect(errorPage.getByRole('alert')).toContainText('could not be loaded')
-  await errorPage.unroute('**/challenges/bolt-at-three-v1.pzl')
+  await errorPage.unroute(detailRoute)
   await errorPage.getByRole('button', { name: 'Try again' }).click()
   await expect(errorPage.locator('[data-board][data-turn="1"]')).toBeVisible({ timeout: 90_000 })
   await errorContext.close()
@@ -183,7 +182,7 @@ async function qualify(): Promise<void> {
   await touchPage.getByRole('button', { name: 'Hard', exact: true }).click()
   await expect(
     touchPage.getByRole('region', { name: 'Puzzle library' }).getByRole('link'),
-  ).toHaveCount(BROWSER_CHALLENGES.filter((p) => p.difficulty === 'Hard').length)
+  ).toHaveCount(puzzles.filter((p) => p.difficulty === 'Hard').length)
   assert.ok(
     (await touchPage.evaluate(() => document.documentElement.scrollWidth)) <=
       touchPage.viewportSize()!.width,
@@ -192,11 +191,11 @@ async function qualify(): Promise<void> {
   await touchPage.screenshot({ path: 'test-results/daily-puzzle-mobile.png', fullPage: true })
   await touchPage.getByRole('link', { name: 'Play daily puzzle' }).click()
   await expect(touchPage.locator('[data-board][data-turn="1"]')).toBeVisible({ timeout: 90_000 })
-  await open(touchPage, BROWSER_CHALLENGES[0]!.id)
-  await solve(touchPage, BROWSER_CHALLENGES[0]!.id)
+  await open(touchPage, boltId)
+  await solve(touchPage, boltId)
   await phone.close()
   console.log(
-    `Daily completion, ${BROWSER_CHALLENGES.length} browser-local wins, loss/retry, load-error recovery, and phone-sized win passed.`,
+    `Daily completion, ${puzzles.length} browser-local wins, loss/retry, load-error recovery, and phone-sized win passed.`,
   )
 }
 
@@ -227,11 +226,11 @@ async function qualifyEmbed(): Promise<void> {
     await expect(iframe).toHaveCount(0)
 
     const flagged = await context.newPage()
-    const bundled = await openPuzzleEmbed(flagged, 'lead-from-the-front-v1', base)
-    // The shared-link validator rejects this bundled puzzle's opening counters.
-    await expect(bundled).toHaveAttribute('data-phase', 'ready', { timeout: 90_000 })
+    const withCounters = await openPuzzleEmbed(flagged, 'lead-from-the-front-v1', base)
+    // The shared-link validator rejects this published puzzle's opening counters.
+    await expect(withCounters).toHaveAttribute('data-phase', 'ready', { timeout: 90_000 })
     await expect(
-      bundled.contentFrame().getByRole('button', { name: 'Cast Scale Up' }).first(),
+      withCounters.contentFrame().getByRole('button', { name: 'Cast Scale Up' }).first(),
     ).toBeVisible()
     console.log('Embedded board loads, reuses its worker on restart, ends and returns to its host.')
   } finally {
@@ -264,5 +263,5 @@ try {
 } finally {
   diagnostics?.close()
   await browser.close()
-  server.httpServer.close()
+  await server.close()
 }

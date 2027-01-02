@@ -13,7 +13,7 @@ already have a game in progress in another tab.
 Open `/play/position#v1.<payload>` in a fresh tab. The CLI prints the URL to stdout.
 
 ```sh
-bun tools/position-link.ts client/public/challenges/all-in-v1.pzl
+bun tools/position-link.ts e2e/fixtures/bolt-at-three-v1.pzl
 cat example.pzl | bun tools/position-link.ts - http://127.0.0.1:5173
 ```
 

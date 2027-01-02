@@ -21,7 +21,7 @@ For saved data see [what survives a reload](architecture.md#what-survives-a-relo
 | `/play/limited` | Choose a format or go directly to `?mode=draft` or `?mode=sealed`. |
 | `/match/:matchId` | [MatchRoute](../client/src/features/match/MatchRoute.tsx) opens the solo board using the tab’s launch configuration. Copying this path does not share a match. |
 | `/puzzles`, `/challenge/:challengeId` | [Puzzle library and daily challenge](challenges.md). A public puzzle runs at its own URL. |
-| `/play/position` | The fragment supplies a [shared position](adr/019-position-links.md) or an [embedded puzzle](challenges.md#embed-a-bundled-puzzle). |
+| `/play/position` | The fragment supplies a [shared position](adr/019-position-links.md) or an [embedded puzzle](challenges.md#embed-a-puzzle). |
 | `/play/friends`, `/play/table` | Open a table or join one by invitation where private play is enabled. |
 
 ## Decks and sign-in

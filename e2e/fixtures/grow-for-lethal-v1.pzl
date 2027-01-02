@@ -1,0 +1,21 @@
+[metadata]
+Name:Grow for Lethal
+Goal:Win
+Turns:1
+Mission:Attack for 5 damage this turn
+Theme:Combat tricks
+Cover:Grizzly Bears
+Difficulty:Easy
+Order:2
+Description:The Bear needs three more power to finish this turn.
+Solution:Giant Growth made the Bear a 5/5, exactly the five life the opponent had left.
+
+[state]
+ActivePlayer=Human
+ActivePhase=Main1
+HumanLife=20
+AILife=5
+humanhand=Giant Growth
+humanbattlefield=Forest;Grizzly Bears
+humanlibrary=Forest
+ailibrary=Mountain

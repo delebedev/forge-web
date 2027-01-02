@@ -22,6 +22,7 @@ import { MatchReplayStore } from './replays/store.ts'
 import { closeErrorReporting, installErrorReporting } from './platform/reporting.ts'
 import { PlayerCounts } from './player-counts.ts'
 import { cardImagesFile } from './platform/resources.ts'
+import { openPuzzleDatabase } from './puzzles.ts'
 
 const env = process.env
 
@@ -44,6 +45,7 @@ await installErrorReporting(env)
 console.log(config.report())
 
 const db = openPlayerDatabase(playerDatabaseFile(config.stateDir))
+const puzzles = openPuzzleDatabase(join(config.stateDir, 'puzzles.db'))
 const { web } = config
 const decks = new DeckStore(db)
 const replays = new MatchReplayStore({
@@ -80,6 +82,7 @@ const server = startHttpServer(
     replayArchive: archive,
     gates,
     loadingMessagesPath: join(config.stateDir, 'loading-messages.json'),
+    puzzles,
     operatorToken: web.replayOperatorToken,
     browserErrorsDsn: web.browserErrorsDsn,
   },
@@ -112,6 +115,7 @@ const stop = async () => {
   multiplayer.stop()
   await server.stop()
   db.close()
+  puzzles.close()
   players.close()
   gates.close()
   await closeErrorReporting()

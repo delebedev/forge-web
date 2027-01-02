@@ -1,7 +1,7 @@
 # Public HTML and indexing
 
 `bun run build` produces route-specific HTML for the public pages (including the changelog), login and
-constructed and limited setup, plus `private.html`, `404.html`, `sitemap.xml` and
+constructed and limited setup, plus `private.html`, `challenge.html`, `404.html`, `sitemap.xml` and
 `seo-routes.conf`. `client/src/app/seo.ts` owns metadata for both initial HTML and
 client navigation. Home, Commander and About share their initial copy with React. The contact section loads only in the app. The content inside `#app` is readable without
 JavaScript. An inline script in `<head>` marks the document before first paint,
@@ -19,11 +19,20 @@ protects account data. The sitemap contains only public canonical pages;
 `lastmod` is omitted until accurate content modification dates are available.
 
 Puzzles navigation opens `/puzzles`, which links to the current UTC day's position.
-The singular `/challenge/<versioned-id>` links, `/challenge/random`, and
-UUID `/challenge/<id>` links serve initial HTML with `noindex` and stay out of the sitemap. Unknown non-UUID IDs return 404; a UUID, from the retired generated
-puzzles, says in the app that the puzzle is no longer available. The older plural
-`/challenges` launcher and detail URLs remain
-development-only and return 404 in production.
+Singular `/challenge/<id>` links are `noindex` and stay out of the sitemap.
+nginx fills the title and description, including their social preview variants,
+from the backend's `/internal/puzzle-preview/<id>` route. The generated nginx
+configuration calls it through an `internal` location. The image, `noindex`
+and the other tags are part of the static page.
+
+nginx uses the generic title and description unless the reply ends with the
+completion marker: the built-in SSI fallback alone can let an error or a
+partial body through. The lookup has short timeouts, and `random` skips it.
+Future and unknown IDs use the generic metadata, as do position hash links
+and all challenge pages served by Vite preview. Puzzle HTML uses `no-store`,
+including misses, so a scheduled puzzle can show its name at UTC midnight.
+The app offers Try again if the position cannot load. The plural `/challenges`
+launcher remains development-only.
 
 ## Blog
 
@@ -60,6 +69,10 @@ bun run build
 bun run seo:check
 bun run preview --host 127.0.0.1 --port 4173 --strictPort
 ```
+
+To check named puzzle previews through nginx, run `SEO_BASE_URL=http://127.0.0.1:8080 bun run seo:check`
+with your local stack's origin. Publish the original puzzles in that stack and
+mount the changelog test fixture.
 
 After deployment, check the initial HTML and HTTP status for `/`, `/about`,
 one `/challenge/<versioned-id>` link, `/challenges`, `/login`, a private deep link and a missing

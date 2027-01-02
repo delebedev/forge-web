@@ -30,7 +30,7 @@ first useful difference. A raw byte mismatch still fails. A failed CI gate
 uploads the inputs and outputs under `wasm-parity-recordings`.
 
 The gate also compares frames through the first seat 1 prompt for puzzles
-in `e2e/fixtures`, `client/public/challenges`, and `leyline/data/puzzles`.
+in `e2e/fixtures` and `leyline/data/puzzles`.
 It compares puzzle validation, a sealed pool, and a complete draft answer
 for answer. The
 [semantics canary](src/main/java/forge/web/browser/runtime/SemanticsCanary.java)

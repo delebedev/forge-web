@@ -3,14 +3,11 @@ import { expect, type Frame, type Locator, type Page } from '@playwright/test'
 /**
  * One gesture through the visible board controls. `click` presses the button with that exact
  * accessible name (in the open prompt when `prompt` is set); `attack` selects the named attackers
- * and submits; `block` assigns each blocker to an attacker and submits.
+ * and submits.
  */
-export type PlayStep =
-  | { click: string; prompt?: boolean }
-  | { attack: string[] }
-  | { block: [blocker: string, attacker: string][] }
+export type PlayStep = { click: string; prompt?: boolean } | { attack: string[] }
 
-/** How each bundled puzzle is solved, and the tempting line that must not solve it. */
+/** How each test puzzle is solved, and the line that must not solve it. */
 export type ChallengePlay = { solution: PlayStep[]; miss: PlayStep[] }
 
 const cast = (card: string): PlayStep => ({ click: `Cast ${card}` })
@@ -25,18 +22,6 @@ export const CHALLENGE_PLAYS: Record<string, ChallengePlay> = {
     solution: [cast('Giant Growth'), choose('Grizzly Bears'), { attack: ['Grizzly Bears'] }],
     miss: [{ attack: ['Grizzly Bears'] }],
   },
-  'clear-the-way-v1': {
-    solution: [
-      cast('Pacifism'),
-      choose('Wall of Omens'),
-      { attack: ['Centaur Courser', 'Centaur Courser'] },
-    ],
-    miss: [{ attack: ['Centaur Courser', 'Centaur Courser'] }],
-  },
-  'growth-curve-v1': {
-    solution: [cast('Memnite'), cast('Runeclaw Bear'), { attack: ['Cloudfin Raptor'] }],
-    miss: [cast('Runeclaw Bear'), cast('Memnite'), { attack: ['Cloudfin Raptor'] }],
-  },
   'lead-from-the-front-v1': {
     solution: [
       cast('Scale Up'),
@@ -49,126 +34,9 @@ export const CHALLENGE_PLAYS: Record<string, ChallengePlay> = {
       { attack: ['Wild Beastmaster', 'Eager Cadet', "Mons's Goblin Raiders"] },
     ],
   },
-  'the-last-page-v1': {
-    solution: [cast('Divination'), cast('Words of Wisdom')],
-    miss: [cast('Words of Wisdom'), cast('Divination')],
-  },
   'open-mana-v1': {
     solution: [cast('Defense Grid'), cast('Sizzle')],
     miss: [cast('Sizzle'), cast('Defense Grid')],
-  },
-  'one-more-turn-v1': {
-    solution: [cast('Lone Missionary'), { block: [['Wall of Omens', 'Colossal Dreadmaw']] }],
-    miss: [cast('Swords to Plowshares'), choose('Colossal Dreadmaw')],
-  },
-  'fresh-ground-v1': {
-    solution: [
-      { click: 'Play Evolving Wilds' },
-      {
-        click:
-          'Evolving Wilds — Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.',
-      },
-      choose('Plains'),
-      choose('Confirm (1)'),
-      { attack: ['Steppe Lynx'] },
-    ],
-    miss: [{ click: 'Play Plains' }, { attack: ['Steppe Lynx'] }],
-  },
-  'hot-start-v1': {
-    solution: [
-      cast('Monastery Swiftspear'),
-      cast('Shock'),
-      choose('Target opponent'),
-      { attack: ['Monastery Swiftspear'] },
-    ],
-    miss: [
-      cast('Shock'),
-      choose('Target opponent'),
-      cast('Monastery Swiftspear'),
-      { attack: ['Monastery Swiftspear'] },
-    ],
-  },
-  'hold-the-wall-v1': {
-    solution: [
-      { click: 'Pass turn' },
-      { block: [['Wall of Wood', 'Colossal Dreadmaw']] },
-      cast('Titanic Growth'),
-      choose('Wall of Wood'),
-    ],
-    miss: [
-      cast('Titanic Growth'),
-      choose('Wall of Wood'),
-      { block: [['Wall of Wood', 'Colossal Dreadmaw']] },
-    ],
-  },
-  'small-bite-v1': {
-    solution: [
-      cast('Prey Upon'),
-      choose('Typhoid Rats'),
-      choose('Colossal Dreadmaw'),
-      { attack: ['Hill Giant'] },
-    ],
-    miss: [
-      cast('Prey Upon'),
-      choose('Hill Giant'),
-      choose('Colossal Dreadmaw'),
-      { attack: ['Typhoid Rats'] },
-    ],
-  },
-  'all-in-v1': {
-    solution: [
-      cast('Seething Song'),
-      cast('Lightning Bolt'),
-      choose('Target opponent'),
-      cast('Blaze'),
-      choose('Increase X'),
-      choose('Increase X'),
-      choose('Increase X'),
-      choose('Choose X = 3'),
-      choose('Target opponent'),
-    ],
-    miss: [
-      cast('Lightning Bolt'),
-      choose('Target opponent'),
-      cast('Blaze'),
-      choose('Increase X'),
-      choose('Choose X = 1'),
-      choose('Target opponent'),
-    ],
-  },
-  'last-rites-v1': {
-    solution: [cast('Pyroclasm')],
-    miss: [{ attack: ['Zulaport Cutthroat', "Mons's Goblin Raiders", "Mons's Goblin Raiders"] }],
-  },
-  'borrowed-strength-v1': {
-    solution: [
-      cast('Act of Treason'),
-      choose('Colossal Dreadmaw'),
-      cast('Fling'),
-      choose('Target opponent'),
-      choose('Colossal Dreadmaw'),
-      choose('Sacrifice'),
-    ],
-    miss: [
-      cast('Act of Treason'),
-      choose('Colossal Dreadmaw'),
-      { attack: ['Colossal Dreadmaw', 'Grizzly Bears'] },
-    ],
-  },
-  'one-is-enough-v1': {
-    solution: [
-      cast('Basilisk Collar'),
-      { click: 'Basilisk Collar — Equip {2}' },
-      choose('Colossal Dreadmaw'),
-      { attack: ['Colossal Dreadmaw'] },
-      choose('Assign damage'),
-    ],
-    miss: [
-      cast('Giant Growth'),
-      choose('Colossal Dreadmaw'),
-      { attack: ['Colossal Dreadmaw'] },
-      choose('Assign damage'),
-    ],
   },
 }
 
@@ -196,7 +64,7 @@ async function pick(prompt: Locator, name: string): Promise<void> {
   await option.click()
 }
 
-/** Presses Pass until the declaration prompt shows; the opponent's turn can take a while to reach it. */
+/** Presses Pass until the declaration prompt shows. */
 async function passUntil(page: Page | Frame, declare: Locator): Promise<void> {
   await expect(async () => {
     if (!(await declare.isVisible())) {
@@ -228,18 +96,8 @@ export async function playChallenge(
           await resolve.click()
         }
       }
-      if (step.click === 'Pass turn') {
-        // A pass sent while the board is still settling can be dropped; repeat it until the turn moves.
-        await expect(async () => {
-          await press(page, 'Pass turn')
-          await expect(page.locator('[data-board][data-turn="1"]')).toHaveCount(0, {
-            timeout: 3_000,
-          })
-        }).toPass({ timeout: 60_000 })
-      } else {
-        await (step.prompt ? pick(prompt, step.click) : press(page, step.click))
-      }
-    } else if ('attack' in step) {
+      await (step.prompt ? pick(prompt, step.click) : press(page, step.click))
+    } else {
       // With nothing left to cast first, Pass moves the turn on to combat.
       await passUntil(page, prompt.filter({ hasText: 'Declare attackers' }))
       const chosen = new Set<string>()
@@ -270,25 +128,6 @@ export async function playChallenge(
           throw error
         }
       })
-    } else {
-      // On the opponent's turn an instant in hand stops each step; pass until blocks are asked for.
-      await passUntil(page, prompt.filter({ hasText: 'Declare blockers' }))
-      for (const [blocker, attacker] of step.block) {
-        await prompt
-          .getByRole('region', { name: 'Your creatures' })
-          .locator('[data-card="' + blocker + '"]')
-          .click()
-        const target = prompt.locator('[data-choice]').filter({ hasText: attacker })
-        if (await target.isVisible()) {
-          await target.click()
-        } else {
-          await prompt
-            .getByRole('region', { name: 'Opponent creatures' })
-            .locator('[data-card="' + attacker + '"]')
-            .click()
-        }
-      }
-      await press(prompt, `Block with ${step.block.length}`)
     }
   }
   // Pass priority, empty combat steps and the turn until the puzzle reports a result.

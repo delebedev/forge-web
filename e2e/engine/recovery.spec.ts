@@ -1,4 +1,6 @@
 import { expect, test, type Page, type Worker } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+import { authoredPuzzle } from '../../server/contract/authored-puzzle'
 import { hideCardArt } from '../support/card-art'
 import { answerOne, horizon, playOne, startGame, state } from '../support/engine-match'
 import { ENGINE_WORKER } from '../support/engine-worker'
@@ -37,7 +39,11 @@ test('recover after the engine worker dies (puzzle growth-curve-v1)', async ({ p
   test.setTimeout(900_000)
   await hideCardArt(page)
   await signIn(page, 'browser-recovery')
-  await startGame(page, { puzzle: 'growth-curve-v1' })
+  const id = 'growth-curve-v1'
+  const fixture = readFileSync(new URL(`../fixtures/${id}.pzl`, import.meta.url), 'utf8')
+  const puzzle = { ...authoredPuzzle(id, fixture), date: '2000-01-01' }
+  await page.route(`**/api/puzzles/${id}`, (route) => route.fulfill({ json: puzzle }))
+  await startGame(page, { puzzle: id })
   const opening = await state(page)
   const recover = page.getByRole('button', { name: 'Recover game', exact: true })
 

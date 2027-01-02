@@ -16,6 +16,7 @@ import type { MatchReplayStore } from './replays/store.ts'
 import type { PlayerCounts } from './player-counts.ts'
 import { LetterStore, letterRoutes } from './letters.ts'
 import { loadingMessageRoutes } from './loading-messages.ts'
+import { puzzleRoutes } from './puzzles.ts'
 
 export interface WebServices {
   db: Database
@@ -30,6 +31,7 @@ export interface WebServices {
   replayArchive?: ReplayArchive | null
   gates: GateStore
   loadingMessagesPath: string
+  puzzles: Database
   operatorToken: string
   /** The browser bundle's reporting DSN, which `/api/errors` forwards to; blank turns it off. */
   browserErrorsDsn?: string
@@ -60,6 +62,7 @@ function productRoutes(services: WebServices, multiplayer: Multiplayer): Routes 
     ...letterRoutes(services.auth, new LetterStore(services.db), services.operatorToken),
     ...gateRoutes(services.gates, services.operatorToken),
     ...loadingMessageRoutes(services.loadingMessagesPath, services.operatorToken),
+    ...puzzleRoutes(services.puzzles, services.operatorToken),
     ...cardImageRoutes(services.cardImages),
     ...courseRecordRoutes(services.auth, services.courseRecords),
     ...deckRoutes(services.auth, services.decks),

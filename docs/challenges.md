@@ -2,18 +2,22 @@
 
 ## Public puzzle experience
 
-The landing page and lobby link to **Puzzles** at `/puzzles`. The daily
-rotates by UTC day. After a win it offers the next unsolved puzzle and a
-replay. Below it are two other positions and groups by theme. All puzzles opens
-the Spellbook. The Spellbook lists all bundled puzzles by difficulty with each
+The landing page and lobby link to **Puzzles** at `/puzzles`. A puzzle scheduled
+for today (UTC) is the daily. On an unassigned day the server cycles through the
+published catalog in practice order. A new puzzle can shift the cycle. The page refreshes at UTC
+midnight and on return without interrupting a puzzle in play. After a win it
+offers the next unsolved puzzle and a replay. Below it are two other positions
+and groups by theme. All puzzles opens the Spellbook, which lists all
+published puzzles by difficulty with each
 device's progress. Completion is browser-local and best-effort; blocked
 storage keeps the state for the current page. Solving it also extends a streak
 of consecutive UTC days (`forge:daily-puzzle:streak`).
 
-Bundled `/challenge/:id` links remain shareable. Each route loads its `.pzl`
-into the Forge browser worker and uses the normal board and puzzle win
+`/challenge/:id` links remain shareable. Each route reads the position as JSON
+and launches it in the Forge browser worker with the normal board and puzzle win
 condition. The worker's versioned assets can be cached; the release manifest
-revalidates.
+revalidates. If the list or fixture cannot load, Try again stays on the same
+page. Once a board has loaded, play and Retry work without the puzzle service.
 
 A solved puzzle holds on its resting board for 1.2 seconds after its motion has
 played (a tap shows the result sooner); a missed one opens its result at once.
@@ -23,27 +27,51 @@ objective visible and leads with Retry. Review game lives under board options
 when available. Next prefers an unsolved puzzle, then follows catalog order.
 Tries and solves are kept
 in local storage (`forge:puzzles:progress`). The way out of a puzzle is Puzzles.
-`/challenge/random` opens the bundled puzzle after the one just played, or
-today's puzzle.
+`/challenge/random` opens the next unsolved puzzle after the one just played,
+or today's puzzle.
 
-Bundled challenges have one authored catalog: `client/public/challenges/*.pzl`.
-`bun run challenge:manifest` derives the frontend manifest from each file's
-metadata, and builds reject a stale manifest. Do not maintain a parallel
-TypeScript list. `Order:` sets the easy to hard curve that Next and the daily
-pick follow. `Mission:` names the objective and deadline on the mat. Tap it
-to read the title and full description. Use `ShowBrief:yes` to show essential
-opponent information on entry, including when opening a shared link.
-`Cover:` names the illustrated card. `Theme:` groups positions
-on the home page and `Difficulty:` supplies the Spellbook filter.
+## Queue an authored daily
 
-A bundled puzzle is built for a phone: one idea, a tempting line that does not
-win, at most about four permanents a side and four cards in hand.
-`e2e/challenges/challenge-plays.ts` records each puzzle's solution and that
-wrong line as board gestures. `bun run challenge:browser:check --plays` plays
-both for every puzzle at 390x844 against the browser engine: the solution must
-end Solved and the wrong line Not solved yet. Add both lines for a new puzzle
-and run the check before opening a PR; it is not a Web CI gate. The AI's
-choices can be random, so a wrong line must lose whatever it picks.
+Each draft is one `.pzl` file. Its filename without `.pzl` is the permanent
+URL ID: lowercase letters and digits, with hyphens between words. Supply
+`Name`, `Goal`, `Turns`, `Description`, `Mission`, `Cover`, `Theme`,
+`Difficulty`, `Order` and `Solution`. `Mission:` names the objective and
+deadline on the mat; tap it for the full description. `ShowBrief:yes` opens
+essential opponent information on entry. `Cover:` names the illustrated card.
+`Theme:` groups positions on the home page and `Difficulty:` filters the
+Spellbook. `Order:` sets practice order independently of publication date.
+
+Use the development `/challenges` launcher to validate the draft's position
+and goal. The engine check skips display-only metadata; Play candidate uses
+the original fixture. Play the intended win and the tempting miss on the
+board and keep those gestures with the draft. A [position hash](adr/019-position-links.md)
+is useful for blind review but does not carry the authored deadline or
+solution. Play the authored fixture to check the deadline before queueing.
+
+Connect to the [private operator endpoint](deployment.md#publish-loading-messages)
+and load `LEYLINE_WEB_REPLAY_OPERATOR_TOKEN` in your environment. Queue
+approved files on the next free future UTC days, in input order:
+
+```sh
+bun tools/queue-puzzles.ts --url http://127.0.0.1:8080 --site https://forgeweb.app drafts/one.pzl drafts/two.pzl
+```
+
+Write `YYYY-MM-DD=drafts/one.pzl` for an explicit date. `--url` is the
+operator connection; `--site` selects the origin in the printed links.
+Before saving anything the command checks every cover with Scryfall's
+exact-name lookup. It saves the canonical card name and prints the artwork
+link alongside the confirmed UTC date and puzzle link.
+
+The command reads the schedule once and saves each puzzle separately. If a
+request fails or its reply is lost, rerun the same command: earlier saves
+keep their dates. Correct a published puzzle by rerunning with the edited
+file; its date is locked. The [operator API](http-contract.md#authored-puzzles)
+can also withdraw a puzzle. No restart or release is needed.
+
+A puzzle needs one idea and a tempting line that does not win, with about
+four permanents a side and four cards in hand at most. The AI's choices can
+vary, so play a miss that loses whatever it picks. To check representative
+test positions at 390x844, build the app and run `bun run challenge:browser:check --plays`.
 
 State a new puzzle's insight in one sentence before building it. Reject a line
 that is only arithmetic, a tutorial in disguise, and a choice the board cannot
@@ -81,11 +109,10 @@ Challenges in desktop navigation.
 - `/challenges` lists a small curated set of useful fixtures.
 - `/challenges/:id` selects a curated fixture and starts it.
 - `/dev/puzzle/:id` preserves direct access to any existing fixture.
-Each fixture's `[metadata]` section supplies the name, engine goal, turn limit, and supporting
-description. A bundled fixture's `Solution:` line names the winning play; the
-result shows it after a solve, and Forge ignores the field. The launcher also accepts editable puzzle text. Validation loads
-the exact text in a dedicated browser worker. Editing the text clears any
-earlier validation, and a validated candidate can be played directly.
+
+The launcher also accepts editable puzzle text. Validation runs in a dedicated
+browser worker. Editing the text clears earlier validation, and a validated
+candidate can be played directly.
 
 ## Match ownership
 
@@ -106,7 +133,7 @@ Challenges has no separate card renderer, stack, target controls, or gameplay
 action adapter. Every prompt family available on the normal board is available
 to a puzzle fixture.
 
-## Embed a bundled puzzle
+## Embed a puzzle
 
 Point a same-origin iframe at `/play/position#puzzle/<catalogue-id>`. The host
 provides the question, loading surface and navigation. The frame posts
@@ -115,7 +142,7 @@ provides the question, loading surface and navigation. The frame posts
 opening. The board sends `close-puzzle` when the player chooses Back to article.
 Check the sending window as well as the origin on both sides.
 
-The iframe opens the bundled fixture outside saved games and daily progress.
+The iframe opens the published fixture outside saved games and daily progress.
 The standalone `/challenge/<id>` page provides the full board controls.
 
 Run `bun run challenge:browser:check --embed` after building the frontend and
@@ -126,8 +153,8 @@ and the return to the host.
 
 The development journey selects a launcher entry, reaches the standard board,
 uses normal prompt controls, reaches an outcome, restarts to the exact initial
-position, and returns to the launcher. Production requests for the catalog,
-fixture metadata, and arbitrary puzzle starts remain unavailable.
+position, and returns to the launcher. The development launcher and its fixtures
+remain unavailable in production.
 
 `bun run challenge:video [selector]` records a challenge on an emulated iPhone
 only; use it when a mobile recording is asked for.

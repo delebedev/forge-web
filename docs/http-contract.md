@@ -48,7 +48,7 @@ directory.
 
 The suite leaves out the whole-artifact replay upload, which has no browser caller.
 
-Static browser-engine assets, downloaded replay bundles and bundled puzzle text
+Static browser-engine assets and downloaded replay bundles
 have separate owners. Deck browser views and placeholder cards remain frontend
 presentation values with their existing normalization and defaults.
 
@@ -106,6 +106,27 @@ A server older than gates answers 404, which a page takes for an empty list.
   returns 404. See the [publish command](deployment.md#publish-loading-messages).
 
 Before the first publication, GET serves the bundled [starter messages](../server/default-loading-messages.json). Publishing `[]` keeps the feed empty across restarts. A browser with an unavailable feed skips the message and carries on opening the game.
+
+## Authored puzzles
+
+- `GET /api/puzzles` returns `{ date, asOf, dailyId, puzzles }`. `date` and
+  `asOf` are the server's UTC date and time. `puzzles` holds the published cards
+  in practice order. `dailyId` is today's assignment or a stable pick for the
+  day; it is `null` when there are no published puzzles.
+- `GET /api/puzzles/{id}` returns the card, date, description, solution, order,
+  goal, turns, showBrief, and the Forge board setup in `position`. Future and
+  unknown IDs both answer an empty 404. Publication is evaluated at read time.
+- `GET /api/operator/puzzles/queue` returns `{ date, assignments }` with
+  `{ id, date }` for each puzzle, in date order.
+- `PUT /api/operator/puzzles/{id}` takes the detail JSON without `id` and
+  returns `{ id, date }`. An identical save is a no-op. A published puzzle
+  can be corrected but cannot change date. A past or taken date or a move
+  after publication is 409; invalid input is 400. Error bodies are plain text.
+- `DELETE /api/operator/puzzles/{id}` withdraws a puzzle and returns 204.
+
+Puzzle responses are `no-store`. Operator routes use the replay export
+bearer token and answer 404 without it. See the
+[publishing command](challenges.md#queue-an-authored-daily).
 
 ## Friends' relay access
 

@@ -8,5 +8,5 @@ It doesn't know the rules of Magic. Forge does, built for the browser in [browse
 
 - `src/engine` is not the rules engine. It [connects the board to it](src/engine/README.md).
 - `src/shell` is the frame around the pages: header, menus and the offer to resume a game.
-- `public/challenges` has the public puzzles. Each file also sets its title, theme and place in the list.
+- [Puzzles](../docs/challenges.md#queue-an-authored-daily) are published through the server catalog.
 - `tools` generates code for `src` and checks the built site.

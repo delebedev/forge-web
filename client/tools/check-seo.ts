@@ -3,12 +3,8 @@ import { chromium, expect } from '@playwright/test'
 import { fileURLToPath } from 'node:url'
 import { preview } from 'vite'
 import { stubCardIndex } from '../../e2e/support/card-index'
-import { PUBLIC_META } from '../src/app/seo'
+import { pageMeta, PUBLIC_META } from '../src/app/seo'
 import { CHANGELOG_FOCUS } from '../src/features/changelog/ChangelogPage'
-import {
-  BROWSER_CHALLENGES,
-  browserChallengePath,
-} from '../src/features/challenges/browser-challenges'
 
 // An external URL lets the same checks exercise the production edge config.
 // The fixture is what tools/release/release_notes.py renders; its tests compare the two.
@@ -18,7 +14,7 @@ process.env['CHANGELOG_ENTRIES'] ??= fileURLToPath(
 const externalUrl = process.env['SEO_BASE_URL']
 const server = externalUrl
   ? null
-  : await preview({ preview: { host: '127.0.0.1', port: 0, strictPort: true } })
+  : await preview({ preview: { host: '127.0.0.1', port: 0, strictPort: true, proxy: {} } })
 const base = externalUrl ?? server!.resolvedUrls!.local[0]!
 const browser = await chromium.launch({ channel: 'chromium' })
 
@@ -116,7 +112,7 @@ try {
   const entriesFile = await page.goto(new URL('/changelog-entries.html', base).href)
   assert.equal(entriesFile?.status(), 404)
   for (const [path, status] of [
-    ...BROWSER_CHALLENGES.map((challenge) => [browserChallengePath(challenge.id), 200] as const),
+    ['/challenge/bolt-at-three-v1', 200],
     ['/login', 200],
     ['/decks', 200],
     ['/decks/test-deck', 200],
@@ -133,6 +129,7 @@ try {
     ['/challenges/bolt-face', 404],
     ['/challenges/bolt-face/', 404],
     ['/challenges/bolt-face.html', 404],
+    ['/challenges/bolt-at-three-v1.pzl', 404],
     ['/missing', 404],
     ['/missing.html', 404],
     ['/missing.png', 404],
@@ -140,14 +137,43 @@ try {
     ['/dev/board', 404],
     ['/challenges/missing', 404],
     ['/challenges/toString', 404],
-    ['/challenge/missing', 404],
+    ['/challenge/missing', 200],
+    ['/challenge/not/a-slug', 404],
+    ['/_puzzle-preview/bolt-at-three-v1', 404],
+    ['/internal/puzzle-preview/bolt-at-three-v1', 404],
     ['/private.html', 404],
+    ['/challenge.html', 404],
     ['/seo-routes.conf', 404],
   ] as const) {
     const response = await page.goto(new URL(path, base).href)
     assert.equal(response?.status(), status, path)
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
     await expect(page.locator('link[rel="canonical"]')).toHaveCount(0)
+    if (status === 200 && path.startsWith('/challenge/')) {
+      const { title, description } = pageMeta(
+        'browser-challenge',
+        externalUrl && path === '/challenge/bolt-at-three-v1'
+          ? { name: 'Bolt at Three', mission: 'Deal 3 damage this turn' }
+          : undefined,
+      )
+      assert.equal(response?.headers()['cache-control'], 'no-store', path)
+      await expect(page).toHaveTitle(title)
+      await expect(page.locator('head title')).toHaveCount(1)
+      for (const selector of ['meta[property="og:title"]', 'meta[name="twitter:title"]']) {
+        await expect(page.locator(selector)).toHaveAttribute('content', title)
+      }
+      for (const selector of [
+        'meta[name="description"]',
+        'meta[property="og:description"]',
+        'meta[name="twitter:description"]',
+      ]) {
+        await expect(page.locator(selector)).toHaveAttribute('content', description)
+      }
+      await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+        'content',
+        'https://forgeweb.app/og-image.png',
+      )
+    }
     if (status === 404) {
       await expect(page.getByRole('heading', { name: 'Page not found' })).toHaveCSS(
         'font-family',

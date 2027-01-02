@@ -10,6 +10,7 @@ import { DeckStore } from '../decks.ts'
 import { GateStore } from '../feature-gates.ts'
 import type { Multiplayer } from '../multiplayer/index.ts'
 import { MatchReplayStore } from '../replays/store.ts'
+import { openPuzzleDatabase } from '../puzzles.ts'
 
 export const TEST_SECRET = 'a-32-char-secret-for-tests-0123456789'
 export const TEST_LOGIN_CODE = '123456'
@@ -47,6 +48,7 @@ export function testServer(
     }),
     gates: new GateStore(join(state, 'gates.json')),
     loadingMessagesPath: join(state, 'loading-messages.json'),
+    puzzles: overrides.puzzles ?? openPuzzleDatabase(':memory:'),
     operatorToken: OPERATOR_TOKEN,
     ...overrides,
   }
@@ -72,5 +74,16 @@ export function testServer(
     const body = (await verified.json()) as { playerId: string }
     return { cookie: verified.headers.get('Set-Cookie')!.split(';')[0]!, playerId: body.playerId }
   }
-  return { server, services, base, request, post, signIn, stop: () => server.stop(true) }
+  return {
+    server,
+    services,
+    base,
+    request,
+    post,
+    signIn,
+    stop: async () => {
+      await server.stop(true)
+      services.puzzles.close()
+    },
+  }
 }

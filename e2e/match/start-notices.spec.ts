@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+import { authoredPuzzle, puzzleText } from '../../server/contract/authored-puzzle'
 import {
   ClientMessageType,
   GameStage,
@@ -18,6 +20,20 @@ import { openPuzzleEmbed } from '../support/puzzle-embed'
  */
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const puzzleId = 'bolt-at-three-v1'
+const puzzlePath = `/challenge/${puzzleId}`
+const fixture = readFileSync(new URL(`../fixtures/${puzzleId}.pzl`, import.meta.url), 'utf8')
+const puzzle = authoredPuzzle(puzzleId, fixture)
+const { name, mission, cover, theme, difficulty } = puzzle
+const puzzleFeed = () => {
+  const asOf = new Date().toISOString()
+  return {
+    asOf,
+    date: asOf.slice(0, 10),
+    dailyId: puzzleId,
+    puzzles: [{ id: puzzleId, name, mission, cover, theme, difficulty }],
+  }
+}
 
 let workers: string[] = []
 
@@ -28,8 +44,16 @@ test.beforeEach(async ({ page }) => {
   await page.route(
     (url) => url.pathname.startsWith('/api/'),
     (route) => {
-      const friends = new URL(route.request().url()).pathname.startsWith('/api/friends')
-      return route.fulfill(friends ? { json: { enabled: true } } : { status: 204 })
+      const path = new URL(route.request().url()).pathname
+      if (path === '/api/puzzles') {
+        return route.fulfill({ json: puzzleFeed() })
+      }
+      if (path === `/api/puzzles/${puzzleId}`) {
+        return route.fulfill({ json: { ...puzzle, date: '2000-01-01' } })
+      }
+      return route.fulfill(
+        path.startsWith('/api/friends') ? { json: { enabled: true } } : { status: 204 },
+      )
     },
   )
 })
@@ -58,10 +82,10 @@ test('a browser without WasmGC is told to update, in Play and in a challenge', a
   )
 
   // A challenge opens straight into the match page, which must not start an engine either.
-  await page.goto('/challenge/growth-curve-v1')
+  await page.goto(puzzlePath)
   const panel = page.getByRole('alert').filter({ hasText: "This browser can't run the game" })
   await panel.getByRole('button').click()
-  await expect(page).not.toHaveURL(/growth-curve-v1/)
+  await expect(page).not.toHaveURL(new RegExp(`${puzzlePath}$`))
 })
 
 test('a start can be cancelled while the engine downloads', async ({ page }) => {
@@ -168,40 +192,67 @@ test('a release that cannot be fetched offers a retry and a way back', async ({ 
   expect(await page.evaluate(() => sessionStorage.getItem('forge:gre:lastMatchConfig'))).toBeNull()
 })
 
-test('an embedded puzzle can retry a fixture download and return to its host', async ({ page }) => {
-  const fixture = '**/challenges/open-mana-v1.pzl'
-  await page.route(fixture, (route) => route.fulfill({ status: 503 }))
-  const iframe = await openPuzzleEmbed(page, 'open-mana-v1')
+test('an embedded puzzle can retry a failed load and return to its host', async ({ page }) => {
+  const detailRoute = `**/api/puzzles/${puzzleId}`
+  await page.route(detailRoute, (route) => route.fulfill({ status: 503 }))
+  const iframe = await openPuzzleEmbed(page, puzzleId)
   const frame = iframe.contentFrame()
   const alert = frame.getByRole('alert')
   await expect(iframe).toHaveAttribute('data-phase', 'error')
   await expect(alert).toContainText('This position couldn’t be opened')
-  const secondDownload = page.waitForRequest(fixture)
+  const secondDownload = page.waitForRequest(detailRoute)
   await alert.getByRole('button', { name: 'Try again' }).click()
   await secondDownload
   await alert.getByRole('button', { name: 'Back to article' }).click()
   await expect(iframe).toHaveCount(0)
 })
 
+test('a puzzle list retries in place and keeps a loaded catalog through a failed refresh', async ({
+  page,
+}) => {
+  let unavailable = true
+  await page.route('**/api/puzzles', (route) =>
+    route.fulfill(unavailable ? { status: 503 } : { json: puzzleFeed() }),
+  )
+  await page.goto('/puzzles')
+  const alert = page.getByRole('alert').filter({ hasText: 'The puzzle list could not be loaded.' })
+  await expect(alert).toBeVisible()
+  unavailable = false
+  await alert.getByRole('button', { name: 'Try again' }).click()
+  const daily = page.getByRole('link', { name: 'Play daily puzzle' })
+  await expect(daily).toHaveAttribute('href', puzzlePath)
+  await expect(page).toHaveURL(/\/puzzles$/)
+  unavailable = true
+  const failedRefresh = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === '/api/puzzles' && response.status() === 503,
+  )
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await failedRefresh
+  await expect(daily).toBeVisible()
+  await expect(alert).toHaveCount(0)
+})
+
 test('a puzzle whose reloaded start also died waits for the player', async ({ page }) => {
   let requests = 0
   // The release never answers, so a start gets no further than asking for it.
   await page.route('**/browser-engine/release.json', () => void requests++)
-  await page.addInitScript(() =>
-    sessionStorage.setItem(
-      'forge:gre:lastMatchConfig',
-      JSON.stringify({
-        gameType: 'puzzle',
-        challengeId: 'growth-curve-v1',
-        puzzleText: '[metadata]',
-        execution: 'browser',
-        attemptId: 'attempt-fixture',
-        matchId: 'browser-fixture',
-        reloadStarted: true,
-      }),
-    ),
+  await page.addInitScript(
+    ({ id, text }) =>
+      sessionStorage.setItem(
+        'forge:gre:lastMatchConfig',
+        JSON.stringify({
+          gameType: 'puzzle',
+          challengeId: id,
+          puzzleText: text,
+          execution: 'browser',
+          attemptId: 'attempt-fixture',
+          matchId: 'browser-fixture',
+          reloadStarted: true,
+        }),
+      ),
+    { id: puzzleId, text: puzzleText(puzzle) },
   )
-  await page.goto('/challenge/growth-curve-v1')
+  await page.goto(puzzlePath)
   const alert = page.getByRole('alert').filter({ hasText: 'Your game could not start.' })
   await expect(alert).toBeVisible()
   expect(requests).toBe(0)
@@ -463,11 +514,11 @@ test('editing a sealed pool replaces the queued launch with the edited deck', as
 })
 
 for (const choice of ['Resume', 'Let it go'] as const) {
-  test(`a bundled puzzle waits for the saved-game choice: ${choice}`, async ({ page }) => {
+  test(`a published puzzle waits for the saved-game choice: ${choice}`, async ({ page }) => {
     await page.route('**/browser-engine/release.json', () => {})
     await page.goto('/play/game')
     await installSavedMatch(page)
-    await page.goto('/challenge/growth-curve-v1')
+    await page.goto(puzzlePath)
     const offer = page.getByRole('dialog', { name: 'Game in progress' })
     await expect(offer.getByRole('button', { name: 'Resume', exact: true })).toBeVisible()
     const matchConfig = () =>
@@ -479,7 +530,7 @@ for (const choice of ['Resume', 'Let it go'] as const) {
       expect(await matchConfig()).toContain('browser-saved-fixture')
     } else {
       await expect(offer).toBeHidden()
-      await expect.poll(matchConfig).toContain('growth-curve-v1')
+      await expect.poll(matchConfig).toContain(puzzleId)
     }
   })
 }
@@ -637,12 +688,12 @@ test('returning to a puzzle resume entry does not start a fresh puzzle', async (
   const manifest = '**/browser-engine/release.json'
   await page.route(manifest, () => {})
   await page.goto('/play/game')
-  await page.evaluate(() => {
-    history.pushState({ resumePuzzle: true }, '', '/challenge/growth-curve-v1')
+  await page.evaluate((url) => {
+    history.pushState({ resumePuzzle: true }, '', url)
     window.dispatchEvent(new PopStateEvent('popstate'))
-  })
+  }, puzzlePath)
   await expect(page).toHaveURL(/\/play\/game$/)
-  await page.goto('/challenge/growth-curve-v1', { waitUntil: 'domcontentloaded' })
+  await page.goto(puzzlePath, { waitUntil: 'domcontentloaded' })
   await expect(page.getByRole('progressbar', { name: 'Opening puzzle' })).toBeVisible()
 })
 

@@ -1,5 +1,3 @@
-import { browserChallenge } from '../features/challenges/browser-challenges'
-
 export const SITE_NAME = 'Forge Web'
 export const SITE_URL = 'https://forgeweb.app'
 export const INDEX_ROBOTS = 'index, follow, max-image-preview:large'
@@ -114,19 +112,18 @@ export const PUBLIC_META: Record<string, PageMeta> = Object.fromEntries(
   ].map((meta) => [new URL(meta.canonical!).pathname, meta]),
 )
 
-export function pageMeta(routeName: string, params: Record<string, string> = {}): PageMeta {
+type PuzzlePreview = { name: string; mission: string }
+
+// The edge only uses a complete fragment, even if the upstream stalls after its headers.
+export const PUZZLE_HEAD_COMPLETE = '<!--forge-puzzle-head-complete-->'
+
+export function pageMeta(routeName: string, puzzle?: PuzzlePreview): PageMeta {
   if (routeName === 'browser-challenge') {
-    const challenge = browserChallenge(params['challengeId'] ?? '')
-    if (challenge) {
-      return {
-        title: `${challenge.name} | ${SITE_NAME}`,
-        description: `${challenge.mission}. A short puzzle you play in your browser.`,
-        robots: NOINDEX_ROBOTS,
-      }
-    }
     return {
-      title: `Puzzle | ${SITE_NAME}`,
-      description: 'A short Magic: The Gathering puzzle you play in your browser.',
+      title: `${puzzle?.name ?? 'Puzzle'} | ${SITE_NAME}`,
+      description: puzzle
+        ? `${puzzle.mission}. A short puzzle you play in your browser.`
+        : 'A short Magic: The Gathering puzzle you play in your browser.',
       robots: NOINDEX_ROBOTS,
     }
   }
@@ -137,12 +134,19 @@ export function pageMeta(routeName: string, params: Record<string, string> = {})
   return ROUTE_META[routeName] ?? ROUTE_META['not-found']!
 }
 
-export function metaTags(meta: PageMeta): Record<string, string> {
+function titleAndDescriptionTags({ title, description }: PageMeta) {
   return {
-    description: meta.description,
+    description,
+    'og:title': title,
+    'og:description': description,
+    'twitter:title': title,
+    'twitter:description': description,
+  }
+}
+
+function fixedMetaTags(meta: PageMeta) {
+  return {
     robots: meta.robots ?? INDEX_ROBOTS,
-    'og:title': meta.title,
-    'og:description': meta.description,
     'og:type': 'website',
     'og:site_name': SITE_NAME,
     ...(meta.canonical ? { 'og:url': meta.canonical } : {}),
@@ -152,16 +156,54 @@ export function metaTags(meta: PageMeta): Record<string, string> {
     'og:image:height': '909',
     'og:locale': 'en_US',
     'twitter:card': 'summary_large_image',
-    'twitter:title': meta.title,
-    'twitter:description': meta.description,
     'twitter:image': OG_IMAGE,
     'twitter:image:alt': OG_IMAGE_ALT,
   }
 }
 
+export function metaTags(meta: PageMeta): Record<string, string> {
+  return { ...titleAndDescriptionTags(meta), ...fixedMetaTags(meta) }
+}
+
+export function escapeHtml(value: string): string {
+  return value.replace(
+    /[&<>"']/g,
+    (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!,
+  )
+}
+
+function renderMetaTags(tags: Record<string, string>): string[] {
+  return Object.entries(tags).map(
+    ([name, content]) =>
+      `<meta ${name.startsWith('og:') ? 'property' : 'name'}="${name}" content="${escapeHtml(content)}" />`,
+  )
+}
+
+function renderTitleAndDescription(meta: PageMeta): string {
+  return [
+    `<title>${escapeHtml(meta.title)}</title>`,
+    ...renderMetaTags(titleAndDescriptionTags(meta)),
+  ].join('\n    ')
+}
+
+export function renderPuzzlePreview(puzzle: PuzzlePreview): string {
+  return renderTitleAndDescription(pageMeta('browser-challenge', puzzle)) + PUZZLE_HEAD_COMPLETE
+}
+
+export function renderHead(
+  meta: PageMeta,
+  wrapTitleAndDescription = (html: string) => html,
+): string {
+  return [
+    wrapTitleAndDescription(renderTitleAndDescription(meta)),
+    ...renderMetaTags(fixedMetaTags(meta)),
+    ...(meta.canonical ? [`<link rel="canonical" href="${escapeHtml(meta.canonical)}" />`] : []),
+  ].join('\n    ')
+}
+
 /** Update the same tags emitted in the initial HTML, without duplicate canonicals. */
-export function updateHead(routeName: string, params: Record<string, string> = {}): void {
-  const meta = pageMeta(routeName, params)
+export function updateHead(routeName: string, puzzle?: PuzzlePreview): void {
+  const meta = pageMeta(routeName, puzzle)
   document.title = meta.title
   for (const [name, content] of Object.entries(metaTags(meta))) {
     const attribute = name.startsWith('og:') ? 'property' : 'name'

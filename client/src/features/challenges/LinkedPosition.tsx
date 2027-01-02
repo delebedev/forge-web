@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { greSession } from '@engine/runtime/gre-session'
 import { useBoardSnapshot, useGreSessionSnapshot } from '@engine/runtime/hooks'
 import { GrePlay, type EmbedState } from '@features/match/GrePlay'
-import { browserChallenge } from './browser-challenges'
+import { loadPuzzlePosition } from './puzzle-position'
 import { positionConfig } from './position-link'
 import styles from './BrowserChallenge.module.css'
 
@@ -11,14 +11,7 @@ async function opening(hash: string) {
   if (!hash.startsWith('#puzzle/')) {
     return positionConfig(hash)
   }
-  const puzzle = browserChallenge(hash.slice('#puzzle/'.length))
-  if (!puzzle) {
-    throw new Error('Unknown puzzle')
-  }
-  const response = await fetch(`/challenges/${puzzle.id}.pzl`)
-  if (!response.ok) {
-    throw new Error('Puzzle unavailable')
-  }
+  const { puzzle, text } = await loadPuzzlePosition(hash.slice('#puzzle/'.length))
   return {
     gameType: 'puzzle' as const,
     privateMatch: true,
@@ -26,7 +19,7 @@ async function opening(hash: string) {
     label: puzzle.name,
     objective: puzzle.mission,
     turnLimit: puzzle.turns,
-    puzzleText: await response.text(),
+    puzzleText: text,
   }
 }
 
@@ -43,11 +36,17 @@ function retry() {
 }
 
 export default function LinkedPosition({ hash }: { hash: string }) {
-  const embedded = window.parent !== window && hash.startsWith('#puzzle/')
+  const catalogueLink = hash.startsWith('#puzzle/')
+  const embedded = window.parent !== window && catalogueLink
   const session = useGreSessionSnapshot()
   const { outcome } = useBoardSnapshot()
   const won = outcome?.viewerResult === 'win'
   const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  function retryOpening() {
+    setFailed(false)
+    setAttempt((previous) => previous + 1)
+  }
 
   useEffect(() => {
     if (!embedded) {
@@ -60,7 +59,7 @@ export default function LinkedPosition({ hash }: { hash: string }) {
         event.data === 'restart-puzzle'
       ) {
         if (failed) {
-          location.reload()
+          retryOpening()
         } else {
           void retry()
         }
@@ -92,7 +91,7 @@ export default function LinkedPosition({ hash }: { hash: string }) {
       document.body.classList.remove('match-route')
       greSession.clear()
     }
-  }, [hash, embedded])
+  }, [hash, embedded, attempt])
 
   if (failed || !session.config) {
     return (
@@ -102,7 +101,7 @@ export default function LinkedPosition({ hash }: { hash: string }) {
             <h1>This position couldn’t be opened</h1>
             {embedded ? (
               <>
-                <button type="button" className="public-primary" onClick={() => location.reload()}>
+                <button type="button" className="public-primary" onClick={retryOpening}>
                   Try again
                 </button>
                 <button type="button" className="public-secondary" onClick={backToArticle}>
@@ -111,8 +110,14 @@ export default function LinkedPosition({ hash }: { hash: string }) {
               </>
             ) : (
               <>
-                <p>Ask for a fresh link and try again.</p>
-                <a className="public-primary" href="/">
+                {catalogueLink ? (
+                  <button type="button" className="public-primary" onClick={retryOpening}>
+                    Try again
+                  </button>
+                ) : (
+                  <p>Ask for a fresh link and try again.</p>
+                )}
+                <a className={catalogueLink ? 'public-secondary' : 'public-primary'} href="/">
                   Home
                 </a>
               </>
@@ -157,7 +162,7 @@ export default function LinkedPosition({ hash }: { hash: string }) {
             : undefined
         }
         backLabel={embedded ? 'Back to article' : 'Home'}
-        onPlayAgain={embedded ? retry : () => location.reload()}
+        onPlayAgain={catalogueLink ? retry : () => location.reload()}
         playAgainLabel="Reset position"
         onReloadPage={() => location.reload()}
       />

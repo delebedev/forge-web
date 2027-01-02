@@ -1,0 +1,21 @@
+[metadata]
+Name:Bolt at Three
+Goal:Win
+Turns:1
+Mission:Deal 3 damage this turn
+Theme:Spellcraft
+Cover:Lightning Bolt
+Difficulty:Easy
+Order:1
+Description:One red mana. Three life. Find the finish.
+Solution:Lightning Bolt went straight at the opponent for their last three life.
+
+[state]
+ActivePlayer=Human
+ActivePhase=Main1
+HumanLife=20
+AILife=3
+humanhand=Lightning Bolt
+humanbattlefield=Mountain
+humanlibrary=Mountain
+ailibrary=Forest

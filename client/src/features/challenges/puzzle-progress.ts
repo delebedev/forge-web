@@ -1,7 +1,7 @@
 import { localStore } from '@shared/browser-storage'
-import { BROWSER_CHALLENGES } from './browser-challenges'
+import type { PuzzleCard } from '@contract/wire-schemas'
 
-/** Which bundled puzzles this device has solved, and the tries each took. Kept in local storage only. */
+/** Which puzzles this device has solved, and the tries each took. Kept in local storage only. */
 export const PUZZLE_PROGRESS_KEY = 'forge:puzzles:progress'
 
 type ProgressStorage = Pick<Storage, 'getItem' | 'setItem'>
@@ -45,16 +45,15 @@ export function recordPuzzleSolved(
   return { firstSolve: true, tries }
 }
 
-/** The next bundled puzzle after `id` this device has not solved; with every one solved, simply the next. */
-export function nextUnsolvedPuzzle(id: string, progress: PuzzleProgress = puzzleProgress()) {
-  const start = BROWSER_CHALLENGES.findIndex((challenge) => challenge.id === id)
-  for (let step = 1; step <= BROWSER_CHALLENGES.length; step += 1) {
-    const candidate = BROWSER_CHALLENGES[(start + step) % BROWSER_CHALLENGES.length]!
-    if (candidate.id !== id && !progress[candidate.id]?.solved) {
-      return candidate
-    }
-  }
-  return BROWSER_CHALLENGES[(start + 1) % BROWSER_CHALLENGES.length]!
+/** The next puzzle after `id` this device has not solved; with every one solved, simply the next. */
+export function nextUnsolvedPuzzle(
+  puzzles: readonly PuzzleCard[],
+  id: string,
+  progress: PuzzleProgress = puzzleProgress(),
+) {
+  const start = puzzles.findIndex((challenge) => challenge.id === id)
+  const others = [...puzzles.slice(start + 1), ...puzzles.slice(0, Math.max(0, start))]
+  return others.find(({ id }) => !progress[id]?.solved) ?? others[0]
 }
 
 function save(progress: PuzzleProgress, storage: ProgressStorage): void {

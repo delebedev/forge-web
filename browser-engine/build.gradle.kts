@@ -368,9 +368,8 @@ fun JavaExec.wasmParityRecording(dir: String) {
             .orElse(layout.projectDirectory.file("wasm-parity/games.tsv").asFile.absolutePath)
             .get(),
         out.get().asFile.absolutePath,
-        // Every puzzle the browser journeys and the bundled challenges can start, played to its first prompt.
+        // Browser fixtures and Leyline puzzles, played to the first prompt.
         repository.dir("e2e/fixtures").asFile.absolutePath,
-        repository.dir("client/public/challenges").asFile.absolutePath,
         repository.dir("leyline/data/puzzles").asFile.absolutePath,
     )
     // -PwasmParityKeepGoing=true skips a game the JVM cannot start or finish instead of failing; for wide matrices.
