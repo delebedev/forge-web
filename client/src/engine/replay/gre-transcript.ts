@@ -291,6 +291,17 @@ export class TranscriptFrameSource implements GreFrameSource {
     this.publishPosition()
   }
 
+  setStepMs(ms: number): void {
+    const running = this.timer != null
+    if (running) {
+      this.pause()
+    }
+    this.stepMs = ms
+    if (running) {
+      this.play()
+    }
+  }
+
   toggle(): void {
     if (this.timer != null) {
       this.pause()

@@ -4,4 +4,6 @@ export const LANDING_GAME = {
   url: '/replays/cloud-atraxa-vivi-hearthhull-v1.greplay.json',
 }
 
+export const replayPath = `/replay/${LANDING_GAME.id}`
+
 export type CuratedReplay = typeof LANDING_GAME

@@ -259,7 +259,7 @@ it('has no board that session replay can see', () => {
   expect(users(/<Board$|<Board\s/m)).toEqual([
     'features/match/GameReview.tsx',
     'features/match/GrePlay.tsx',
-    'features/replay/ReplayView.tsx',
+    'features/replay/Replay.tsx',
   ])
   expect(source('features/match/GrePlay.tsx')).toContain('useLayoutEffect(pauseSessionReplay, [])')
   expect(source('features/match/GrePlay.tsx')).toContain("'public-theme rr-block'")
@@ -267,8 +267,9 @@ it('has no board that session replay can see', () => {
   expect(users(/import\('\.\/GameReview'\)|from '\.\/GameReview'/)).toEqual([
     'features/match/GrePlay.tsx',
   ])
-  // The landing's game is a box the recorder leaves empty; the replay route exists in development only.
-  expect(users(/<ReplayView/)).toEqual(['app/ShellRoot.tsx', 'features/replay/CuratedReplays.tsx'])
+  // The landing's game is a box the recorder leaves empty; only the published game is public.
+  expect(users(/<Replay\s/)).toEqual(['app/ShellRoot.tsx', 'features/replay/CuratedReplays.tsx'])
   expect(source('features/replay/CuratedReplays.tsx')).toContain("cx(styles.board, 'rr-block')")
+  expect(source('features/replay/Replay.tsx')).toContain('public-theme rr-block')
   expect(source('app/ShellRoot.tsx')).toContain("route === 'replay' && !import.meta.env.DEV")
 })

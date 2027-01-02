@@ -4,6 +4,18 @@ The landing page plays turns 24 to 30 of a Commander game between four computer 
 Ornitier and Hearthhull, from the decks in `content/decks/commander/`. Forge's AI played it from shuffled
 decks and opening hands. It is not a player's game or a prepared position.
 
+## Watch or embed
+
+Open `/replay/cloud-atraxa-vivi-hearthhull-v1` or put that path in a same-origin iframe.
+Give the table at least 920 by 680 pixels on desktop. It starts paused. Use the turn menu,
+step a message at a time or change playback speed. Expand opens the current moment in a new tab.
+The landing page alone runs automatically.
+
+Append `#turn=26` to open a turn or use Copy link for the exact position, e.g. `#f=45`.
+Frames count applied messages starting at one, including the handshake. A board review link
+also accepts these fragments. A saved decision without a fragment opens at its last frame.
+Only the bundled game has a public route. Keep its ID versioned whenever the game changes.
+
 ## Record a game
 
 Build the browser engine first (`bun run browser:assets`). Then name two to four decks and a seed:

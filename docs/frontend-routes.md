@@ -21,6 +21,7 @@ For saved data see [what survives a reload](architecture.md#what-survives-a-relo
 | `/play/limited` | Choose a format or go directly to `?mode=draft` or `?mode=sealed`. |
 | `/match/:matchId` | [MatchRoute](../client/src/features/match/MatchRoute.tsx) opens the solo board using the tab’s launch configuration. Copying this path does not share a match. |
 | `/puzzles`, `/challenge/:challengeId` | [Puzzle library and daily challenge](challenges.md). A public puzzle runs at its own URL. |
+| `/replay/:id` | Only a [published game](curated-replays.md) opens. The same page fits a same-origin iframe. |
 | `/play/position` | The fragment supplies a [shared position](adr/019-position-links.md) or an [embedded puzzle](challenges.md#embed-a-bundled-puzzle). |
 | `/play/friends`, `/play/table` | Open a table or join one by invitation where private play is enabled. |
 
@@ -57,7 +58,7 @@ the pod stays connected, then return to the opponent list with their decks.
 - `/challenges` and `/challenges/:challengeId` open the development
   [puzzle launcher](challenges.md). The plural path is distinct from the
   public challenge URL.
-- `/play/replay` opens the [transcript viewer](../client/src/features/replay/ReplayView.tsx) in
+- `/play/replay` opens the [transcript viewer](../client/src/features/replay/Replay.tsx) in
   development. Production resolves the path but shows the missing page.
 - `/dev/game` and `/dev/puzzle/:puzzleId` open a board in development or
   review mode. Only the [board review build](local-iteration.md#review-a-decision-on-another-screen)

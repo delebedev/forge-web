@@ -1,13 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
-import { ReplayView } from './ReplayView'
+import { Replay } from './Replay'
 
 const meta = {
   title: 'Gameplay/Replay',
   id: 'replay',
-  component: ReplayView,
+  component: Replay,
   parameters: { layout: 'fullscreen' },
-} satisfies Meta<typeof ReplayView>
+} satisfies Meta<typeof Replay>
 
 export default meta
 type Story = StoryObj<typeof meta>

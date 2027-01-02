@@ -7,11 +7,9 @@ import still from './landing-board.webp'
 import styles from './CuratedReplays.module.css'
 
 const Game = lazy(() =>
-  import('./ReplayView').then(
-    ({ ReplayView }) => ({
-      default: ({ active }: { active: boolean }) => (
-        <ReplayView curated={LANDING_GAME} active={active} />
-      ),
+  import('./Replay').then(
+    ({ Replay }) => ({
+      default: ({ active }: { active: boolean }) => <Replay curated={LANDING_GAME} loop={active} />,
     }),
     // The page's words and buttons must not depend on the board arriving.
     () => ({ default: BoardStill }),

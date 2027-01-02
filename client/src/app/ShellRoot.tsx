@@ -9,6 +9,7 @@
  * `dev`, `landing`, `about`, `privacy`, `login`, `changelog`, and `not-found` render standalone.
  */
 
+import { LANDING_GAME } from '@features/replay/curated-replays'
 import { tableInvite } from '@shared/table-invite'
 import { followLoadingMessages } from '@shared/loading-messages'
 import { loadPage } from '@shared/release/load-page'
@@ -54,8 +55,8 @@ const BrowserChallenge = lazy(() =>
     retry,
   ),
 )
-const ReplayView = lazy(() =>
-  import('@features/replay/ReplayView').then((module) => ({ default: module.ReplayView })),
+const Replay = lazy(() =>
+  import('@features/replay/Replay').then((module) => ({ default: module.Replay })),
 )
 
 const BoardReview =
@@ -94,15 +95,18 @@ export function ShellRoot() {
   return (
     <>
       <ShellRoute />
-      {!friends && route !== 'position' && route !== 'board-review' && (
-        <div className={noticeStyles.notices} data-play={route === 'game' || undefined}>
-          <ReloadNotice />
-          <ResumeOffer
-            onDemand={route === 'match' || route === 'browser-challenge'}
-            fallback={<InstallSuggestion key={router.path} route={route} />}
-          />
-        </div>
-      )}
+      {!friends &&
+        route !== 'published-replay' &&
+        route !== 'position' &&
+        route !== 'board-review' && (
+          <div className={noticeStyles.notices} data-play={route === 'game' || undefined}>
+            <ReloadNotice />
+            <ResumeOffer
+              onDemand={route === 'match' || route === 'browser-challenge'}
+              fallback={<InstallSuggestion key={router.path} route={route} />}
+            />
+          </div>
+        )}
     </>
   )
 }
@@ -193,6 +197,13 @@ function ShellRoute() {
       </Suspense>
     )
   }
+  if (router.route === 'published-replay') {
+    return (
+      <Suspense fallback={null}>
+        <Replay curated={LANDING_GAME} />
+      </Suspense>
+    )
+  }
   if (router.route === 'replay' && !import.meta.env.DEV) {
     return <NotFoundPage />
   }
@@ -214,7 +225,7 @@ function ShellRoute() {
     <AppShell onLeaveMatch={() => void greSession.leave()}>
       {router.route === 'game' && <GameSetupRoute />}
       <Suspense fallback={null}>
-        {router.route === 'replay' && <ReplayView />}
+        {router.route === 'replay' && <Replay />}
         {router.route === 'match' && <MatchRoute />}
       </Suspense>
       {router.route === 'decks' && <DecksView initialDeckId={router.params['deckId']} />}

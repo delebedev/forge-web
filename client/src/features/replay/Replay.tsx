@@ -1,16 +1,4 @@
-/**
- * `/play/replay` — plays a saved game transcript through the real board.
- *
- * The board, projection and prompt dock are the same ones a live match renders;
- * only the frame source differs, so what you are judging here is the actual
- * client. Nothing is submitted: the store has no socket behind it and the
- * interactions are inert.
- *
- * The board gets the whole window and the transport floats over it, because the
- * point is to watch the game, not to read a page. Load a bundle with the file
- * picker, or pass `?src=<path>` to fetch one.
- */
-
+/** A read-only GRE board. Only the landing preview runs unattended. */
 import { LoadingStatus } from '@shared/ui/LoadingStatus'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { positionOf } from '@shell/chrome-derive'
@@ -22,7 +10,6 @@ import {
   parseTranscriptBundle,
   attachTranscript,
   transcriptCardMeta,
-  transcriptFrames,
   type TranscriptBundle,
   type TranscriptEvent,
   type TranscriptPosition,
@@ -31,9 +18,14 @@ import { createExternalStore } from '@shared/react/create-external-store'
 import { cx } from '@shared/react/cx'
 import { artCropUrl } from '@shared/cards/scryfall'
 import { Board, EmptyPlaymat } from '@features/match/tabletop/Board'
-import { buildReplayTimeline, nextStackRun, type ReplayTimeline } from './replay-timeline'
+import {
+  buildReplayTimeline,
+  linkedFrame,
+  nextStackRun,
+  type ReplayTimeline,
+} from './replay-timeline'
 import type { CuratedReplay } from './curated-replays'
-import styles from './ReplayView.module.css'
+import styles from './Replay.module.css'
 
 const EMPTY_POSITION: TranscriptPosition = {
   index: 0,
@@ -42,7 +34,7 @@ const EMPTY_POSITION: TranscriptPosition = {
   batchIndex: 0,
   batchTotal: 0,
 }
-const EMPTY_TIMELINE: ReplayTimeline = { occupied: [], runs: [] }
+const EMPTY_TIMELINE: ReplayTimeline = { occupied: [], runs: [], turns: [], batchEnds: [] }
 
 /** How long the last board of a recorded game stays before it starts again. */
 const END_DWELL_MS = 3_000
@@ -53,15 +45,17 @@ const ART_WAIT_MS = 2_000
 /** Slow enough to read a board between frames; the transport can outrun it. */
 const STEP_MS = 200
 
-export function ReplayView({
+export function Replay({
   curated,
   moment,
-  active = true,
+  loop,
 }: {
   moment?: TranscriptBundle
   curated?: CuratedReplay
-  active?: boolean
+  loop?: boolean
 }) {
+  const preview = loop !== undefined
+  const linked = !preview && !!(curated || moment)
   const [{ store, external }] = useState(() => {
     const store = new GreStore()
     return { store, external: createExternalStore(store) }
@@ -70,18 +64,14 @@ export function ReplayView({
 
   const sourceRef = useRef<TranscriptFrameSource | null>(null)
   const loadGeneration = useRef(0)
-  const playbackActive = useRef(active)
-  playbackActive.current = active
+  const [linkStatus, setLinkStatus] = useState('')
   const [position, setPosition] = useState<TranscriptPosition>(EMPTY_POSITION)
   const [timeline, setTimeline] = useState<ReplayTimeline>(EMPTY_TIMELINE)
-  const [label, setLabel] = useState('')
-  const [origin, setOrigin] = useState('')
+
   const [bundleInfo, setBundleInfo] = useState<TranscriptBundle | null>(null)
   const [selectedChoice, setSelectedChoice] = useState<TranscriptEvent | null>(null)
   const [error, setError] = useState('')
   const [started, setStarted] = useState(false)
-  const [misses, setMisses] = useState(0)
-  const [idle, setIdle] = useState(false)
   const loaded = position.total > 0
   const atEnd = loaded && position.index >= position.total
   const load = useCallback(
@@ -96,10 +86,13 @@ export function ReplayView({
           onPosition: setPosition,
         })
         await source.ready()
-        const nextTimeline = curated
+        if ((moment || curated) && !source.frames.length) {
+          throw new Error('No replay frames were retained.')
+        }
+        const nextTimeline = preview
           ? EMPTY_TIMELINE
-          : buildReplayTimeline(transcriptFrames(bundle), await greNormalizer())
-        if (curated) {
+          : buildReplayTimeline(source.frames, await greNormalizer())
+        if (preview) {
           await openingArt(bundle, source)
         }
         if (generation !== loadGeneration.current) {
@@ -111,26 +104,25 @@ export function ReplayView({
         attachTranscript(store, source)
         sourceRef.current = source
         setTimeline(nextTimeline)
-        setLabel(bundle.label)
-        setOrigin(bundle.source)
         setBundleInfo(bundle)
         setError('')
-        setMisses(0)
-        setStarted(curated != null || !!moment)
-        if (moment) {
-          source.seek(source.frames.length)
-        } else if (curated) {
-          source.seek(openingFrame(source))
-          if (playbackActive.current && !document.hidden) {
-            source.play()
+        setStarted(!!curated || !!moment)
+        if (curated || moment) {
+          const fallback = moment ? source.frames.length : openingFrame(source)
+          const at = preview
+            ? fallback
+            : linkedFrame(location.hash, nextTimeline, source.frames.length, fallback)
+          if (at === null) {
+            setError('This moment is unavailable in this game.')
           }
+          source.seek(at ?? fallback)
         }
         setSelectedChoice(null)
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : 'Could not read that transcript')
       }
     },
-    [store, curated, moment],
+    [store, curated, moment, preview],
   )
 
   useEffect(() => {
@@ -173,14 +165,14 @@ export function ReplayView({
 
   // A recorded game plays in a loop, and waits while nobody sees it.
   useEffect(() => {
-    if (!curated) {
+    if (!preview) {
       return
     }
     let restart: ReturnType<typeof setTimeout> | undefined
     function updatePlayback() {
       clearTimeout(restart)
       const recorded = sourceRef.current
-      if (!active || document.hidden) {
+      if (!loop || document.hidden) {
         recorded?.pause()
       } else if (recorded && atEnd) {
         restart = setTimeout(() => recorded.seek(openingFrame(recorded)), END_DWELL_MS)
@@ -195,38 +187,7 @@ export function ReplayView({
       document.removeEventListener('visibilitychange', updatePlayback)
       sourceRef.current?.pause()
     }
-  }, [curated, active, atEnd])
-
-  // Enum names the descriptor could not match. Zero for a well-formed bundle;
-  // anything else means values are being read as something they are not.
-  useEffect(() => {
-    setMisses(sourceRef.current?.misses.length ?? 0)
-  }, [position])
-
-  // Quiet the transport during playback while keeping its controls reachable.
-  useEffect(() => {
-    if (curated) {
-      return
-    }
-    let timer: ReturnType<typeof setTimeout> | null = null
-    function wake() {
-      setIdle(false)
-      if (timer) {
-        clearTimeout(timer)
-      }
-      timer = setTimeout(() => setIdle(true), 2200)
-    }
-    wake()
-    window.addEventListener('pointermove', wake)
-    window.addEventListener('keydown', wake)
-    return () => {
-      if (timer) {
-        clearTimeout(timer)
-      }
-      window.removeEventListener('pointermove', wake)
-      window.removeEventListener('keydown', wake)
-    }
-  }, [curated])
+  }, [preview, loop, loaded, atEnd])
 
   async function onPickFile(file: File | null): Promise<void> {
     if (!file) {
@@ -240,45 +201,54 @@ export function ReplayView({
   }
 
   const source = sourceRef.current
-  const inbound = bundleInfo?.events?.filter((event) => event.direction === 'inbound') ?? []
+  const misses = source?.misses.length ?? 0
+  const inbound = useMemo(
+    () => bundleInfo?.events?.filter((event) => event.direction === 'inbound') ?? [],
+    [bundleInfo],
+  )
+  const turn = timeline.turns.filter((t) => t.frame <= position.index).at(-1)
+  const href = new URL(location.href)
+  href.hash = 'f=' + position.index
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(href.href)
+      setLinkStatus('Copied')
+    } catch {
+      setLinkStatus('Copy failed')
+    }
+  }
+  useEffect(() => {
+    setLinkStatus('')
+  }, [position.index])
 
   function start(): void {
     setStarted(true)
+    setSelectedChoice(null)
     source?.play()
   }
 
-  const controls = useMemo(
-    () => ({
-      toggle: () => source?.toggle(),
-      stepBack: () => source?.stepBack(),
-      stepForward: () => source?.stepForward(),
-      seek: (index: number) => source?.seek(index),
-      nextStack: () => {
-        const target = nextStackRun(timeline, position.index)
-        if (target != null) {
-          source?.seek(target)
-        }
-      },
-    }),
-    [source, timeline, position.index],
-  )
-
+  function seek(frame: number) {
+    setStarted(true)
+    setSelectedChoice(null)
+    setError('')
+    source?.seek(frame)
+  }
   const stackHere = timeline.occupied[position.index - 1] === true
 
   return (
     <div
-      className={cx(styles.stage, curated && styles.continuous)}
-      aria-label={curated ? 'Game table' : 'Match replay'}
+      className={cx('public-theme rr-block', styles.stage, preview && styles.continuous)}
+      aria-label={preview ? 'Game table' : 'Match replay'}
       data-replay-id={curated?.id}
-      data-replay-frame={curated ? position.index : undefined}
+      data-replay-frame={position.index}
     >
-      <Board board={board} interactive={false} replay watchOnly={!!curated} />
+      <Board board={board} interactive={false} replay watchOnly={preview} />
 
-      {!started && !curated && (
+      {!started && !curated && (!moment || loaded) && (
         <div className={styles.curtain}>
           <div className={styles.card}>
             <p className={styles.eyebrow}>Transcript replay</p>
-            <h1 className={styles.title}>{label || 'No transcript loaded'}</h1>
+            <h1 className={styles.title}>{bundleInfo?.label || 'No transcript loaded'}</h1>
             {bundleInfo?.status && (
               <p
                 className={bundleInfo.status.complete ? styles.complete : styles.error}
@@ -293,7 +263,7 @@ export function ReplayView({
             {loaded ? (
               <>
                 <p className={styles.meta}>
-                  {origin && <span className={styles.chip}>{origin}</span>}
+                  {bundleInfo?.source && <span className={styles.chip}>{bundleInfo.source}</span>}
                   {position.total} frames · {position.batchTotal} arrivals
                   {timeline.runs.length > 0 && ` · ${timeline.runs.length} stack moments`}
                 </p>
@@ -331,14 +301,16 @@ export function ReplayView({
                   : 'Load a transcript bundle to watch a game back.'}
               </p>
             )}
-            <label className={styles.file}>
-              {loaded ? 'Load a different transcript' : 'Load transcript'}
-              <input
-                type="file"
-                accept=".json,.greplay.json"
-                onChange={(event) => void onPickFile(event.currentTarget.files?.[0] ?? null)}
-              />
-            </label>
+            {!moment && (
+              <label className={styles.file}>
+                {loaded ? 'Load a different transcript' : 'Load transcript'}
+                <input
+                  type="file"
+                  accept=".json,.greplay.json"
+                  onChange={(event) => void onPickFile(event.currentTarget.files?.[0] ?? null)}
+                />
+              </label>
+            )}
             {error && (
               <p className={styles.error} role="alert">
                 {error}
@@ -348,38 +320,67 @@ export function ReplayView({
         </div>
       )}
 
-      {!curated && (
+      {!preview && loaded && (
         <section
-          className={cx(styles.transport, position.playing && idle && styles.dim)}
+          className={cx(styles.transport, position.playing && styles.dim)}
           aria-label="Replay transport"
         >
           <button
-            onClick={controls.stepBack}
-            disabled={!loaded || position.index === 0}
+            onClick={() => seek(position.index - 1)}
+            disabled={position.index <= 1}
             aria-label="Step back"
           >
             ◀
           </button>
-          <button className={styles.primary} onClick={controls.toggle} disabled={!loaded || atEnd}>
-            {position.playing ? 'Pause' : started ? 'Play' : 'Start'}
+          <button
+            className={styles.primary}
+            onClick={() => {
+              if (atEnd && source) {
+                seek(openingFrame(source))
+              }
+              if (!atEnd && position.playing) {
+                source?.pause()
+              } else {
+                start()
+              }
+            }}
+          >
+            {atEnd ? 'Replay' : position.playing ? 'Pause' : started ? 'Play' : 'Start'}
           </button>
           <button
-            onClick={controls.stepForward}
-            disabled={!loaded || atEnd}
+            onClick={() => seek(position.index + 1)}
+            disabled={atEnd}
             aria-label="Step forward"
           >
             ▶
           </button>
 
+          {timeline.turns.length > 0 && (
+            <select
+              aria-label="Turn"
+              value={turn?.frame ?? ''}
+              onChange={(e) => seek(Number(e.target.value))}
+            >
+              {!turn && (
+                <option disabled value="">
+                  Opening
+                </option>
+              )}
+              {timeline.turns.map((t) => (
+                <option key={t.frame} value={t.frame}>
+                  Turn {t.turn}
+                </option>
+              ))}
+            </select>
+          )}
           <div className={styles.track}>
             <input
               className={styles.scrub}
               type="range"
-              min={0}
+              min={1}
               max={Math.max(position.total, 1)}
               value={position.index}
-              disabled={!loaded}
-              onChange={(event) => controls.seek(Number(event.currentTarget.value))}
+              onChange={(event) => seek(Number(event.currentTarget.value))}
               aria-label="Scrub"
             />
             {/* Where the stack is occupied. Without these the moments worth
@@ -400,14 +401,46 @@ export function ReplayView({
 
           <button
             className={cx(styles.jump, stackHere && styles.jumpActive)}
-            onClick={controls.nextStack}
-            disabled={!loaded || timeline.runs.length === 0}
+            onClick={() => seek(nextStackRun(timeline, position.index)!)}
+            disabled={timeline.runs.length === 0}
             title="Jump to the next spell on the stack"
           >
             Stack ▸
           </button>
 
+          <select
+            key={bundleInfo?.label}
+            aria-label="Playback speed"
+            defaultValue="1"
+            onChange={(e) => source?.setStepMs(STEP_MS / Number(e.target.value))}
+          >
+            {[0.5, 1, 2, 4].map((speed) => (
+              <option key={speed} value={speed}>
+                {speed}×
+              </option>
+            ))}
+          </select>
           <output className={styles.readout}>{positionOf(board).label}</output>
+          {linked && (
+            <button onClick={() => void copyLink()} title="Copy link to this moment">
+              {linkStatus || 'Copy link'}
+            </button>
+          )}
+          {linked && window.self !== window.top && (
+            <a href={href.href} target="_blank" rel="noreferrer">
+              Expand
+            </a>
+          )}
+          {moment && inbound.length > 0 && (
+            <button
+              onClick={() => {
+                source?.pause()
+                setStarted(!started)
+              }}
+            >
+              {started ? 'Choices' : 'Board'}
+            </button>
+          )}
 
           {started && !curated && !moment && (
             <label className={styles.file}>
@@ -422,20 +455,28 @@ export function ReplayView({
         </section>
       )}
 
-      {!curated && misses > 0 && (
+      {started && error && (
+        <p className={styles.warning} role="alert">
+          {error}
+        </p>
+      )}
+      {!curated && !error && misses > 0 && (
         <p className={styles.warning} role="status">
           {misses} enum name{misses === 1 ? '' : 's'} in this transcript matched no known value —
           values may be read as defaults.
         </p>
       )}
-      {started && !curated && bundleInfo?.status && (
+      {started && !error && !curated && bundleInfo?.status && (
         <p
           className={bundleInfo.status.complete ? styles.completeBanner : styles.warning}
           role="status"
         >
-          {bundleInfo.status.complete
-            ? `Complete · ${inbound.length} choices`
-            : `Incomplete · ${bundleInfo.status.reason}`}
+          Seat {bundleInfo.viewerSeatId} ·{' '}
+          {bundleInfo.status.truncated
+            ? 'Truncated'
+            : bundleInfo.status.complete
+              ? `Complete · ${inbound.length} choices`
+              : `Incomplete · ${bundleInfo.status.reason}`}
         </p>
       )}
       {started && selectedChoice && !position.playing && (
@@ -457,7 +498,7 @@ export function ReplayView({
           </details>
         </aside>
       )}
-      {curated && (
+      {(preview || (linked && !loaded)) && (
         <div className={styles.loading} data-lifted={loaded || undefined}>
           <EmptyPlaymat />
           {!loaded &&
@@ -472,16 +513,8 @@ export function ReplayView({
   )
 
   function seekToChoice(event: TranscriptEvent): void {
-    const replay = sourceRef.current
-    if (!replay) {
-      return
-    }
-    const precedingFrames = replay.frames.filter(
-      (frame) => frame.batchIndex <= event.batchIndex,
-    ).length
-    replay.seek(precedingFrames)
+    seek(timeline.batchEnds[event.batchIndex] ?? 0)
     setSelectedChoice(event)
-    setStarted(true)
   }
 }
 
