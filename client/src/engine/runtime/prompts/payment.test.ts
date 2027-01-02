@@ -566,6 +566,63 @@ test('an optional payment offers each mana source, by colour, and sends the one 
   ])
 })
 
+test('a casting payment binds a permanent’s helper and mana options to their original actions', async () => {
+  const helper: Action = {
+    actionType: ActionType.MakePayment,
+    instanceId: 87,
+    grpId: 510,
+    abilityGrpId: 1017,
+  }
+  const colors = [ManaColor.Red, ManaColor.Blue]
+  const mana: Action = {
+    ...helper,
+    actionType: ActionType.ActivateMana,
+    uniqueAbilityId: 31,
+    manaPaymentOptions: colors.map((color, index) => ({
+      optionIndex: index + 1,
+      mana: [{ color, manaId: index + 10 }],
+    })),
+    manaSelections: [
+      {
+        instanceId: 87,
+        selectionCount: 1,
+        options: colors.map((selectedColor) => ({ selectedColor })),
+      },
+    ],
+  }
+  const other = { ...mana, uniqueAbilityId: 32 }
+  for (const actions of [
+    [helper, mana, other],
+    [other, mana, helper],
+  ]) {
+    for (const payAsHelper of [true, false]) {
+      const { dispatch, sent } = optionalPaymentDispatch(AllowCancel.Abort, true, 60, actions)
+      const { view, controls } = bindingFor(dispatch, 'payCosts')
+      const help = view.payCostCandidates!.find((c) => c.actionType === ActionType.MakePayment)!
+      const blue = view.payCostCandidates!.find(
+        (c) => c.actionIndex === 1 && c.manaColor === ManaColor.Blue,
+      )!
+      expect(help.name).toBe('Use Treasure as a helper')
+      expect(blue.name).toBe('Tap Treasure for blue · Sacrifice this token')
+      expect(await controls.pay({ ...help, actionIndex: blue.actionIndex })).toBe(false)
+      expect(await controls.pay({ ...blue, actionIndex: actions.indexOf(other) })).toBe(false)
+      expect(sent).toEqual([])
+      expect(await controls.pay(payAsHelper ? help : blue)).toBe(true)
+      expect(sent[0]?.payload.performActionResp?.actions).toEqual([
+        payAsHelper
+          ? helper
+          : {
+              ...mana,
+              manaPaymentOptions: [mana.manaPaymentOptions![1]],
+              manaSelections: [
+                { instanceId: 87, selectionCount: 1, options: [{ selectedColor: ManaColor.Blue }] },
+              ],
+            },
+      ])
+    }
+  }
+})
+
 const redOrBlue = [ManaColor.Red, ManaColor.Blue].map((color, index): Action => ({
   actionType: 4,
   instanceId: 50,

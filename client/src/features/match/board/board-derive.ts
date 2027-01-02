@@ -8,6 +8,7 @@ import { ActionType, GameObjectType } from '@engine/generated/gre'
 import type { CardView, LegalAction, PayCostCandidate } from '@engine/state/gre-view-types'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import type { PromptView } from '@engine/state/gre-prompt-types'
+import type { BoardArrow } from '@engine/state/arrow-view'
 
 export function battlefieldOf(board: BoardSnapshot) {
   return (
@@ -217,6 +218,7 @@ export function attachmentsOf(cards: CardView[]): Map<number, CardView[]> {
 export function labelPaymentSources(
   candidates: PayCostCandidate[],
   cards: CardView[],
+  targetArrows: readonly BoardArrow[] = [],
 ): PayCostCandidate[] {
   if (candidates.length < 2) {
     return candidates
@@ -230,12 +232,20 @@ export function labelPaymentSources(
   }
   const byId = new Map(cards.map((card) => [card.instanceId, card]))
   const attachments = attachmentsOf(cards)
+  const targeted = new Set(
+    targetArrows.filter(({ kind }) => kind === 'targetSpec').map(({ to }) => Number(to)),
+  )
   return candidates.map((candidate) => {
+    if ((labels.get(candidate.name) ?? 0) < 2) {
+      return candidate
+    }
     const card = byId.get(candidate.instanceId)
-    const state =
-      card && (labels.get(candidate.name) ?? 0) > 1
-        ? stateText(card, attachments.get(card.instanceId) ?? [])
-        : ''
+    const state = [
+      card && stateText(card, attachments.get(card.instanceId) ?? []),
+      targeted.has(candidate.instanceId) && 'targeted',
+    ]
+      .filter(Boolean)
+      .join(', ')
     return state ? { ...candidate, name: `${candidate.name} (${state})` } : candidate
   })
 }
