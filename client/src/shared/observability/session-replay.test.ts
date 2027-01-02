@@ -239,7 +239,12 @@ describe('session replay, when on', () => {
     }
     expect(allowed('https://forgeweb.app/', false)).toBe(false)
     expect(allowed('http://127.0.0.1/')).toBe(false)
-    for (const path of ['/dev/game', '/play/position#x', '/play/game?traffic=smoke']) {
+    for (const path of [
+      '/dev/game',
+      '/replay/example#f=4',
+      '/play/position#x',
+      '/play/game?traffic=smoke',
+    ]) {
       expect(allowed(`https://forgeweb.app${path}`)).toBe(false)
     }
   })
