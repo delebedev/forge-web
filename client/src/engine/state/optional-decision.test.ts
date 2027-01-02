@@ -123,6 +123,33 @@ test('tap and untap name the target even when the source is a different card', (
   )
 })
 
+test('explore offers both destinations and names only the current visible recipient', () => {
+  const tables: GreTables = {
+    objects: new Map([
+      [5, { instanceId: 5, grpId: 7, visibility: Visibility.Public }],
+      [6, { instanceId: 6, grpId: 8, visibility: Visibility.Private, viewers: [1] }],
+    ]),
+    zones: new Map(),
+    players: new Map(),
+  }
+  const meta = new Map([
+    [7, { grpId: 7, name: 'Fertile Ground' }],
+    [8, { grpId: 8, name: 'Shock' }],
+  ])
+  for (const [id, seat, name] of [
+    [5, 1, 'Fertile Ground'],
+    [6, 1, 'Shock'],
+    [6, 2, 'that card'],
+  ] as const) {
+    expect(optionalActionPresentation(offer(115, id, [id]), tables, meta, seat)).toEqual({
+      title: `Put ${name} into your graveyard?`,
+      detail: '',
+      choiceLabels: { accept: 'Put in graveyard', decline: 'Keep on top' },
+    })
+  }
+  expect(decodeOptionalDecision({ optionalActionMessage: { sourceId: 5 } })).toBeUndefined()
+})
+
 test('the turn untap choice names only its matching source and recipient', () => {
   const message = offer(PROMPT_IDS.OPTIONAL_UNTAP_FOR_TURN, undefined, [40])
   const untapRequest = {

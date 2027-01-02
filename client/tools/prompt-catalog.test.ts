@@ -18,6 +18,17 @@ test('aliases survive while the family lookup records how to read each argument'
   expect(generate({ payEnergy: { fixed: { 1: 'ONE' } } })).not.toContain("'parameter'")
 })
 
+test('the Explore presentation binds the pin’s Explore ID to a recipient when available', () => {
+  const optionalAction = { draw }
+  expect(generate(optionalAction)).not.toContain('exploreGraveyard')
+  const source = promptCatalogSource(
+    JSON.stringify({ ids: { ...ids, OPTIONAL_EXPLORE_GRAVEYARD: 115 }, optionalAction }),
+  )
+  expect(source).toContain(
+    "[PROMPT_IDS.OPTIONAL_EXPLORE_GRAVEYARD, { kind: 'exploreGraveyard', argument: 'recipient' }]",
+  )
+})
+
 test('a partial or ambiguous optional prompt catalog cannot be published', () => {
   expect(() => generate({ draw, exile: { recipient: 'ALIAS' } })).toThrow('Duplicate')
   expect(() => generate({ draw: { fixed: { 0: 'ONE' } } })).toThrow('fixed amount')
