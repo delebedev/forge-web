@@ -1,5 +1,6 @@
 import { decodeMessage, encodeMessage } from '@engine/wire/gre-proto'
 import { isReplayDecision, isReplayEnd } from '@engine/wire/gre-decisions'
+import { FailureReason } from '@engine/generated/gre'
 import { BROWSER_RECOVERY_TIMEOUT_MS, greInput } from './browser-match-recovery'
 import { frameDigest } from './frame-chain'
 import { HostRestoreError } from './host-restore-progress'
@@ -10,8 +11,9 @@ type Frame = {
   digest: string
   projection?: string
   messageIds?: number[]
-  decision?: true
+  decision?: number
   terminal?: true
+  staleAnswers?: number[]
 }
 export type Entry = Input | Frame | { cut: number } | { random: number }
 
@@ -38,6 +40,20 @@ export async function hostFrame(
     if (!game.length) {
       return undefined
     }
+    const decision = verifying
+      ? game.reduce(
+          (latest, message) =>
+            isReplayDecision(message) ? Math.max(latest, message.msgId ?? 0) : latest,
+          0,
+        )
+      : 0
+    const staleAnswers = verifying
+      ? game.flatMap(({ illegalRequestMessage: refusal }) =>
+          refusal?.reason === FailureReason.ReqRespMismatch && refusal.invalidMessage?.respId
+            ? [refusal.invalidMessage.respId]
+            : [],
+        )
+      : []
     const projection = game.map(({ msgId: _number, ...message }) => {
       // An illegal request echoes the player's whole answer, including the remapped number.
       // Only this decoded comparison drops it. The saved input and refusal reason stay intact.
@@ -49,8 +65,9 @@ export async function hostFrame(
       projection: frameDigest(encoder.encode(JSON.stringify(projection))),
       messageIds: game.map((message) => message.msgId ?? 0),
       // Only rebuilt frames need the witness. The saved format stays unchanged.
-      ...(verifying && game.some(isReplayDecision) && { decision: true as const }),
+      ...(decision && { decision }),
       ...(verifying && game.some(isReplayEnd) && { terminal: true as const }),
+      ...(staleAnswers.length && { staleAnswers }),
     }
   } catch {
     // An unknown frame must still match byte for byte.
@@ -73,17 +90,34 @@ export class HostReplay {
     busy: () => void
     stop: () => void
   }
-  private pendingAnswer = 0
+  private readonly lastDecision = new Map<number, number>()
+  private terminal = false
+  private pendingAnswer?: { seat: number; id: number }
 
   frame(frame: Frame) {
     const frames = this.received.get(frame.seat) ?? []
     frames.push(frame)
     this.received.set(frame.seat, frames)
-    if (
-      frame.terminal ||
-      (frame.decision && (frame.messageIds?.at(-1) ?? 0) > this.pendingAnswer)
-    ) {
-      this.pendingAnswer = 0
+    const previousDecision = this.lastDecision.get(frame.seat) ?? 0
+    if (frame.decision && frame.decision > previousDecision) {
+      this.lastDecision.set(frame.seat, frame.decision)
+    }
+    this.terminal ||= !!frame.terminal
+    const answer = this.pendingAnswer
+    if (answer) {
+      // Message IDs are per seat. On another seat a newly emitted decision
+      // can have a smaller ID than the prompt we just answered.
+      const next =
+        frame.decision &&
+        frame.decision >
+          (frame.seat === answer.seat ? Math.max(previousDecision, answer.id) : previousDecision)
+      if (
+        this.terminal ||
+        next ||
+        (frame.seat === answer.seat && frame.staleAnswers?.includes(answer.id))
+      ) {
+        this.pendingAnswer = undefined
+      }
     }
     if (this.waiting?.accepts(frame)) {
       this.waiting.ready()
@@ -199,7 +233,7 @@ export class HostReplay {
         }
         const actual = this.received.get(entry.seat)?.shift()
         this.matchFrame(entry, actual)
-        decision ||= actual?.decision === true
+        decision ||= !!actual?.decision
       } else if ('random' in entry) {
         if (entry.random !== random && bytes && (await answered(bytes))) {
           throw new HostRestoreError('random-differs', 'The restored random stream differs')
@@ -211,7 +245,10 @@ export class HostReplay {
         const input = await this.replayInput(entry)
         const answer = input.bytes && (await greInput(input.bytes))
         if (answer && !answer.setSettingsReq && answer.respId) {
-          this.pendingAnswer = answer.respId
+          this.pendingAnswer =
+            this.terminal || (this.lastDecision.get(input.seat) ?? 0) > answer.respId
+              ? undefined
+              : { seat: input.seat, id: answer.respId }
         }
         random = await send(input)
       }
@@ -229,6 +266,8 @@ export class HostReplay {
   tail() {
     return [...this.received.values()]
       .flat()
-      .map(({ decision: _verification, terminal: _terminal, ...frame }) => frame)
+      .map(
+        ({ decision: _verification, terminal: _terminal, staleAnswers: _stale, ...frame }) => frame,
+      )
   }
 }

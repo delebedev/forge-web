@@ -172,7 +172,7 @@ test.each([GREMessageType.ActionsAvailableReq, GREMessageType.GameStateMessage])
       )
     await publish({
       type: GREMessageType.GameStateMessage,
-      msgId: 9,
+      msgId: 2,
       gameStateId: 6,
       gameStateMessage: { gameStateId: 6 },
     })
@@ -180,7 +180,7 @@ test.each([GREMessageType.ActionsAvailableReq, GREMessageType.GameStateMessage])
     expect(switchClock.mock.calls.length).toBe(0)
     await publish({
       type,
-      msgId: 10,
+      msgId: 3,
       gameStateId: 6,
       ...(type === GREMessageType.ActionsAvailableReq
         ? { actionsAvailableReq: { actions: [{ actionType: 5 }] } }

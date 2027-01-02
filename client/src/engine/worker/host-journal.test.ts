@@ -216,3 +216,44 @@ test('a refused answer can be renumbered but must have the same reason and conte
   expect(compare(FailureReason.ActionInvalid)).rejects.toThrow('differs')
   expect(compare(FailureReason.ReqRespMismatch, 6)).rejects.toThrow('differs')
 })
+
+test.each([true, false])(
+  'a host can restore after a stale answer is refused (saw the newer decision: %s)',
+  async (sawDecision) => {
+    const replay = new HostReplay()
+    const answer = {
+      respId: 8,
+      gameStateId: 5,
+      performActionResp: { actions: [{ actionType: 5 as const }] },
+    }
+    const bytes = await buildGreWrapper(answer)
+    const publish = async (message: Parameters<typeof encodeMessage>[1]) =>
+      replay.frame(
+        (await hostFrame(
+          1,
+          await encodeMessage('MatchServiceToClientMessage', {
+            greToClientEvent: { greToClientMessages: [message] },
+          }),
+          true,
+        ))!,
+      )
+    if (sawDecision) {
+      await publish({
+        type: GREMessageType.ActionsAvailableReq,
+        msgId: 12,
+        actionsAvailableReq: { actions: [{ actionType: 5 }] },
+      })
+    }
+    await replay.replay([{ seat: 1, bytes }], async () => {
+      if (!sawDecision) {
+        await publish({
+          type: GREMessageType.IllegalRequest,
+          msgId: 13,
+          illegalRequestMessage: { reason: FailureReason.ReqRespMismatch, invalidMessage: answer },
+        })
+      }
+      return undefined
+    })
+    await replay.settle(AbortSignal.timeout(100))
+  },
+)
