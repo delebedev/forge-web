@@ -9,7 +9,8 @@ import {
 import { HostJournal } from './host-journal'
 import { HostRestoreProgress } from './host-restore-progress'
 import type { Entry } from './host-journal-replay'
-import { buildGreWrapper, encodeMessage } from '@engine/wire/gre-proto'
+import { buildGreWrapper, decodeMessage, encodeMessage } from '@engine/wire/gre-proto'
+import { ClientMessageType, GameStage, GREMessageType } from '@engine/generated/gre'
 import { localStore } from '@shared/browser-storage'
 
 type Commit = (success: boolean) => void
@@ -28,6 +29,8 @@ const match = () => ({ source: { interrupted: new AbortController().signal } })
 const unexpected = async (): Promise<never> => {
   throw new Error('Unexpected replay')
 }
+const inputBytes = (requestId: number) =>
+  encodeMessage('ClientToMatchServiceMessage', { requestId })
 
 /** A single table. Writes only become readable once the moves transaction commits. */
 class Storage {
@@ -136,6 +139,58 @@ afterEach(() => {
   Object.assign(globals, previous)
 })
 
+test.each([GREMessageType.ActionsAvailableReq, GREMessageType.GameStateMessage])(
+  'a host does not open after a send reply while the engine still owes its next decision or result (%s)',
+  async (type) => {
+    const answer = await buildGreWrapper({
+      type: ClientMessageType.PerformActionResp,
+      gameStateId: 5,
+      respId: 8,
+      performActionResp: { actions: [{ actionType: 5 }] },
+    })
+    await journal.send({ seat: 1, bytes: answer }, async () => undefined)
+    journal.close()
+    journal = await HostJournal.open('room', setup, true)
+    const switchClock = mock(async () => false)
+    const reply = Promise.withResolvers<void>()
+    const returned = journal.openMatch(
+      engineBuild,
+      async () => match(),
+      async () => {
+        reply.resolve()
+        return undefined
+      },
+      switchClock,
+    )
+    await reply.promise
+    const publish = async (message: Parameters<typeof encodeMessage>[1]) =>
+      journal.frame(
+        3,
+        await encodeMessage('MatchServiceToClientMessage', {
+          greToClientEvent: { greToClientMessages: [message] },
+        }),
+      )
+    await publish({
+      type: GREMessageType.GameStateMessage,
+      msgId: 2,
+      gameStateId: 6,
+      gameStateMessage: { gameStateId: 6 },
+    })
+    await new Promise<void>((resolve) => setImmediate(resolve))
+    expect(switchClock.mock.calls.length).toBe(0)
+    await publish({
+      type,
+      msgId: 3,
+      gameStateId: 6,
+      ...(type === GREMessageType.ActionsAvailableReq
+        ? { actionsAvailableReq: { actions: [{ actionType: 5 }] } }
+        : { gameStateMessage: { gameInfo: { stage: GameStage.GameOver } } }),
+    })
+    await returned
+    expect(switchClock).toHaveBeenCalledTimes(1)
+  },
+)
+
 for (const commit of [true, false]) {
   test(
     commit
@@ -178,7 +233,7 @@ for (const [outcome, starts, seats] of [
   ['absent', [false], [1, -3]],
 ] as const) {
   test(`a table restore with engine_copy=${outcome} only replays the required inputs`, async () => {
-    await journal.send({ seat: 1, bytes: Uint8Array.of(7) }, async () => undefined)
+    await journal.send({ seat: 1, bytes: await inputBytes(7) }, async () => undefined)
     journal.cut(13)
     await journal.send({ seat: 3 }, async () => undefined)
     journal.close()
@@ -250,7 +305,7 @@ for (const [outcome, starts, seats] of [
 }
 
 test('a copy can load but fail verification; the subsequent full replay can fail too', async () => {
-  await journal.send({ seat: 1, bytes: Uint8Array.of(7) }, async () => undefined)
+  await journal.send({ seat: 1, bytes: await inputBytes(7) }, async () => undefined)
   journal.close()
   db.checkpoint = {
     offset: 1,
@@ -381,7 +436,7 @@ test.each(['committed', 'closed with a prior copy', 'closed with no prior copy']
     const game = 'stats-attempt'
     db.holdCopy = staged.resolve
     try {
-      await journal.send({ seat: 1, bytes: Uint8Array.of(6) }, async () => undefined)
+      await journal.send({ seat: 1, bytes: await inputBytes(6) }, async () => undefined)
       const prior =
         outcome === 'closed with a prior copy'
           ? {
@@ -391,7 +446,7 @@ test.each(['committed', 'closed with a prior copy', 'closed with no prior copy']
             }
           : undefined
       db.checkpoint = prior
-      await journal.send({ seat: 1, bytes: Uint8Array.of(7) }, async () => undefined)
+      await journal.send({ seat: 1, bytes: await inputBytes(7) }, async () => undefined)
       journal.enableCopies(
         game,
         () => 2,
@@ -402,12 +457,12 @@ test.each(['committed', 'closed with a prior copy', 'closed with no prior copy']
       )
       journal.frame(1, Uint8Array.of(1))
       await started.promise
-      const sent = journal.send({ seat: 3, bytes: Uint8Array.of(8) }, async () => undefined)
+      const sent = journal.send({ seat: 3, bytes: await inputBytes(8) }, async () => undefined)
       clock.mockReturnValue(performance.now() + 3_001)
       take.resolve({ engineBuild, image: Uint8Array.of(1), tape: [], random: 12 })
       const finish = await staged.promise
       await sent
-      await journal.send({ seat: 1, bytes: Uint8Array.of(9) }, async () => undefined)
+      await journal.send({ seat: 1, bytes: await inputBytes(9) }, async () => undefined)
       expect(db.checkpoint).toBe(prior)
       if (outcome === 'committed') {
         finish(true)
@@ -426,8 +481,9 @@ test.each(['committed', 'closed with a prior copy', 'closed with no prior copy']
             return match()
           },
           async ({ bytes }) => {
-            moves.push(bytes![0]!)
-            if (bytes![0] === 7) {
+            const { requestId } = await decodeMessage('ClientToMatchServiceMessage', bytes!)
+            moves.push(requestId!)
+            if (requestId === 7) {
               journal.frame(1, Uint8Array.of(1))
             }
             return undefined

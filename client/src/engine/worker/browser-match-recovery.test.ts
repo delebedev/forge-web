@@ -3,6 +3,7 @@ import {
   AnnotationType,
   AttackState,
   GameObjectType,
+  GameStage,
   GREMessageType,
   Visibility,
   ZoneType,
@@ -128,7 +129,7 @@ async function fixture(
   // Where the engine's random stream stood as each answer arrived: recorded, and in the replay the
   // same or moved on.
   stream?: 'same' | 'moved',
-  tail?: 'accepted' | 'rejected' | 'missing-next' | 'wrong-random',
+  tail?: 'accepted' | 'rejected' | 'missing-next' | 'wrong-random' | 'delayed',
 ) {
   const recordedRandom = (position: number) => (stream ? position : undefined)
   // The pending decision: another actions request, or a prompt of another kind such as a land's
@@ -220,7 +221,14 @@ async function fixture(
         const after =
           tail === 'rejected'
             ? [{ type: 12, msgId: 12 }]
-            : [board(answered + 1), ...(tail === 'missing-next' ? [] : [request(answered + 1, 12)])]
+            : tail === 'missing-next'
+              ? [
+                  {
+                    ...board(answered + 1),
+                    gameStateMessage: { gameInfo: { stage: GameStage.GameOver } },
+                  },
+                ]
+              : [board(answered + 1), ...(tail === 'delayed' ? [] : [request(answered + 1, 12)])]
         source.receiveFrame((await frame(after)).payload)
         return tail === 'wrong-random' ? 41 : 40
       }
@@ -262,6 +270,37 @@ async function fixture(
     final,
   }
 }
+
+it('does not reconnect until the replayed answer produces its next decision', async () => {
+  const f = await fixture(false, false, 'full', false, 'actions', 'same', 'delayed')
+  const plan = { ...(await journalPlan(f.journal)), tail: [f.final] }
+  const result = replayBrowserMatch(
+    f.engine,
+    f.match,
+    config,
+    plan,
+    AbortSignal.timeout(1000),
+  ).catch((error: unknown) => error)
+  await new Promise<void>((resolve) => setImmediate(resolve))
+  expect(f.sent).toHaveLength(4)
+  f.match.source.receiveFrame((await frame([request(10, 12)])).payload)
+  expect(await result).toMatchObject({ history: expect.arrayContaining([{ ...request(10, 12) }]) })
+  expect(f.sent).toHaveLength(6)
+})
+
+it('leaves an unsettled replay to the existing abort deadline', async () => {
+  const f = await fixture(false, false, 'full', false, 'actions', 'same', 'delayed')
+  const plan = { ...(await journalPlan(f.journal)), tail: [f.final] }
+  const clock = new AbortController()
+  const result = replayBrowserMatch(f.engine, f.match, config, plan, clock.signal).catch(
+    (error: unknown) => error,
+  )
+  await new Promise<void>((resolve) => setImmediate(resolve))
+  const timeout = new DOMException('Replay deadline', 'TimeoutError')
+  clock.abort(timeout)
+  expect(await result).toBe(timeout)
+  expect(f.sent).toHaveLength(4)
+})
 
 it('reopens the next decision after a verified cross-build replay and accepts its answer', async () => {
   const f = await fixture(false, false, 'full', false, 'actions', 'same', 'accepted')
@@ -824,6 +863,7 @@ it('handshakes again where the saved match resynced, so later ids line up', asyn
     frame([
       { type: 7, msgId: state, connectResp: {} },
       { type: 1, gameStateId: state, gameStateMessage: { type: 1, gameStateId: state } },
+      request(state, state + 4),
     ])
   const engine = {
     releaseId: 'same-engine',
@@ -846,7 +886,7 @@ it('handshakes again where the saved match resynced, so later ids line up', asyn
   // The start's handshake, the answer, the saved resync, and the replay's own resync.
   expect(sent).toHaveLength(7)
   // The saved resync's board is history: the replay resynced where the saved match did.
-  expect(recovered.history.map((message) => message.gameStateId)).toEqual([undefined, 5])
+  expect(recovered.history.map((message) => message.gameStateId)).toEqual([undefined, 5, 5])
   expect(recovered.batches.flatMap((batch) => batch.messages).at(-1)?.gameStateId).toBe(6)
 })
 
@@ -1122,7 +1162,13 @@ async function savedAndReplayed(options: {
       { type: 1, gameStateId, gameStateMessage: { type: 1, gameStateId } },
       request(gameStateId, msgId + 1),
     ])
-  const resync = await board(4, 9)
+  const afterAnswer = (gameStateId: number, msgId: number) =>
+    frame([
+      { type: 1, gameStateId, gameStateMessage: { type: 2, gameStateId } },
+      request(gameStateId, msgId),
+    ])
+  const advanced = await afterAnswer(4, 8)
+  const resync = await board(5, 9)
   /** Replays `saved` on an engine that sends `script[n]` when the nth message reaches it. */
   const replay = (saved: ReplayPlan, script: Record<number, { payload: Uint8Array }[]>) => {
     const source = new BrowserMatchSource({ send() {} }, 'new-match')
@@ -1146,14 +1192,11 @@ async function savedAndReplayed(options: {
       AbortSignal.timeout(1000),
     )
   }
-  const recovered = await replay(plan, { 2: first, 5: [resync] })
+  const recovered = await replay(plan, { 2: first, 3: [advanced], 5: [resync] })
   if (!options.playedOn) {
     return recovered
   }
-  const next = await frame([
-    { type: 1, gameStateId: 5, gameStateMessage: { type: 2, gameStateId: 5, prevGameStateId: 4 } },
-    request(5, 12),
-  ])
+  const next = await afterAnswer(6, 12)
   const original = (await storage.load())!
   const rebuilt = await commitRebuiltSave(
     storage,
@@ -1165,14 +1208,20 @@ async function savedAndReplayed(options: {
   saver.sourceAttached({ ...config, attemptId: 'resumed' }, undefined, rebuilt)
   live.receiveFrame(next.payload)
   await live.flush()
-  const second = await answerTo(12, 5)
+  const second = await answerTo(12, 6)
   saver.framesSent(second)
   saver.inputArrived(second, 40)
   await saver.settled()
   const secondPlan = await savedPlan((await storage.load())!)
   // The engine check alone has to accept it.
   secondPlan.target!.fingerprint = 'another page'
-  return replay(secondPlan, { 2: first, 5: [resync, next], 8: [await board(6, 14)] })
+  return replay(secondPlan, {
+    2: first,
+    3: [advanced],
+    5: [resync, next],
+    6: [await afterAnswer(7, 13)],
+    8: [await board(8, 14)],
+  })
 }
 const gsm = (messages: ProtoObject[]) =>
   messages[0]!['gameStateMessage'] as Record<string, ProtoObject[]>
@@ -1227,7 +1276,7 @@ it('resumes on its engine a save whose page drew the same game differently', asy
 })
 
 it('resumes again after a resumed game was played on', async () => {
-  expect((await savedAndReplayed({ playedOn: true })).checkpoint).toMatchObject({ stateId: 5 })
+  expect((await savedAndReplayed({ playedOn: true })).checkpoint).toMatchObject({ stateId: 6 })
 })
 
 it.each(['before', 'after'] as const)(

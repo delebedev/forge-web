@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { greInput } from './browser-match-recovery'
 import { HostReplay, hostFrame } from './host-journal-replay'
-import { buildGreWrapper, encodeMessage } from '@engine/wire/gre-proto'
+import { buildGreWrapper, decodeMessage, encodeMessage } from '@engine/wire/gre-proto'
 import { ClientMessageType, FailureReason, GREMessageType } from '@engine/generated/gre'
 
 test('replays seat inputs and detach in order, preserving an unflushed answer', async () => {
@@ -9,22 +9,24 @@ test('replays seat inputs and detach in order, preserving an unflushed answer', 
   const sends: number[] = []
   await replay.replay(
     [
-      { seat: 2, bytes: Uint8Array.of(1) },
+      { seat: 2, bytes: await encodeMessage('ClientToMatchServiceMessage', { requestId: 1 }) },
       { seat: 1, digest: 'host' },
       { random: 9 },
       { seat: 2 },
       { seat: 2, digest: 'private' },
-      { seat: 2, bytes: Uint8Array.of(3) },
+      { seat: 2, bytes: await encodeMessage('ClientToMatchServiceMessage', { requestId: 3 }) },
     ],
     async (op) => {
-      sends.push(op.bytes?.[0] ?? -op.seat)
-      if (op.bytes?.[0] === 1) {
+      const id =
+        op.bytes && (await decodeMessage('ClientToMatchServiceMessage', op.bytes)).requestId
+      sends.push(id ?? -op.seat)
+      if (id === 1) {
         // Delivery to each seat is ordered. One seat can get ahead of another during recovery.
         replay.frame({ seat: 2, digest: 'private' })
         replay.frame({ seat: 1, digest: 'host' })
         return 9
       }
-      if (op.bytes?.[0] === 3) {
+      if (id === 3) {
         replay.frame({ seat: 1, digest: 'next' })
       }
       return undefined
@@ -214,3 +216,56 @@ test('a refused answer can be renumbered but must have the same reason and conte
   expect(compare(FailureReason.ActionInvalid)).rejects.toThrow('differs')
   expect(compare(FailureReason.ReqRespMismatch, 6)).rejects.toThrow('differs')
 })
+
+test.each(['newer decision', 'refusal', 'refused duplicate'] as const)(
+  'a host can restore with a stale answer: %s',
+  async (scenario) => {
+    const replay = new HostReplay()
+    const answer = {
+      respId: 8,
+      gameStateId: 5,
+      performActionResp: { actions: [{ actionType: 5 as const }] },
+    }
+    const bytes = await buildGreWrapper(answer)
+    const publish = async (message: Parameters<typeof encodeMessage>[1]) =>
+      replay.frame(
+        (await hostFrame(
+          1,
+          await encodeMessage('MatchServiceToClientMessage', {
+            greToClientEvent: { greToClientMessages: [message] },
+          }),
+          true,
+        ))!,
+      )
+    const next = () =>
+      publish({
+        type: GREMessageType.ActionsAvailableReq,
+        msgId: 12,
+        actionsAvailableReq: { actions: [{ actionType: 5 }] },
+      })
+    if (scenario === 'newer decision') {
+      await next()
+    }
+    const input = { seat: 1, bytes }
+    const duplicate = scenario === 'refused duplicate'
+    let sends = 0
+    await replay.replay(duplicate ? [input, input] : [input], async () => {
+      if (++sends === (duplicate ? 2 : 1) && scenario !== 'newer decision') {
+        await publish({
+          type: GREMessageType.IllegalRequest,
+          msgId: duplicate ? 9 : 13,
+          illegalRequestMessage: { reason: FailureReason.ReqRespMismatch, invalidMessage: answer },
+        })
+      }
+      return undefined
+    })
+    let settled = false
+    const result = replay.settle(AbortSignal.timeout(100)).then(() => (settled = true))
+    if (duplicate) {
+      await new Promise<void>((resolve) => setImmediate(resolve))
+      expect(settled).toBe(false)
+      await next()
+    }
+    await result
+  },
+)
