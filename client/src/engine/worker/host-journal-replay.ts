@@ -92,7 +92,7 @@ export class HostReplay {
   }
   private readonly lastDecision = new Map<number, number>()
   private terminal = false
-  private pendingAnswer?: { seat: number; id: number }
+  private pendingAnswers: { seat: number; id: number }[] = []
 
   frame(frame: Frame) {
     const frames = this.received.get(frame.seat) ?? []
@@ -103,20 +103,24 @@ export class HostReplay {
       this.lastDecision.set(frame.seat, frame.decision)
     }
     this.terminal ||= !!frame.terminal
-    const answer = this.pendingAnswer
-    if (answer) {
+    if (this.terminal) {
+      this.pendingAnswers.length = 0
+    } else {
       // Message IDs are per seat. On another seat a newly emitted decision
       // can have a smaller ID than the prompt we just answered.
-      const next =
-        frame.decision &&
-        frame.decision >
-          (frame.seat === answer.seat ? Math.max(previousDecision, answer.id) : previousDecision)
-      if (
-        this.terminal ||
-        next ||
-        (frame.seat === answer.seat && frame.staleAnswers?.includes(answer.id))
-      ) {
-        this.pendingAnswer = undefined
+      const decision = frame.decision ?? 0
+      if (decision > previousDecision) {
+        this.pendingAnswers = this.pendingAnswers.filter(
+          (answer) => answer.seat === frame.seat && answer.id >= decision,
+        )
+      }
+      for (const id of frame.staleAnswers ?? []) {
+        const index = this.pendingAnswers.findIndex(
+          (answer) => answer.seat === frame.seat && answer.id === id,
+        )
+        if (index !== -1) {
+          this.pendingAnswers.splice(index, 1)
+        }
       }
     }
     if (this.waiting?.accepts(frame)) {
@@ -244,11 +248,13 @@ export class HostReplay {
         bytes = entry.bytes
         const input = await this.replayInput(entry)
         const answer = input.bytes && (await greInput(input.bytes))
-        if (answer && !answer.setSettingsReq && answer.respId) {
-          this.pendingAnswer =
-            this.terminal || (this.lastDecision.get(input.seat) ?? 0) > answer.respId
-              ? undefined
-              : { seat: input.seat, id: answer.respId }
+        if (
+          answer?.respId &&
+          !answer.setSettingsReq &&
+          !this.terminal &&
+          (this.lastDecision.get(input.seat) ?? 0) <= answer.respId
+        ) {
+          this.pendingAnswers.push({ seat: input.seat, id: answer.respId })
         }
         random = await send(input)
       }
@@ -257,8 +263,8 @@ export class HostReplay {
   }
 
   async settle(signal: AbortSignal) {
-    if (this.pendingAnswer) {
-      await this.wait(() => !this.pendingAnswer, signal)
+    if (this.pendingAnswers.length) {
+      await this.wait(() => !this.pendingAnswers.length, signal)
     }
   }
 

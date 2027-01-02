@@ -217,9 +217,9 @@ test('a refused answer can be renumbered but must have the same reason and conte
   expect(compare(FailureReason.ReqRespMismatch, 6)).rejects.toThrow('differs')
 })
 
-test.each([true, false])(
-  'a host can restore after a stale answer is refused (saw the newer decision: %s)',
-  async (sawDecision) => {
+test.each(['newer decision', 'refusal', 'refused duplicate'] as const)(
+  'a host can restore with a stale answer: %s',
+  async (scenario) => {
     const replay = new HostReplay()
     const answer = {
       respId: 8,
@@ -237,23 +237,35 @@ test.each([true, false])(
           true,
         ))!,
       )
-    if (sawDecision) {
-      await publish({
+    const next = () =>
+      publish({
         type: GREMessageType.ActionsAvailableReq,
         msgId: 12,
         actionsAvailableReq: { actions: [{ actionType: 5 }] },
       })
+    if (scenario === 'newer decision') {
+      await next()
     }
-    await replay.replay([{ seat: 1, bytes }], async () => {
-      if (!sawDecision) {
+    const input = { seat: 1, bytes }
+    const duplicate = scenario === 'refused duplicate'
+    let sends = 0
+    await replay.replay(duplicate ? [input, input] : [input], async () => {
+      if (++sends === (duplicate ? 2 : 1) && scenario !== 'newer decision') {
         await publish({
           type: GREMessageType.IllegalRequest,
-          msgId: 13,
+          msgId: duplicate ? 9 : 13,
           illegalRequestMessage: { reason: FailureReason.ReqRespMismatch, invalidMessage: answer },
         })
       }
       return undefined
     })
-    await replay.settle(AbortSignal.timeout(100))
+    let settled = false
+    const result = replay.settle(AbortSignal.timeout(100)).then(() => (settled = true))
+    if (duplicate) {
+      await new Promise<void>((resolve) => setImmediate(resolve))
+      expect(settled).toBe(false)
+      await next()
+    }
+    await result
   },
 )
