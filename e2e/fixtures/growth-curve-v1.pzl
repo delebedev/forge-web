@@ -1,0 +1,23 @@
+[metadata]
+Name:Growth Curve
+Goal:Win
+Turns:1
+Mission:Attack for 2 damage this turn
+Theme:Combat tricks
+Cover:Cloudfin Raptor
+Difficulty:Medium
+Order:7
+Description:Two life to take. Your Raptor flies, but it has no power yet.
+Solution:Memnite and then Runeclaw Bear each evolved the Raptor, and it flew over the Gorger for two.
+
+[state]
+ActivePlayer=Human
+ActivePhase=Main1
+HumanLife=20
+AILife=2
+humanlandsplayed=1
+humanbattlefield=Cloudfin Raptor;Forest;Forest
+humanhand=Memnite;Runeclaw Bear
+humanlibrary=Island
+aibattlefield=Vastwood Gorger
+ailibrary=Forest
