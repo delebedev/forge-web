@@ -7,6 +7,11 @@ The React board submits the exact actions the engine offers. Never infer
 legality from card text, mana or board state. Keep [structured facts with their producer](docs/adr/020-card-facts.md#decision).
 Format them at display time and never parse them back out of display text.
 
+For a wrong, unclear or missing gameplay question or offer, compare the
+[protocol contract](https://github.com/delebedev/leyline/blob/main/docs/protocol/README.md),
+the request Leyline sends, and what the page shows before editing the UI.
+If the request is wrong, fix it in Leyline, not in a heading or button.
+
 The Bun server in `server/` handles accounts, decks and replays. It builds
 without Leyline and never runs a match.
 
