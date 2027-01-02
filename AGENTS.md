@@ -11,6 +11,8 @@ For a wrong, unclear or missing gameplay question or offer, compare the
 [protocol contract](https://github.com/delebedev/leyline/blob/main/docs/protocol/README.md),
 the request Leyline sends, and what the page shows before editing the UI.
 If the request is wrong, fix it in Leyline, not in a heading or button.
+If the contract doesn't cover the exact card, use its request for the same kind of decision
+and mark the comparison unproven in the PR; that gap alone doesn't justify keeping or inventing a request.
 
 The Bun server in `server/` handles accounts, decks and replays. It builds
 without Leyline and never runs a match.
