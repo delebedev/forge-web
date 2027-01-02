@@ -291,6 +291,10 @@ export class TranscriptFrameSource implements GreFrameSource {
     this.publishPosition()
   }
 
+  get intervalMs(): number {
+    return this.stepMs
+  }
+
   setStepMs(ms: number): void {
     const running = this.timer != null
     if (running) {
@@ -299,6 +303,8 @@ export class TranscriptFrameSource implements GreFrameSource {
     this.stepMs = ms
     if (running) {
       this.play()
+    } else {
+      this.publishPosition()
     }
   }
 

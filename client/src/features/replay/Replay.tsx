@@ -18,13 +18,9 @@ import { createExternalStore } from '@shared/react/create-external-store'
 import { cx } from '@shared/react/cx'
 import { artCropUrl } from '@shared/cards/scryfall'
 import { Board, EmptyPlaymat } from '@features/match/tabletop/Board'
-import {
-  buildReplayTimeline,
-  linkedFrame,
-  nextStackRun,
-  type ReplayTimeline,
-} from './replay-timeline'
+import { buildReplayTimeline, linkedFrame, type ReplayTimeline } from './replay-timeline'
 import type { CuratedReplay } from './curated-replays'
+import { ReplayControls, STEP_MS } from './ReplayControls'
 import styles from './Replay.module.css'
 
 const EMPTY_POSITION: TranscriptPosition = {
@@ -41,9 +37,6 @@ const END_DWELL_MS = 3_000
 
 /** The longest a recorded game waits for the art of its first board. */
 const ART_WAIT_MS = 2_000
-
-/** Slow enough to read a board between frames; the transport can outrun it. */
-const STEP_MS = 200
 
 export function Replay({
   curated,
@@ -64,7 +57,6 @@ export function Replay({
 
   const sourceRef = useRef<TranscriptFrameSource | null>(null)
   const loadGeneration = useRef(0)
-  const [linkStatus, setLinkStatus] = useState('')
   const [position, setPosition] = useState<TranscriptPosition>(EMPTY_POSITION)
   const [timeline, setTimeline] = useState<ReplayTimeline>(EMPTY_TIMELINE)
 
@@ -206,24 +198,12 @@ export function Replay({
     () => bundleInfo?.events?.filter((event) => event.direction === 'inbound') ?? [],
     [bundleInfo],
   )
-  const turn = timeline.turns.filter((t) => t.frame <= position.index).at(-1)
-  const href = new URL(location.href)
-  href.hash = 'f=' + position.index
-  async function copyLink() {
-    try {
-      await navigator.clipboard.writeText(href.href)
-      setLinkStatus('Copied')
-    } catch {
-      setLinkStatus('Copy failed')
-    }
-  }
-  useEffect(() => {
-    setLinkStatus('')
-  }, [position.index])
-
   function start(): void {
     setStarted(true)
     setSelectedChoice(null)
+    if (source && atEnd) {
+      seek(openingFrame(source))
+    }
     source?.play()
   }
 
@@ -231,10 +211,12 @@ export function Replay({
     setStarted(true)
     setSelectedChoice(null)
     setError('')
-    source?.seek(frame)
+    if (source && frame === source.position.index + 1) {
+      source.stepForward()
+    } else {
+      source?.seek(frame)
+    }
   }
-  const stackHere = timeline.occupied[position.index - 1] === true
-
   return (
     <div
       className={cx('public-theme rr-block', styles.stage, preview && styles.continuous)}
@@ -320,117 +302,15 @@ export function Replay({
         </div>
       )}
 
-      {!preview && loaded && (
-        <section
-          className={cx(styles.transport, position.playing && styles.dim)}
-          aria-label="Replay transport"
+      {!preview && loaded && source && (
+        <ReplayControls
+          source={source}
+          timeline={timeline}
+          label={positionOf(board).label}
+          linked={linked}
+          seek={seek}
+          start={start}
         >
-          <button
-            onClick={() => seek(position.index - 1)}
-            disabled={position.index <= 1}
-            aria-label="Step back"
-          >
-            ◀
-          </button>
-          <button
-            className={styles.primary}
-            onClick={() => {
-              if (atEnd && source) {
-                seek(openingFrame(source))
-              }
-              if (!atEnd && position.playing) {
-                source?.pause()
-              } else {
-                start()
-              }
-            }}
-          >
-            {atEnd ? 'Replay' : position.playing ? 'Pause' : started ? 'Play' : 'Start'}
-          </button>
-          <button
-            onClick={() => seek(position.index + 1)}
-            disabled={atEnd}
-            aria-label="Step forward"
-          >
-            ▶
-          </button>
-
-          {timeline.turns.length > 0 && (
-            <select
-              aria-label="Turn"
-              value={turn?.frame ?? ''}
-              onChange={(e) => seek(Number(e.target.value))}
-            >
-              {!turn && (
-                <option disabled value="">
-                  Opening
-                </option>
-              )}
-              {timeline.turns.map((t) => (
-                <option key={t.frame} value={t.frame}>
-                  Turn {t.turn}
-                </option>
-              ))}
-            </select>
-          )}
-          <div className={styles.track}>
-            <input
-              className={styles.scrub}
-              type="range"
-              min={1}
-              max={Math.max(position.total, 1)}
-              value={position.index}
-              onChange={(event) => seek(Number(event.currentTarget.value))}
-              aria-label="Scrub"
-            />
-            {/* Where the stack is occupied. Without these the moments worth
-              watching are a fraction of the frames and impossible to find. */}
-            <div className={styles.marks} aria-hidden="true">
-              {timeline.runs.map((run) => (
-                <span
-                  key={run.start}
-                  className={styles.mark}
-                  style={{
-                    left: `${(run.start / Math.max(position.total, 1)) * 100}%`,
-                    width: `${Math.max(((run.end - run.start + 1) / Math.max(position.total, 1)) * 100, 0.5)}%`,
-                  }}
-                />
-              ))}
-            </div>
-          </div>
-
-          <button
-            className={cx(styles.jump, stackHere && styles.jumpActive)}
-            onClick={() => seek(nextStackRun(timeline, position.index)!)}
-            disabled={timeline.runs.length === 0}
-            title="Jump to the next spell on the stack"
-          >
-            Stack ▸
-          </button>
-
-          <select
-            key={bundleInfo?.label}
-            aria-label="Playback speed"
-            defaultValue="1"
-            onChange={(e) => source?.setStepMs(STEP_MS / Number(e.target.value))}
-          >
-            {[0.5, 1, 2, 4].map((speed) => (
-              <option key={speed} value={speed}>
-                {speed}×
-              </option>
-            ))}
-          </select>
-          <output className={styles.readout}>{positionOf(board).label}</output>
-          {linked && (
-            <button onClick={() => void copyLink()} title="Copy link to this moment">
-              {linkStatus || 'Copy link'}
-            </button>
-          )}
-          {linked && window.self !== window.top && (
-            <a href={href.href} target="_blank" rel="noreferrer">
-              Expand
-            </a>
-          )}
           {moment && inbound.length > 0 && (
             <button
               onClick={() => {
@@ -452,7 +332,7 @@ export function Replay({
               />
             </label>
           )}
-        </section>
+        </ReplayControls>
       )}
 
       {started && error && (
