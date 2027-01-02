@@ -308,14 +308,6 @@ export class TranscriptFrameSource implements GreFrameSource {
     }
   }
 
-  toggle(): void {
-    if (this.timer != null) {
-      this.pause()
-    } else {
-      this.play()
-    }
-  }
-
   stepForward(): void {
     this.advance(this.position.index + 1)
   }
@@ -323,10 +315,6 @@ export class TranscriptFrameSource implements GreFrameSource {
   /** Deliver the unread part of the current arrival in one publish. */
   stepBatchForward(): void {
     this.advance(this.batchEnd(this.position.index, this.frames.length))
-  }
-
-  stepBack(): void {
-    this.seek(this.position.index - 1)
   }
 
   /** Re-fold from empty up to `index` frames applied. */

@@ -93,7 +93,10 @@ export function Replay({
           return
         }
         // A saved position should land immediately, even after a long combat.
-        store.setDwellPolicy(startAtEnd ? NO_DWELL : humanDwellPolicy())
+        const dwell = startAtEnd ? NO_DWELL : humanDwellPolicy()
+        store.setDwellPolicy({
+          dwellFor: (step) => (dwell.dwellFor(step) * source.intervalMs) / STEP_MS,
+        })
         attachTranscript(store, source)
         sourceRef.current = source
         setTimeline(nextTimeline)
@@ -101,16 +104,11 @@ export function Replay({
         setError('')
         setStarted(!!curated || !!recording)
         if (curated || recording) {
-          const fallback = startAtEnd
-            ? source.frames.length
-            : Math.max(nextTimeline.openingHand ?? 1, openingFrame(source))
-          const at = preview
-            ? fallback
-            : linkedFrame(location.hash, nextTimeline, source.frames.length, fallback)
-          if (at === null) {
-            setError('This moment is unavailable in this game.')
+          if (preview) {
+            source.seek(openingFrame(source))
+          } else {
+            openMoment(source, nextTimeline, startAtEnd, setError)
           }
-          source.seek(at ?? fallback)
         }
         setSelectedChoice(null)
       } catch (cause) {
@@ -201,7 +199,21 @@ export function Replay({
     () => bundleInfo?.events?.filter((event) => event.direction === 'inbound') ?? [],
     [bundleInfo],
   )
+  useEffect(() => {
+    if (!recording || !source) {
+      return
+    }
+    const navigate = () => {
+      setSelectedChoice(null)
+      setStarted(true)
+      openMoment(source, timeline, startAtEnd, setError)
+    }
+    window.addEventListener('hashchange', navigate)
+    return () => window.removeEventListener('hashchange', navigate)
+  }, [recording, source, timeline, startAtEnd])
+
   function start(): void {
+    setError('')
     setStarted(true)
     setSelectedChoice(null)
     if (source && atEnd) {
@@ -426,6 +438,20 @@ function openingArt(bundle: TranscriptBundle, source: TranscriptFrameSource): Pr
     Promise.allSettled(loads),
     new Promise((resolve) => setTimeout(resolve, ART_WAIT_MS)),
   ])
+}
+
+function openMoment(
+  source: TranscriptFrameSource,
+  timeline: ReplayTimeline,
+  startAtEnd: boolean,
+  setError: (message: string) => void,
+) {
+  const fallback = startAtEnd
+    ? source.frames.length
+    : Math.max(timeline.openingHand ?? 1, openingFrame(source))
+  const at = linkedFrame(location.hash, timeline, source.frames.length, fallback)
+  setError(at === null ? 'This moment is unavailable in this game.' : '')
+  source.seek(at ?? fallback)
 }
 
 /** The first frame with cards on it. */

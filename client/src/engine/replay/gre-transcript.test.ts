@@ -194,7 +194,7 @@ test('batch seek preserves complete arrivals and lands on the exact frame inside
     expect(source.position.index).toBe(4)
     expect(store.gameStateId).toBe(4)
 
-    source.stepBack()
+    source.seek(source.position.index - 1)
     expect(source.position.index).toBe(3)
     expect(store.gameStateId).toBe(3)
     states.length = 0
