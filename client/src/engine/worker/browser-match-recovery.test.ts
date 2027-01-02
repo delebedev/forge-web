@@ -125,7 +125,7 @@ async function fixture(
   resync:
     'full' | 'diff' | 'no-connect' | 'split' | 'skipped-id' | 'wrong-id' | 'wrong-offers' = 'full',
   trailing = false,
-  pending: 'actions' | 'optional' | 'number' = 'actions',
+  pending: 'actions' | 'optional' | 'explore' | 'number' = 'actions',
   // Where the engine's random stream stood as each answer arrived: recorded, and in the replay the
   // same or moved on.
   stream?: 'same' | 'moved',
@@ -137,16 +137,31 @@ async function fixture(
   const decision = (state: number, msg: number): ProtoObject =>
     pending === 'actions'
       ? request(state, msg)
-      : {
-          type: pending === 'number' ? GREMessageType.NumericInputReq : 45,
-          gameStateId: state,
-          msgId: msg,
-          prompt: {
-            promptId: 2233,
-            parameters: [{ parameterName: 'CardId', type: 2, numberValue: 302 }],
-          },
-          ...(pending === 'optional' ? { optionalActionMessage: { sourceId: 7005 } } : {}),
-        }
+      : pending === 'explore'
+        ? {
+            type: GREMessageType.OptionalActionMessage,
+            gameStateId: state,
+            msgId: msg,
+            prompt: {
+              promptId: 115,
+              parameters: [302, 407].map((numberValue) => ({
+                parameterName: 'CardId',
+                type: 2,
+                numberValue,
+              })),
+            },
+            optionalActionMessage: { sourceId: 7005, recipientIds: [407] },
+          }
+        : {
+            type: pending === 'number' ? GREMessageType.NumericInputReq : 45,
+            gameStateId: state,
+            msgId: msg,
+            prompt: {
+              promptId: 2233,
+              parameters: [{ parameterName: 'CardId', type: 2, numberValue: 302 }],
+            },
+            ...(pending === 'optional' ? { optionalActionMessage: { sourceId: 7005 } } : {}),
+          }
   const board = (state: number, life = 20): ProtoObject => ({
     type: 1,
     gameStateId: state,
@@ -457,6 +472,22 @@ it('recovers a pending prompt that follows an answered actions request', async (
   )
   expect(recovered.request!['msgId']).toBe(14)
   expect(recovered.request!['optionalActionMessage']).toEqual({ sourceId: 7005 })
+})
+
+it('recovers the same Explore question and recipient after replaying a saved answer', async () => {
+  const f = await fixture(false, false, 'full', false, 'explore')
+  const recovered = await replayJournal(
+    f.engine,
+    f.match,
+    config,
+    f.journal,
+    AbortSignal.timeout(1000),
+  )
+  expect(recovered.request).toMatchObject({
+    msgId: 14,
+    prompt: { promptId: 115, parameters: [{ numberValue: 302 }, { numberValue: 407 }] },
+    optionalActionMessage: { sourceId: 7005, recipientIds: [407] },
+  })
 })
 
 it('rejects a different prompt instead of enabling stale decisions', async () => {

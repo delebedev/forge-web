@@ -84,6 +84,7 @@ export const PROMPT_IDS = {
   OPTIONAL_DRAW_N: 6356,
   OPTIONAL_EXILE_IT: 2217,
   OPTIONAL_EXILE_TOP_CARD: 13207,
+  OPTIONAL_EXPLORE_GRAVEYARD: 115,
   OPTIONAL_GAIN_1_LIFE: 1056,
   OPTIONAL_GAIN_2_LIFE: 1191,
   OPTIONAL_GAIN_3_LIFE: 1955,
@@ -212,6 +213,7 @@ const optional = [
   [PROMPT_IDS.OPTIONAL_TRANSFORM_IT, { kind: 'transformIt', argument: 'recipient' }],
   [PROMPT_IDS.OPTIONAL_PLUS_ONE_COUNTER_ON_IT, { kind: 'plusOneCounters', argument: 'amount', amount: 1 }],
   [PROMPT_IDS.OPTIONAL_PLUS_ONE_COUNTERS_ON_IT, { kind: 'plusOneCounters', argument: 'amount', amount: 'parameter' }],
+  [PROMPT_IDS.OPTIONAL_EXPLORE_GRAVEYARD, { kind: 'exploreGraveyard', argument: 'recipient' }],
 ] as const
 
 type OptionalPrompt = (typeof optional)[number][1]

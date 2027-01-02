@@ -211,6 +211,15 @@ export function optionalDecisionQuestion(
         'Put in graveyard',
         'Don’t move',
       )
+    case 'exploreGraveyard':
+      return {
+        ...question(
+          `Put ${visibleName(decision.recipientId) || 'that card'} into your graveyard?`,
+          'Put in graveyard',
+          'Keep on top',
+        ),
+        detail: '',
+      }
     case 'transformIt':
       return question(
         `Transform ${visibleName(decision.recipientId) || 'this card'}?`,
