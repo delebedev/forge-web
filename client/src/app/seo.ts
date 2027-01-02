@@ -112,11 +112,18 @@ export const PUBLIC_META: Record<string, PageMeta> = Object.fromEntries(
   ].map((meta) => [new URL(meta.canonical!).pathname, meta]),
 )
 
-export function pageMeta(routeName: string): PageMeta {
+type PuzzlePreview = { name: string; mission: string }
+
+// The edge only uses a complete fragment, even if the upstream stalls after its headers.
+export const PUZZLE_HEAD_COMPLETE = '<!--forge-puzzle-head-complete-->'
+
+export function pageMeta(routeName: string, puzzle?: PuzzlePreview): PageMeta {
   if (routeName === 'browser-challenge') {
     return {
-      title: `Puzzle | ${SITE_NAME}`,
-      description: 'A short Magic: The Gathering puzzle you play in your browser.',
+      title: `${puzzle?.name ?? 'Puzzle'} | ${SITE_NAME}`,
+      description: puzzle
+        ? `${puzzle.mission}. A short puzzle you play in your browser.`
+        : 'A short Magic: The Gathering puzzle you play in your browser.',
       robots: NOINDEX_ROBOTS,
     }
   }
@@ -149,9 +156,28 @@ export function metaTags(meta: PageMeta): Record<string, string> {
   }
 }
 
+export function escapeHtml(value: string): string {
+  return value.replace(
+    /[&<>"']/g,
+    (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!,
+  )
+}
+
+export function renderHead(meta: PageMeta): string {
+  const tags = Object.entries(metaTags(meta)).map(
+    ([name, content]) =>
+      `<meta ${name.startsWith('og:') ? 'property' : 'name'}="${name}" content="${escapeHtml(content)}" />`,
+  )
+  return [
+    `<title>${escapeHtml(meta.title)}</title>`,
+    ...tags,
+    ...(meta.canonical ? [`<link rel="canonical" href="${escapeHtml(meta.canonical)}" />`] : []),
+  ].join('\n    ')
+}
+
 /** Update the same tags emitted in the initial HTML, without duplicate canonicals. */
-export function updateHead(routeName: string): void {
-  const meta = pageMeta(routeName)
+export function updateHead(routeName: string, puzzle?: PuzzlePreview): void {
+  const meta = pageMeta(routeName, puzzle)
   document.title = meta.title
   for (const [name, content] of Object.entries(metaTags(meta))) {
     const attribute = name.startsWith('og:') ? 'property' : 'name'

@@ -1,4 +1,5 @@
 import { Database } from 'bun:sqlite'
+import { pageMeta, PUZZLE_HEAD_COMPLETE, renderHead } from '../client/src/app/seo.ts'
 import { isOperator } from './auth/routes.ts'
 import { authoredPuzzle, isAuthoredPuzzleId } from './contract/authored-puzzle.ts'
 import {
@@ -92,6 +93,12 @@ function readQueue(db: Database, date: string): PuzzleQueue {
 }
 
 export function puzzleRoutes(db: Database, operatorToken: string, now = () => Date.now()): Routes {
+  const findPublished = db.query<{ text: string; card: string }, [string, string]>(
+    'SELECT text, card FROM puzzle WHERE id = ? AND (seeded = 1 OR date <= ?)',
+  )
+  const published = (id: string, date: string) =>
+    isAuthoredPuzzleId(id) ? findPublished.get(id, date) : null
+
   const publicRead =
     (handler: (id: string, date: string, time: number) => Response): Handler =>
     (ctx) => {
@@ -147,15 +154,22 @@ export function puzzleRoutes(db: Database, operatorToken: string, now = () => Da
     },
     '/api/puzzles/:id': {
       GET: publicRead((id, date) => {
-        const puzzle =
-          isAuthoredPuzzleId(id) &&
-          db
-            .query<{ text: string }, [string, string]>(
-              'SELECT text FROM puzzle WHERE id = ? AND (seeded = 1 OR date <= ?)',
-            )
-            .get(id, date)
+        const puzzle = published(id, date)
         return puzzle ? text(200, puzzle.text) : empty(404)
       }),
+    },
+    '/api/puzzles/:id/preview': {
+      GET: (ctx) => {
+        ctx.headers.set('Cache-Control', 'no-store')
+        const puzzle = published(ctx.params['id'] ?? '', utcDate(now()))
+        if (!puzzle) {
+          return empty(404)
+        }
+        const head = renderHead(pageMeta('browser-challenge', JSON.parse(puzzle.card)))
+        return new Response(head + PUZZLE_HEAD_COMPLETE, {
+          headers: { 'Content-Type': 'text/html; charset=UTF-8' },
+        })
+      },
     },
     '/api/operator/puzzles/:id': {
       PUT: operator(async (ctx) => {

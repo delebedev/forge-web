@@ -282,7 +282,9 @@ Do not copy a build over the live folder. For a moment pages would name files th
 Going back is the same switch to the older build. Keep the newer build's hashed files then too, for pages opened in between.
 
 For puzzles, the generated edge routes redirect old `/challenges/<id>.pzl` requests to the same text at `/api/puzzles/<id>`.
-Old tabs can keep playing those puzzles. If this first API release is rolled back, the old pages serve their original 16 static
+Old tabs can keep playing those puzzles. The generated routes also use the selected `$forge_server`
+for a short metadata include on `/challenge/<id>`; a backend failure leaves the generic static page available.
+If this first API release is rolled back, the old pages serve their original 16 static
 positions and the old server leaves `puzzles.db` alone. New tabs from the rolled-back version recover by reloading the old page;
 later authored positions return when a server with the API goes live again. An open game still has its loaded position.
 

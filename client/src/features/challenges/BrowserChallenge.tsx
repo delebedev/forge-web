@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { SITE_NAME } from '@app/seo'
+import { updateHead } from '@app/seo'
 import { useRouter } from '@shared/router'
 import {
   useBoardSnapshot,
@@ -158,7 +158,7 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
 
   useEffect(() => {
     if (position?.puzzle.id === challengeId) {
-      document.title = `${position.puzzle.name} | ${SITE_NAME}`
+      updateHead('browser-challenge', position.puzzle)
     }
   }, [challengeId, position])
 

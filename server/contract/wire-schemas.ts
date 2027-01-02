@@ -237,6 +237,7 @@ export const responseSchemas = {
   'PUT /api/operator/loading-messages': {},
   'GET /api/puzzles': { '200': PuzzleCatalogSchema },
   'GET /api/puzzles/{id}': {},
+  'GET /api/puzzles/{id}/preview': {},
   'PUT /api/operator/puzzles/{id}': { '200': PuzzleDraftReceiptSchema },
   'GET /api/operator/puzzles/queue': { '200': PuzzleQueueSchema },
   'PUT /api/operator/puzzles/queue': { '200': PuzzleQueueSchema },

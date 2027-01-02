@@ -14,7 +14,7 @@ process.env['CHANGELOG_ENTRIES'] ??= fileURLToPath(
 const externalUrl = process.env['SEO_BASE_URL']
 const server = externalUrl
   ? null
-  : await preview({ preview: { host: '127.0.0.1', port: 0, strictPort: true } })
+  : await preview({ preview: { host: '127.0.0.1', port: 0, strictPort: true, proxy: {} } })
 const base = externalUrl ?? server!.resolvedUrls!.local[0]!
 const browser = await chromium.launch({ channel: 'chromium' })
 
@@ -147,9 +147,11 @@ try {
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
     await expect(page.locator('link[rel="canonical"]')).toHaveCount(0)
     if (status === 200 && path.startsWith('/challenge/')) {
+      const title =
+        externalUrl && path === '/challenge/bolt-at-three-v1' ? 'Bolt at Three' : 'Puzzle'
       await expect(page.locator('meta[property="og:title"]')).toHaveAttribute(
         'content',
-        'Puzzle | Forge Web',
+        `${title} | Forge Web`,
       )
     }
     if (status === 404) {

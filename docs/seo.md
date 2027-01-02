@@ -19,11 +19,15 @@ protects account data. The sitemap contains only public canonical pages;
 `lastmod` is omitted until accurate content modification dates are available.
 
 Puzzles navigation opens `/puzzles`, which links to the current UTC day's position.
-Singular `/challenge/<id>` links, including `/challenge/random`, serve the
-generic puzzle preview with `noindex` and stay out of the sitemap. That shell
-does not identify drafts or future positions. The API answers 404 for an
-unpublished or unknown ID, and the app offers Try again. Loaded positions
-show their names in the tab title. The plural `/challenges` launcher remains
+Singular `/challenge/<id>` links are `noindex` and stay out of the sitemap.
+The static shell includes the published puzzle's name and mission in its
+first HTML through a bounded server-side include from the puzzle API. The
+edge and Vite preview use the same generic puzzle head when the API is slow
+or unreachable or the ID is a draft, future, unknown, or `random`. Position
+hash links keep their existing generic head. Puzzle HTML uses `no-store`,
+including misses, so a scheduled puzzle can show its name as soon as it
+publishes at UTC midnight. The app still offers Try again if the position
+cannot load. The plural `/challenges` launcher remains
 development-only. Old `/challenges/<id>.pzl` requests redirect to the public
 fixture API.
 

@@ -48,7 +48,7 @@ directory.
 
 The suite leaves out the whole-artifact replay upload, which has no browser caller.
 
-Static browser-engine assets, downloaded replay bundles and bundled puzzle text
+Static browser-engine assets and downloaded replay bundles
 have separate owners. Deck browser views and placeholder cards remain frontend
 presentation values with their existing normalization and defaults.
 
@@ -118,6 +118,10 @@ Before the first publication, GET serves the bundled [starter messages](../serve
   published puzzle. Drafts, future puzzles and unknown IDs all answer an empty 404.
   Those misses and the daily catalog are `no-store`; successful fixture reads
   are cacheable for up to 60 seconds, never past the next UTC midnight.
+- `GET /api/puzzles/{id}/preview` returns an escaped `text/html` head fragment
+  for a published puzzle. It uses the same availability check as the fixture;
+  all other IDs get an empty 404. All replies use `no-store`. The edge includes
+  the fragment in the static challenge page or keeps the generic head.
 - `PUT /api/operator/puzzles/{id}` takes `{ text, revision? }` and returns the
   resulting `{ revision }`. It validates the ID and fixture metadata, and
   creates or replaces a private draft. Identical authored writes are no-ops,

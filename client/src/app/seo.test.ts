@@ -44,6 +44,7 @@ test('challenge links have the same noindex shell before the API decides what is
   expect(initialPageMeta('/challenge/unknown-puzzle')).toEqual(pageMeta('browser-challenge'))
   expect(nginxRoutes()).toContain('return 307 /api/puzzles/$1;')
   expect(nginxRoutes()).toContain('try_files /challenge.html =404;')
+  expect(nginxRoutes()).toContain('proxy_read_timeout 250ms;')
 })
 
 test('challenge and utility routes are noindex', () => {

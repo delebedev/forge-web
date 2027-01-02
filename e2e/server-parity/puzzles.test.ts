@@ -33,6 +33,10 @@ test('the editor queues two private fixtures with one operation and keeps their 
   const feed = await readJson(await api(publicPath), 'GET /api/puzzles', '200')
   expect(feed.puzzles).toHaveLength(16)
   expect(feed.puzzles.map(({ id }) => id)).toContain(feed.dailyId)
+  const preview = await api(`${publicPath}/bolt-at-three-v1/preview`)
+  expect(preview.status).toBe(200)
+  expect(preview.headers.get('Content-Type')).toStartWith('text/html')
+  expect(await preview.text()).toContain('property="og:title" content="Bolt at Three | Forge Web"')
   for (const { id, name } of feed.puzzles) {
     const response = await api(`${publicPath}/${id}`)
     expect(response.status).toBe(200)

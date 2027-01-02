@@ -11,10 +11,10 @@ import {
 } from './contract/wire-schemas.ts'
 
 const fixture = `[metadata]
-Name:Private practice
+Name:Private practice & <warmup>
 Goal:Win
 Turns:1
-Mission:Win this turn.
+Mission:Win with "one" attack
 Description:Practice the position.
 Difficulty:Easy
 Cover:Mountain
@@ -60,6 +60,13 @@ test('the same process hides a draft, publishes it at UTC midnight and keeps it 
     })
   const draftPath = `/api/operator/puzzles/${id}`
   const directPath = `/api/puzzles/${id}`
+  const previewPath = `${directPath}/preview`
+  const expectHiddenPreview = async (path: string) => {
+    const response = await api(path)
+    expect(response.status).toBe(404)
+    expect(response.headers.get('Cache-Control')).toBe('no-store')
+    expect(await response.text()).toBe('')
+  }
   const readCatalog = async () => {
     const response = await api('/api/puzzles')
     return PuzzleCatalogSchema.parse(await response.json())
@@ -71,6 +78,8 @@ test('the same process hides a draft, publishes it at UTC midnight and keeps it 
     expect(draft.status).toBe(200)
     const { revision } = PuzzleDraftReceiptSchema.parse(await draft.json())
     expect((await api(directPath)).status).toBe(404)
+    await expectHiddenPreview(previewPath)
+    await expectHiddenPreview('/api/puzzles/unknown-practice/preview')
 
     const scheduled = await put(queuePath, { revision, assignments: [{ id, date }] })
     expect(scheduled.status).toBe(200)
@@ -82,6 +91,7 @@ test('the same process hides a draft, publishes it at UTC midnight and keeps it 
     expect(hidden.status).toBe(404)
     expect(hidden.headers.get('Cache-Control')).toBe('no-store')
     expect(await hidden.text()).toBe('')
+    await expectHiddenPreview(previewPath)
 
     time = Date.parse(`${date}T00:00:00Z`)
     expect(await readCatalog()).toMatchObject({
@@ -90,8 +100,8 @@ test('the same process hides a draft, publishes it at UTC midnight and keeps it 
       puzzles: expect.arrayContaining([
         {
           id,
-          name: 'Private practice',
-          mission: 'Win this turn.',
+          name: 'Private practice & <warmup>',
+          mission: 'Win with "one" attack',
           cover: 'Mountain',
           theme: 'Practice',
           difficulty: 'Easy',
@@ -102,6 +112,20 @@ test('the same process hides a draft, publishes it at UTC midnight and keeps it 
     expect(published.status).toBe(200)
     expect(published.headers.get('Cache-Control')).toBe('public, max-age=60, must-revalidate')
     expect(await published.text()).toBe(fixture)
+    const preview = await api(previewPath)
+    expect(preview.status).toBe(200)
+    expect(preview.headers.get('Cache-Control')).toBe('no-store')
+    const head = await preview.text()
+    expect(head).toContain('<title>Private practice &amp; &lt;warmup&gt; | Forge Web</title>')
+    expect(head).toContain(
+      'property="og:title" content="Private practice &amp; &lt;warmup&gt; | Forge Web"',
+    )
+    expect(head).toContain(
+      'name="description" content="Win with &quot;one&quot; attack. A short puzzle you play in your browser."',
+    )
+    expect(head).toContain('name="robots" content="noindex, follow"')
+    expect(head).toEndWith('<!--forge-puzzle-head-complete-->')
+    expect(head).not.toContain(fixture)
     expect(
       (await put(draftPath, { text: fixture.replace('Private practice', 'Changed') })).status,
     ).toBe(409)
