@@ -24,6 +24,10 @@ file and line and the smallest fix. If you find none, say so.
   field to one writer, and each GRE mutation to publication through the
   external store. [Architecture constraints](docs/architecture-constraints.md) ·
   [Engine state](client/src/engine/AGENTS.md)
+  For a wrong, unclear or missing gameplay question or offer, look for three
+  PR lines: contract, we send, page shows. Flag labels or controls that leave
+  the request out of contract. For an invented request, the PR must say the
+  contract has no request for that kind of decision.
 - **Prompt lifetime.** Verify that controls revalidate the interaction and
   offered choices before acting, unsupported prompts remain visible, and late
   work leaves successor prompts intact. For shared lifetime changes, check
