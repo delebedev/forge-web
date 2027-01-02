@@ -39,8 +39,8 @@ export class ReplayAdmission {
       { key: `device:${deviceId}`, scope: 'device', intervalMs: 6_000, burst: 12 },
       // Ten ordinary streams behind a shared address, without a shared hourly cliff.
       { key: `ip:${remoteHost}`, scope: 'ip', intervalMs: 1_000, burst: 16 },
-      // Forty steady streams; the storage queue bounds actual load.
-      { key: 'global', scope: 'global', intervalMs: 250, burst: 16 },
+      // Two hundred steady streams; the storage queue bounds actual load.
+      { key: 'global', scope: 'global', intervalMs: 50, burst: 80 },
     ]
     let blocked: { budget: Budget; waitMs: number } | null = null
     for (const budget of budgets) {
