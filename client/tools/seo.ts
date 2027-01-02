@@ -41,14 +41,17 @@ export const STATIC_META: Record<string, PageMeta> = {
 }
 
 const puzzleRoute = /^\/challenge\/(?<puzzle_id>[a-z0-9-]+)\/?$/
-const oldPuzzleText = /^\/challenges\/([a-z0-9-]+)\.pzl$/
 const PUZZLE_PREVIEW_TIMEOUT_MS = 250
-const genericPuzzleHead = renderHead(pageMeta('browser-challenge'))
-const puzzleHeadInclude =
-  '<!--# if expr="$puzzle_id != random" -->' +
-  '<!--# include virtual="/_puzzle-preview/$puzzle_id" set="puzzle_head" -->' +
-  '<!--# endif -->' +
-  `<!--# if expr="$puzzle_head = /${PUZZLE_HEAD_COMPLETE}/" --><!--# echo var="puzzle_head" encoding="none" --><!--# else -->${genericPuzzleHead}<!--# endif -->`
+// Keep the marker's comment delimiters out of the SSI comment seen by Vite clients.
+const puzzleHeadCompletePattern = PUZZLE_HEAD_COMPLETE.replace(/[<>]/g, (char) => `[${char}]`)
+const puzzleHead = renderHead(
+  pageMeta('browser-challenge'),
+  (fallback) =>
+    '<!--# if expr="$puzzle_id != random" -->' +
+    '<!--# include virtual="/_puzzle-preview/$puzzle_id" set="puzzle_head" -->' +
+    '<!--# endif -->' +
+    `<!--# if expr="$puzzle_head = /${puzzleHeadCompletePattern}\\z/" --><!--# echo var="puzzle_head" encoding="none" --><!--# else -->${fallback}<!--# endif -->`,
+)
 
 /** Initial HTML must describe a valid route before the app has loaded. */
 export function initialPageMeta(pathname: string, development = false): PageMeta {
@@ -172,10 +175,8 @@ location ~ ^/_puzzle-preview/(?<preview_id>[a-z0-9-]+)$ {
     proxy_connect_timeout ${PUZZLE_PREVIEW_TIMEOUT_MS}ms;
     proxy_read_timeout ${PUZZLE_PREVIEW_TIMEOUT_MS}ms;
     proxy_pass_request_headers off;
-    proxy_pass http://$forge_server:8080/api/puzzles/$preview_id/preview;
+    proxy_pass http://$forge_server:8080/internal/puzzle-preview/$preview_id;
 }
-# Older pages still request the original static fixture address.
-location ~ ${oldPuzzleText.source} { return 307 /api/puzzles/$1; }
 # The release-notes job replaces this file after each release, outside the build.
 location = ${CHANGELOG_ENTRIES_PATH} { internal; alias /usr/share/nginx/content${CHANGELOG_ENTRIES_PATH}; }
 location = /private.html { internal; }
@@ -220,7 +221,7 @@ export function seo(): Plugin {
         ['challenge.html', pageMeta('browser-challenge')],
         ['404.html', pageMeta('not-found')],
       ] as const) {
-        const head = fileName === 'challenge.html' ? puzzleHeadInclude : undefined
+        const head = fileName === 'challenge.html' ? puzzleHead : undefined
         this.emitFile({ type: 'asset', fileName, source: renderHtml(template, meta, head) })
       }
       this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: sitemap() })
@@ -228,8 +229,6 @@ export function seo(): Plugin {
     },
     configurePreviewServer(server) {
       const dir = resolve(server.config.root, server.config.build.outDir)
-      const api = server.config.preview.proxy?.['/api']
-      const backend = typeof api === 'string' ? api : api?.target
       server.middlewares.use((req, res, next) => {
         if (req.method !== 'GET' && req.method !== 'HEAD') {
           return next()
@@ -247,11 +246,6 @@ export function seo(): Plugin {
           res.writeHead(308, { Location: '/changelog' + url.search }).end()
           return
         }
-        const oldPuzzle = oldPuzzleText.exec(path)?.[1]
-        if (oldPuzzle) {
-          res.writeHead(307, { Location: `/api/puzzles/${oldPuzzle}` }).end()
-          return
-        }
         const canonicalPath = path.endsWith('.html')
           ? path === '/index.html'
             ? '/'
@@ -261,7 +255,7 @@ export function seo(): Plugin {
           res.writeHead(308, { Location: canonicalPath + url.search }).end()
           return
         }
-        const puzzleId = puzzleRoute.exec(path)?.groups?.['puzzle_id']
+        const isPuzzle = puzzleRoute.test(path)
         const isPrivate =
           /^\/play\/(friends|table|position)\/?$/.test(path) ||
           /^\/(decks|match)\/[^/]+\/?$/.test(path)
@@ -269,7 +263,7 @@ export function seo(): Plugin {
           ? htmlFile(path)
           : isPrivate
             ? 'private.html'
-            : puzzleId
+            : isPuzzle
               ? 'challenge.html'
               : null
         // Existing assets pass through; unknown URLs never reach Vite's SPA fallback.
@@ -294,19 +288,11 @@ export function seo(): Plugin {
         }
         res.statusCode = file ? 200 : 404
         res.setHeader('Content-Type', 'text/html; charset=utf-8')
-        const html = readFileSync(resolve(dir, file ?? '404.html'), 'utf8')
-        if (puzzleId) {
+        if (isPuzzle) {
           res.setHeader('Cache-Control', 'no-store')
-          if (req.method === 'HEAD') {
-            res.end()
-          } else {
-            void fetchPuzzleHead(puzzleId, backend).then((head) =>
-              res.end(html.replace(puzzleHeadInclude, () => head)),
-            )
-          }
-          return
         }
-        // Stands in for the edge's server-side include; without the file the fallback shows.
+        const html = readFileSync(resolve(dir, file ?? '404.html'), 'utf8')
+        // Stand in for the changelog include; puzzle metadata stays generic in Vite.
         const entries = path === '/changelog' && process.env['CHANGELOG_ENTRIES']
         res.end(
           req.method === 'HEAD'
@@ -318,24 +304,4 @@ export function seo(): Plugin {
       })
     },
   }
-}
-
-async function fetchPuzzleHead(id: string, backend: unknown): Promise<string> {
-  if (id !== 'random' && typeof backend === 'string') {
-    try {
-      const response = await fetch(new URL(`/api/puzzles/${id}/preview`, backend), {
-        redirect: 'error',
-        signal: AbortSignal.timeout(PUZZLE_PREVIEW_TIMEOUT_MS),
-      })
-      if (response.ok) {
-        const head = await response.text()
-        if (head.endsWith(PUZZLE_HEAD_COMPLETE)) {
-          return head
-        }
-      }
-    } catch {
-      // The static shell remains available when the product server cannot answer.
-    }
-  }
-  return genericPuzzleHead
 }

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { PuzzleCatalogSchema, type PuzzleCatalog } from '@contract/wire-schemas'
 import { readJson } from '@shared/api/decoding'
-import { liveRelease } from '@shared/release/live-release'
 import { utcDay } from './daily-progress'
 
 const DAY_MS = 86_400_000
@@ -20,9 +19,6 @@ export async function loadPuzzleCatalog(signal?: AbortSignal): Promise<ObservedC
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
   })
   if (!response.ok) {
-    if (response.status === 404) {
-      void liveRelease.pageFailed()
-    }
     throw new Error('The puzzle list could not be loaded.')
   }
   return { ...(await readJson(response, PuzzleCatalogSchema)), receivedAt: performance.now() }

@@ -49,15 +49,16 @@ describe('puzzle progress', () => {
   })
 
   it('offers the next unsolved puzzle, wrapping round the set', () => {
-    expect(nextUnsolvedPuzzle(puzzles, first, {}).id).toBe(second)
-    expect(nextUnsolvedPuzzle(puzzles, first, { [second]: { tries: 1, solved: 'x' } }).id).toBe(
+    expect(nextUnsolvedPuzzle(puzzles, first, {})?.id).toBe(second)
+    expect(nextUnsolvedPuzzle(puzzles, first, { [second]: { tries: 1, solved: 'x' } })?.id).toBe(
       third,
     )
-    expect(nextUnsolvedPuzzle(puzzles, third, {}).id).toBe(first)
+    expect(nextUnsolvedPuzzle(puzzles, third, {})?.id).toBe(first)
     const allSolved = Object.fromEntries(
       puzzles.map((challenge) => [challenge.id, { tries: 1, solved: 'x' }]),
     )
-    expect(nextUnsolvedPuzzle(puzzles, first, allSolved).id).toBe(second)
+    expect(nextUnsolvedPuzzle(puzzles, first, allSolved)?.id).toBe(second)
+    expect(nextUnsolvedPuzzle(puzzles.slice(0, 1), first, {})).toBeUndefined()
   })
 
   it('keeps a solve another tab stored meanwhile', () => {

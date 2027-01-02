@@ -109,39 +109,24 @@ Before the first publication, GET serves the bundled [starter messages](../serve
 
 ## Authored puzzles
 
-- `GET /api/puzzles` is anonymous. It returns `{ date, asOf, dailyId, puzzles }`.
-  `date` is the current UTC date and `puzzles` contains the published
-  catalog in practice order. `dailyId` names today's assignment, or a stable
-  server-selected published puzzle for an unassigned day. `asOf` is the
-  server time used for the selection and the browser's midnight refresh.
-- `GET /api/puzzles/{id}` returns the original `.pzl` as `text/plain` for a
-  published puzzle. Drafts, future puzzles and unknown IDs all answer an empty 404.
-  Those misses and the daily catalog are `no-store`; successful fixture reads
-  are cacheable for up to 60 seconds, never past the next UTC midnight.
-- `GET /api/puzzles/{id}/preview` returns an escaped `text/html` head fragment
-  for a published puzzle. It uses the same availability check as the fixture;
-  all other IDs get an empty 404. All replies use `no-store`. The edge includes
-  the fragment in the static challenge page or keeps the generic head.
-- `PUT /api/operator/puzzles/{id}` takes `{ text, revision? }` and returns the
-  resulting `{ revision }`. It validates the ID and fixture metadata, and
-  creates or replaces a private draft. Identical authored writes are no-ops,
-  even after publication. A changed published fixture or stale revision is 409;
-  IDs of the pre-existing positions are reserved (400).
-- `GET /api/operator/puzzles/queue` returns `{ date, revision, assignments }`.
-  Assignments are `{ id, date }` in date order, including already published
-  entries. Unscheduled drafts and pre-existing positions have no assignment.
-- `PUT /api/operator/puzzles/queue` takes `{ revision, assignments }` and
-  atomically replaces **only** future assignments. Omit a future entry to
-  unschedule it; leave all dates through today out of the request. Such dates
-  and their puzzle IDs are immutable (409); stale revisions also answer 409.
-  Malformed requests, duplicate days or IDs and unknown or reserved IDs
-  answer 400. An invalid edit leaves the prior state intact. Success returns
-  the same representation as GET.
+- `GET /api/puzzles` returns `{ date, asOf, dailyId, puzzles }`. `date` and
+  `asOf` are the server's UTC date and time. `puzzles` holds the published cards
+  in practice order. `dailyId` is today's assignment or a stable pick for the
+  day; it is `null` when there are no published puzzles.
+- `GET /api/puzzles/{id}` returns the card, date, description, solution, order,
+  goal, turns, showBrief, and the Forge board setup in `position`. Future and
+  unknown IDs both answer an empty 404. Publication is evaluated at read time.
+- `GET /api/operator/puzzles/queue` returns `{ date, assignments }` with
+  `{ id, date }` for each puzzle, in date order.
+- `PUT /api/operator/puzzles/{id}` takes the detail JSON without `id` and
+  returns `{ id, date }`. An identical save is a no-op. A published puzzle
+  can be corrected but cannot change date. A past or taken date or a move
+  after publication is 409; invalid input is 400. Error bodies are plain text.
+- `DELETE /api/operator/puzzles/{id}` withdraws a puzzle and returns 204.
 
-All operator answers are `no-store`. Operator routes use the replay export
-bearer token and answer 404 without it. The revision changes whenever fixture
-text or the schedule changes. Valid fixtures become public by UTC date on
-read, not by a job or a release. See the [publishing command](challenges.md#queue-an-authored-daily).
+Puzzle responses are `no-store`. Operator routes use the replay export
+bearer token and answer 404 without it. See the
+[publishing command](challenges.md#queue-an-authored-daily).
 
 ## Friends' relay access
 

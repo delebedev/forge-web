@@ -100,9 +100,9 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
         if (!controller.signal.aborted) {
           const next =
             previous && puzzles.some(({ id }) => id === previous)
-              ? nextUnsolvedPuzzle(puzzles, previous).id
+              ? (nextUnsolvedPuzzle(puzzles, previous)?.id ?? dailyId)
               : dailyId
-          navigate(puzzlePath(next))
+          navigate(next ? puzzlePath(next) : HOME)
         }
         return
       }
@@ -167,9 +167,7 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
     finishedAt: number
     value: PuzzleSolve
   } | null>(null)
-  const next = catalog?.puzzles.some(({ id }) => id === challengeId)
-    ? nextUnsolvedPuzzle(catalog.puzzles, challengeId)
-    : null
+  const next = (catalog && nextUnsolvedPuzzle(catalog.puzzles, challengeId)) ?? null
 
   function nextChallenge(): void {
     setStoppedId(null)
@@ -197,7 +195,7 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
         value: recordPuzzleSolved(challengeId),
       })
     } else if (catalog && isDailyChallenge && solve.value.streak === undefined) {
-      const streak = markDailyPuzzleComplete(new Date(`${catalog.date}T00:00:00Z`))
+      const streak = markDailyPuzzleComplete(challengeId, new Date(`${catalog.date}T00:00:00Z`))
       setSolve({ ...solve, value: { ...solve.value, streak } })
     }
   }, [
@@ -211,13 +209,6 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
     retryCatalog,
     solve,
   ])
-  useEffect(() => {
-    // Fetch the next puzzle while this one's end plays, so Next starts the engine at once.
-    if (gameOutcome && next) {
-      void loadPuzzlePosition(next.id).catch(() => undefined)
-    }
-  }, [gameOutcome, next])
-
   // A miss leaves the objective visible on the board.
   const detail = outcome === 'win' ? (position?.puzzle.solution ?? '') : ''
 
@@ -251,7 +242,7 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
     )
   }
 
-  // Keep the same loading surface while the puzzle file gives way to engine startup.
+  // Keep the same loading surface while the position gives way to engine startup.
   const opening = !position || session.config?.challengeId !== challengeId
   return (
     <>
@@ -263,7 +254,7 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
           launchKey={session.launchKey}
           puzzleBrief={
             position
-              ? { description: position.puzzle.objective, expanded: position.puzzle.showBrief }
+              ? { description: position.puzzle.description, expanded: position.puzzle.showBrief }
               : undefined
           }
           showDeckConfig={false}

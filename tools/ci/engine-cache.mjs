@@ -35,9 +35,8 @@ export const PARITY_PATHS = [
   'client/src/engine/generated/messages.json',
   'bun.lock',
 ]
-// The recorder starts every puzzle in these directories, so any change to them needs the puzzle starts again,
-// but not the games: those read only the puzzles the matrix names (gamePuzzles).
-export const PUZZLE_PATHS = ['e2e/fixtures', 'server/puzzle-seed']
+// The recorder starts every browser fixture, but the games read only the puzzles the matrix names.
+const PUZZLE_FIXTURES = 'e2e/fixtures'
 const GAMES = 'browser-engine/wasm-parity/games.tsv'
 // The cached output: what the release step reads from the engine build, and the brotli encodings the release
 // step made of it, kept by content so a restored engine is not encoded again.
@@ -133,7 +132,7 @@ export function gamePuzzles(matrix) {
 
 /** The gate's inputs beyond the engine's: with `games`, only those its games read. */
 export function parityInputs(root, env = process.env, { clean = true, games = false } = {}) {
-  const puzzles = games ? gamePuzzles(readFileSync(join(root, GAMES), 'utf8')) : PUZZLE_PATHS
+  const puzzles = games ? gamePuzzles(readFileSync(join(root, GAMES), 'utf8')) : [PUZZLE_FIXTURES]
   return [
     ...gitInputs(root, [...PARITY_PATHS, ...puzzles], clean),
     ['node', process.version],

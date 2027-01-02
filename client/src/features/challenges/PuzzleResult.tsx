@@ -38,13 +38,13 @@ export function PuzzleActions({
       >
         Puzzles
       </a>
-      {solved && (
+      {solved && next && (
         <button type="button" onClick={onRetry}>
           Retry
         </button>
       )}
-      <button type="button" data-primary="" onClick={solved ? onNext : onRetry}>
-        {solved ? (next ? 'Next: ' + next.name : 'Next') : 'Retry'}
+      <button type="button" data-primary="" onClick={solved && next ? onNext : onRetry}>
+        {solved && next ? 'Next: ' + next.name : 'Retry'}
       </button>
     </>
   )

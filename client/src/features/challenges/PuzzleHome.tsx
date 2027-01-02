@@ -42,8 +42,16 @@ export function PuzzleLibrary({ catalog }: { catalog: PuzzleCatalog }) {
   }, [])
   const date = new Date(`${catalog.date}T00:00:00Z`)
   const { puzzles } = catalog
-  const today = puzzles.find((p) => p.id === catalog.dailyId)!
-  const done = hasCompletedDailyPuzzle(date)
+  const today = puzzles.find((p) => p.id === catalog.dailyId)
+  if (!today) {
+    return (
+      <div className={styles.home}>
+        <h1>Puzzles</h1>
+        <p>No puzzles have been published yet.</p>
+      </div>
+    )
+  }
+  const done = hasCompletedDailyPuzzle(today.id, date)
   const records = puzzleProgress()
   const solved = puzzles.filter((p) => records[p.id]?.solved).length
   const next = nextUnsolvedPuzzle(puzzles, today.id, records)
@@ -51,11 +59,8 @@ export function PuzzleLibrary({ catalog }: { catalog: PuzzleCatalog }) {
   const filter = levels.find((level) => level === query.get('level')) ?? 'All'
   const browsing = query.has('level')
   const list = puzzles.filter((p) => filter === 'All' || p.difficulty === filter)
-  const suggestions = [
-    ...puzzles.slice(puzzles.indexOf(today) + 1),
-    ...puzzles.slice(0, puzzles.indexOf(today)),
-  ]
-    .filter((p) => !done || p.id !== next.id)
+  const suggestions = puzzles
+    .filter((p) => p.id !== today.id && (!done || p.id !== next?.id))
     .sort((a, b) => Number(!!records[a.id]?.solved) - Number(!!records[b.id]?.solved))
     .slice(0, 2)
   function gallery(items: typeof puzzles) {
@@ -108,11 +113,12 @@ export function PuzzleLibrary({ catalog }: { catalog: PuzzleCatalog }) {
           <a
             className="public-primary"
             onClick={follow}
-            href={puzzlePath(done ? next.id : today.id)}
+            href={puzzlePath((done && next ? next : today).id)}
           >
-            {done ? 'Next: ' + next.name : 'Play daily puzzle'} <span aria-hidden="true">→</span>
+            {done ? (next ? 'Next: ' + next.name : 'Replay daily') : 'Play daily puzzle'}{' '}
+            <span aria-hidden="true">→</span>
           </a>
-          {done && (
+          {done && next && (
             <a className={styles.replay} onClick={follow} href={puzzlePath(today.id)}>
               Replay daily
             </a>

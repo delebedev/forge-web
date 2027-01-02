@@ -171,10 +171,10 @@ job skips Gradle, the Forge preparation and the build, and runs only the release
 
 | key                                | the engine key plus                                                                                                                                                                                                                                                                                           |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `<engine key>-parity-<hash>`       | `browser-engine/src/wasmParity/`, `browser-engine/wasm-parity/`, the replay scripts (`wasm-parity.ts`, `wasm-ai-replay.ts`, `wasm-engine-node.ts`), `client/src/engine/generated/messages.json`, `bun.lock` (protobufjs), the Node version, `PARITY_COMMAND`, `e2e/fixtures/` and `server/puzzle-seed/` |
-| `<engine key>-parity-games-<hash>` | the same, but of the two puzzle directories only the puzzles `games.tsv` names                                                                                                                                                                                                                                |
+| `<engine key>-parity-<hash>`       | `browser-engine/src/wasmParity/`, `browser-engine/wasm-parity/`, the replay scripts (`wasm-parity.ts`, `wasm-ai-replay.ts`, `wasm-engine-node.ts`), `client/src/engine/generated/messages.json`, `bun.lock` (protobufjs), the Node version, `PARITY_COMMAND` and `e2e/fixtures/` |
+| `<engine key>-parity-games-<hash>` | the same, but from `e2e/fixtures/` only the puzzles `games.tsv` names |
 
-The first key holds both puzzle directories whole because the gate starts every puzzle in them on the JVM
+The first key holds the fixture directory whole because the gate starts every puzzle in it on the JVM
 and on the module. With a pass under it the gate plays nothing. With a pass of the games alone it
 plays only the puzzle starts and the answers that need no game (sealed pool, draft, canaries). Otherwise it
 plays everything. The step summary names which. A failed gate stores nothing.

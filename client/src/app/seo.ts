@@ -134,12 +134,19 @@ export function pageMeta(routeName: string, puzzle?: PuzzlePreview): PageMeta {
   return ROUTE_META[routeName] ?? ROUTE_META['not-found']!
 }
 
-export function metaTags(meta: PageMeta): Record<string, string> {
+function titleAndDescriptionTags({ title, description }: PageMeta) {
   return {
-    description: meta.description,
+    description,
+    'og:title': title,
+    'og:description': description,
+    'twitter:title': title,
+    'twitter:description': description,
+  }
+}
+
+function fixedMetaTags(meta: PageMeta) {
+  return {
     robots: meta.robots ?? INDEX_ROBOTS,
-    'og:title': meta.title,
-    'og:description': meta.description,
     'og:type': 'website',
     'og:site_name': SITE_NAME,
     ...(meta.canonical ? { 'og:url': meta.canonical } : {}),
@@ -149,11 +156,13 @@ export function metaTags(meta: PageMeta): Record<string, string> {
     'og:image:height': '909',
     'og:locale': 'en_US',
     'twitter:card': 'summary_large_image',
-    'twitter:title': meta.title,
-    'twitter:description': meta.description,
     'twitter:image': OG_IMAGE,
     'twitter:image:alt': OG_IMAGE_ALT,
   }
+}
+
+export function metaTags(meta: PageMeta): Record<string, string> {
+  return { ...titleAndDescriptionTags(meta), ...fixedMetaTags(meta) }
 }
 
 export function escapeHtml(value: string): string {
@@ -163,14 +172,31 @@ export function escapeHtml(value: string): string {
   )
 }
 
-export function renderHead(meta: PageMeta): string {
-  const tags = Object.entries(metaTags(meta)).map(
+function renderMetaTags(tags: Record<string, string>): string[] {
+  return Object.entries(tags).map(
     ([name, content]) =>
       `<meta ${name.startsWith('og:') ? 'property' : 'name'}="${name}" content="${escapeHtml(content)}" />`,
   )
+}
+
+function renderTitleAndDescription(meta: PageMeta): string {
   return [
     `<title>${escapeHtml(meta.title)}</title>`,
-    ...tags,
+    ...renderMetaTags(titleAndDescriptionTags(meta)),
+  ].join('\n    ')
+}
+
+export function renderPuzzlePreview(puzzle: PuzzlePreview): string {
+  return renderTitleAndDescription(pageMeta('browser-challenge', puzzle)) + PUZZLE_HEAD_COMPLETE
+}
+
+export function renderHead(
+  meta: PageMeta,
+  wrapTitleAndDescription = (html: string) => html,
+): string {
+  return [
+    wrapTitleAndDescription(renderTitleAndDescription(meta)),
+    ...renderMetaTags(fixedMetaTags(meta)),
     ...(meta.canonical ? [`<link rel="canonical" href="${escapeHtml(meta.canonical)}" />`] : []),
   ].join('\n    ')
 }

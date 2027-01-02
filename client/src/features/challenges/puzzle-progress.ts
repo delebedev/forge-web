@@ -52,13 +52,8 @@ export function nextUnsolvedPuzzle(
   progress: PuzzleProgress = puzzleProgress(),
 ) {
   const start = puzzles.findIndex((challenge) => challenge.id === id)
-  for (let step = 1; step <= puzzles.length; step += 1) {
-    const candidate = puzzles[(start + step) % puzzles.length]!
-    if (candidate.id !== id && !progress[candidate.id]?.solved) {
-      return candidate
-    }
-  }
-  return puzzles[(start + 1) % puzzles.length]!
+  const others = [...puzzles.slice(start + 1), ...puzzles.slice(0, Math.max(0, start))]
+  return others.find(({ id }) => !progress[id]?.solved) ?? others[0]
 }
 
 function save(progress: PuzzleProgress, storage: ProgressStorage): void {

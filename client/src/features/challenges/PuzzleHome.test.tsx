@@ -31,3 +31,20 @@ test('the daily puzzle shows the mission without revealing the hint', () => {
   expect(html).toContain(`href="/challenge/${puzzle.id}"`)
   expect(html).not.toContain(puzzle.objective)
 })
+
+test('an empty catalog tells the player no puzzles are published', () => {
+  const html = renderToStaticMarkup(
+    <RouterProvider>
+      <PuzzleLibrary
+        catalog={{
+          date: '2027-01-02',
+          asOf: '2027-01-02T00:00:00.000Z',
+          dailyId: null,
+          puzzles: [],
+        }}
+      />
+    </RouterProvider>,
+  )
+  expect(html).toContain('No puzzles have been published yet.')
+  expect(html).not.toContain('Play daily puzzle')
+})

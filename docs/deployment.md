@@ -117,9 +117,10 @@ rule](ci.md#releases-that-start-by-themselves) also says what stops them. A rele
   release. Back it up: it holds `player.db` (accounts, decks, course records) and `replays/`,
   the recorded games not yet archived. `feature-gates.json` holds the shares of [feature gates](feature-gates.md). `tables.json` is there only between a stop and the next start.
   `loading-messages.json` holds the current [loading message feed](#publish-loading-messages).
-  `puzzles.db` holds the [published catalog, private drafts and schedule](challenges.md#queue-an-authored-daily).
-  The server creates it and imports the first 16 positions in one transaction before listening.
-  It does not migrate `player.db`; older releases can run against the same state directory.
+  `puzzles.db` holds the [puzzle catalog and schedule](challenges.md#queue-an-authored-daily).
+  The server creates an empty catalog if the file is absent. SQLite coordinates edits
+  while two servers overlap; the separate file avoids a `player.db` migration that
+  would prevent the previous server from starting.
   `player-counts.db` holds today's [player count](signals.md#players) and needs no backup.
 - **A log directory** (`LEYLINE_LOG_DIR`).
 - **A proxy in front** that ends HTTPS. [The proxy](#the-proxy) says what it must do.
@@ -281,12 +282,12 @@ one may not know what new pages ask for. nginx can do both in one step: change i
 Do not copy a build over the live folder. For a moment pages would name files that are not there.
 Going back is the same switch to the older build. Keep the newer build's hashed files then too, for pages opened in between.
 
-For puzzles, the generated edge routes redirect old `/challenges/<id>.pzl` requests to the same text at `/api/puzzles/<id>`.
-Old tabs can keep playing those puzzles. The generated routes also use the selected `$forge_server`
-for a short metadata include on `/challenge/<id>`; a backend failure leaves the generic static page available.
-If this first API release is rolled back, the old pages serve their original 16 static
-positions and the old server leaves `puzzles.db` alone. New tabs from the rolled-back version recover by reloading the old page;
-later authored positions return when a server with the API goes live again. An open game still has its loaded position.
+Before the first API release, place the prepared `puzzles.db` in the state
+directory so the existing catalog is present at the switch. The old server
+ignores the file; rolling back restores its static catalog. Tabs left open
+across the switch may need a reload. The generated routes use `$forge_server`
+for the private metadata include on `/challenge/<id>`; the generic page
+remains available if the server cannot answer.
 
 ### The proxy
 

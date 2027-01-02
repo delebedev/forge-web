@@ -3,8 +3,8 @@
 ## Public puzzle experience
 
 The landing page and lobby link to **Puzzles** at `/puzzles`. A puzzle scheduled
-for today (UTC) is the daily. On an unassigned day the server picks from the
-published catalog and keeps that pick for the day. The page refreshes at UTC
+for today (UTC) is the daily. On an unassigned day the server cycles through the
+published catalog in practice order. A new puzzle can shift the cycle. The page refreshes at UTC
 midnight and on return without interrupting a puzzle in play. After a win it
 offers the next unsolved puzzle and a replay. Below it are two other positions
 and groups by theme. All puzzles opens the Spellbook, which lists all
@@ -13,8 +13,8 @@ device's progress. Completion is browser-local and best-effort; blocked
 storage keeps the state for the current page. Solving it also extends a streak
 of consecutive UTC days (`forge:daily-puzzle:streak`).
 
-`/challenge/:id` links remain shareable. Each route loads its `.pzl`
-into the Forge browser worker and uses the normal board and puzzle win
+`/challenge/:id` links remain shareable. Each route reads the position as JSON
+and launches it in the Forge browser worker with the normal board and puzzle win
 condition. The worker's versioned assets can be cached; the release manifest
 revalidates. If the list or fixture cannot load, Try again stays on the same
 page. Once a board has loaded, play and Retry work without the puzzle service.
@@ -58,21 +58,20 @@ bun tools/queue-puzzles.ts --url http://127.0.0.1:8080 --site https://forgeweb.a
 
 Write `YYYY-MM-DD=drafts/one.pzl` for an explicit date. `--url` is the
 operator connection; `--site` selects the origin in the printed links.
-The command validates the files, saves private drafts, assigns the whole
-batch in one queue write, then reads back confirmed dates and links.
+Before saving anything the command checks every cover with Scryfall's
+exact-name lookup. It saves the canonical card name and prints the artwork
+link alongside the confirmed UTC date and puzzle link.
 
-If a request fails or its reply is lost, rerun the same command. Confirmed
-dates do not move or duplicate. An interruption can leave private drafts
-but cannot partially assign the batch. To correct or withdraw future
-assignments, read the latest [operator queue](http-contract.md#authored-puzzles)
-and replace its future entries together at that revision. A published
-position and its date cannot be changed. No restart or release is needed.
+The command reads the schedule once and saves each puzzle separately. If a
+request fails or its reply is lost, rerun the same command: earlier saves
+keep their dates. Correct a published puzzle by rerunning with the edited
+file; its date is locked. The [operator API](http-contract.md#authored-puzzles)
+can also withdraw a puzzle. No restart or release is needed.
 
 A puzzle needs one idea and a tempting line that does not win, with about
 four permanents a side and four cards in hand at most. The AI's choices can
-vary, so play a miss that loses whatever it picks. The first 16 catalog
-positions are server seeds. To check their existing win and miss gestures at
-390x844, build the app and run `bun run challenge:browser:check --plays`.
+vary, so play a miss that loses whatever it picks. To check representative
+test positions at 390x844, build the app and run `bun run challenge:browser:check --plays`.
 
 State a new puzzle's insight in one sentence before building it. Reject a line
 that is only arithmetic, a tutorial in disguise, and a choice the board cannot

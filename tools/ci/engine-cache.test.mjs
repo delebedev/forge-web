@@ -152,7 +152,6 @@ test(
       'browser-engine/src/wasmParity',
       'browser-engine/wasm-parity',
       'e2e/fixtures',
-      'server/puzzle-seed',
       'browser-engine/tools/wasm-parity.ts',
       'node',
     ]) {
@@ -163,12 +162,9 @@ test(
       ([name]) => name,
     )
     assert.ok(games.includes('e2e/fixtures/catalog-combat.pzl'))
-    for (const name of ['e2e/fixtures', 'server/puzzle-seed']) {
-      assert.ok(!games.includes(name), name)
-    }
     assert.deepEqual(
       parity.filter((name) => !games.includes(name)),
-      ['e2e/fixtures', 'server/puzzle-seed'],
+      ['e2e/fixtures'],
     )
     assert.throws(
       () => engineInputs(process.cwd(), {}, { clean: false }),

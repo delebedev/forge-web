@@ -3,7 +3,7 @@ import { chromium, expect } from '@playwright/test'
 import { fileURLToPath } from 'node:url'
 import { preview } from 'vite'
 import { stubCardIndex } from '../../e2e/support/card-index'
-import { PUBLIC_META } from '../src/app/seo'
+import { pageMeta, PUBLIC_META } from '../src/app/seo'
 import { CHANGELOG_FOCUS } from '../src/features/changelog/ChangelogPage'
 
 // An external URL lets the same checks exercise the production edge config.
@@ -129,6 +129,7 @@ try {
     ['/challenges/bolt-face', 404],
     ['/challenges/bolt-face/', 404],
     ['/challenges/bolt-face.html', 404],
+    ['/challenges/bolt-at-three-v1.pzl', 404],
     ['/missing', 404],
     ['/missing.html', 404],
     ['/missing.png', 404],
@@ -138,6 +139,8 @@ try {
     ['/challenges/toString', 404],
     ['/challenge/missing', 200],
     ['/challenge/not/a-slug', 404],
+    ['/_puzzle-preview/bolt-at-three-v1', 404],
+    ['/internal/puzzle-preview/bolt-at-three-v1', 404],
     ['/private.html', 404],
     ['/challenge.html', 404],
     ['/seo-routes.conf', 404],
@@ -147,11 +150,28 @@ try {
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
     await expect(page.locator('link[rel="canonical"]')).toHaveCount(0)
     if (status === 200 && path.startsWith('/challenge/')) {
-      const title =
-        externalUrl && path === '/challenge/bolt-at-three-v1' ? 'Bolt at Three' : 'Puzzle'
-      await expect(page.locator('meta[property="og:title"]')).toHaveAttribute(
+      const { title, description } = pageMeta(
+        'browser-challenge',
+        externalUrl && path === '/challenge/bolt-at-three-v1'
+          ? { name: 'Bolt at Three', mission: 'Deal 3 damage this turn' }
+          : undefined,
+      )
+      assert.equal(response?.headers()['cache-control'], 'no-store', path)
+      await expect(page).toHaveTitle(title)
+      await expect(page.locator('head title')).toHaveCount(1)
+      for (const selector of ['meta[property="og:title"]', 'meta[name="twitter:title"]']) {
+        await expect(page.locator(selector)).toHaveAttribute('content', title)
+      }
+      for (const selector of [
+        'meta[name="description"]',
+        'meta[property="og:description"]',
+        'meta[name="twitter:description"]',
+      ]) {
+        await expect(page.locator(selector)).toHaveAttribute('content', description)
+      }
+      await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
         'content',
-        `${title} | Forge Web`,
+        'https://forgeweb.app/og-image.png',
       )
     }
     if (status === 404) {

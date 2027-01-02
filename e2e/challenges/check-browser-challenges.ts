@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { devices, expect, type Page } from '@playwright/test'
 import { launchEngineBrowser } from '../../tools/lib/engine-browser'
 import { browserSmokeDiagnostics } from '../../tools/dev/browser-smoke-diagnostics'
+import { PuzzleSchema } from '../../server/contract/wire-schemas'
 import { CHALLENGE_PLAYS, playChallenge } from './challenge-plays'
 import { openPuzzleEmbed } from '../support/puzzle-embed'
 import { puzzlePath } from '../../client/src/features/challenges/puzzle-path'
@@ -27,7 +28,10 @@ const workerResponse = await fetch(
 assert.equal(workerResponse.status, 200)
 assert.match(workerResponse.headers.get('cache-control') ?? '', /max-age=300/)
 for (const challenge of puzzles) {
-  assert.equal((await fetch(new URL(`/api/puzzles/${challenge.id}`, base))).status, 200)
+  const response = await fetch(new URL(`/api/puzzles/${challenge.id}`, base))
+  assert.equal(response.status, 200)
+  assert.match(response.headers.get('content-type') ?? '', /^application\/json\b/i)
+  assert.equal(PuzzleSchema.parse(await response.json()).id, challenge.id)
 }
 
 async function open(page: Page, id: string): Promise<void> {
@@ -63,7 +67,7 @@ async function solve(page: Page, id: string): Promise<void> {
 }
 
 /**
- * Every bundled puzzle on a 390x844 touch screen: its solution ends Solved, then after Retry its
+ * Each test puzzle on a 390x844 touch screen: its solution ends Solved, then after Retry its
  * tempting wrong line ends Not solved yet. A puzzle that the wrong line also solves fails here.
  */
 async function playEvery(): Promise<void> {
@@ -71,7 +75,7 @@ async function playEvery(): Promise<void> {
   assert.deepEqual(
     Object.keys(CHALLENGE_PLAYS).sort(),
     [...ids].sort(),
-    'CHALLENGE_PLAYS must cover every bundled puzzle',
+    'The test catalog must contain every fixture',
   )
   for (const id of ids) {
     const context = await browser.newContext({
@@ -93,7 +97,7 @@ async function playEvery(): Promise<void> {
     await context.close()
   }
   console.log(
-    `${ids.length} bundled puzzles: every solution wins and every wrong line loses at 390x844.`,
+    `${ids.length} test puzzles: every solution wins and every wrong line loses at 390x844.`,
   )
 }
 
@@ -134,7 +138,8 @@ async function qualify(): Promise<void> {
     await solve(page, challenge.id)
   }
 
-  await open(page, puzzles[0]!.id)
+  const boltId = 'bolt-at-three-v1'
+  await open(page, boltId)
   await page.getByRole('button', { name: 'Pass turn' }).click()
   await expect(
     page.getByRole('dialog').getByRole('heading', { name: 'Not solved yet' }),
@@ -146,18 +151,17 @@ async function qualify(): Promise<void> {
   )
   await page.getByRole('dialog').getByRole('button', { name: 'Retry' }).click()
   await expect(page.locator('[data-board][data-turn="1"]')).toBeVisible({ timeout: 90_000 })
-  await solve(page, puzzles[0]!.id)
+  await solve(page, boltId)
 
   await context.close()
 
   const errorContext = await browser.newContext()
   const errorPage = await errorContext.newPage()
-  await errorPage.route('**/api/puzzles/bolt-at-three-v1', (route) =>
-    route.fulfill({ status: 503 }),
-  )
-  await errorPage.goto(new URL(puzzlePath(puzzles[0]!.id), base).href)
+  const detailRoute = `**/api/puzzles/${boltId}`
+  await errorPage.route(detailRoute, (route) => route.fulfill({ status: 503 }))
+  await errorPage.goto(new URL(puzzlePath(boltId), base).href)
   await expect(errorPage.getByRole('alert')).toContainText('could not be loaded')
-  await errorPage.unroute('**/api/puzzles/bolt-at-three-v1')
+  await errorPage.unroute(detailRoute)
   await errorPage.getByRole('button', { name: 'Try again' }).click()
   await expect(errorPage.locator('[data-board][data-turn="1"]')).toBeVisible({ timeout: 90_000 })
   await errorContext.close()
@@ -187,8 +191,8 @@ async function qualify(): Promise<void> {
   await touchPage.screenshot({ path: 'test-results/daily-puzzle-mobile.png', fullPage: true })
   await touchPage.getByRole('link', { name: 'Play daily puzzle' }).click()
   await expect(touchPage.locator('[data-board][data-turn="1"]')).toBeVisible({ timeout: 90_000 })
-  await open(touchPage, puzzles[0]!.id)
-  await solve(touchPage, puzzles[0]!.id)
+  await open(touchPage, boltId)
+  await solve(touchPage, boltId)
   await phone.close()
   console.log(
     `Daily completion, ${puzzles.length} browser-local wins, loss/retry, load-error recovery, and phone-sized win passed.`,
@@ -222,11 +226,11 @@ async function qualifyEmbed(): Promise<void> {
     await expect(iframe).toHaveCount(0)
 
     const flagged = await context.newPage()
-    const bundled = await openPuzzleEmbed(flagged, 'lead-from-the-front-v1', base)
-    // The shared-link validator rejects this bundled puzzle's opening counters.
-    await expect(bundled).toHaveAttribute('data-phase', 'ready', { timeout: 90_000 })
+    const withCounters = await openPuzzleEmbed(flagged, 'lead-from-the-front-v1', base)
+    // The shared-link validator rejects this published puzzle's opening counters.
+    await expect(withCounters).toHaveAttribute('data-phase', 'ready', { timeout: 90_000 })
     await expect(
-      bundled.contentFrame().getByRole('button', { name: 'Cast Scale Up' }).first(),
+      withCounters.contentFrame().getByRole('button', { name: 'Cast Scale Up' }).first(),
     ).toBeVisible()
     console.log('Embedded board loads, reuses its worker on restart, ends and returns to its host.')
   } finally {

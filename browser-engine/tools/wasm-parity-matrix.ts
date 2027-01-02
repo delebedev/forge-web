@@ -69,7 +69,7 @@ const decks = readdirSync(decksDir)
   .filter((file) => !/^commander\s*$/im.test(readFileSync(path.join(decksDir, file), 'utf8')))
   .sort()
 // Puzzle rows name their file relative to the decks directory, as the fixed matrix does.
-const puzzleDirs = ['e2e/fixtures', 'server/puzzle-seed', 'leyline/data/puzzles']
+const puzzleDirs = ['e2e/fixtures', 'leyline/data/puzzles']
 const puzzles = puzzleDirs.flatMap((dir) =>
   readdirSync(dir)
     .filter((file) => file.endsWith('.pzl'))

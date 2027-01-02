@@ -356,7 +356,6 @@ fun JavaExec.wasmParityRecording(dir: String) {
     classpath = wasmParityClassPath
     mainClass.set("forge.web.wasm.parity.WasmParityKt")
     val out = wasmParityRoot.map { it.dir(dir) }
-    val publishedPuzzles = repository.dir("server/puzzle-seed").asFile
     args(
         "record",
         repository.dir("client/public/browser-engine/catalog").asFile.absolutePath,
@@ -369,9 +368,8 @@ fun JavaExec.wasmParityRecording(dir: String) {
             .orElse(layout.projectDirectory.file("wasm-parity/games.tsv").asFile.absolutePath)
             .get(),
         out.get().asFile.absolutePath,
-        // Every puzzle the browser journeys and the original challenges can start, played to its first prompt.
+        // Browser fixtures and Leyline puzzles, played to the first prompt.
         repository.dir("e2e/fixtures").asFile.absolutePath,
-        publishedPuzzles.absolutePath,
         repository.dir("leyline/data/puzzles").asFile.absolutePath,
     )
     // -PwasmParityKeepGoing=true skips a game the JVM cannot start or finish instead of failing; for wide matrices.
@@ -379,12 +377,7 @@ fun JavaExec.wasmParityRecording(dir: String) {
     maxHeapSize = "2g"
     // It reads the catalog manifest's index and card-name entries, which catalogIndex writes.
     dependsOn("catalogIndex")
-    doFirst {
-        require(publishedPuzzles.listFiles { file -> file.extension == "pzl" }?.isNotEmpty() == true) {
-            "No published puzzle seeds at $publishedPuzzles"
-        }
-        out.get().asFile.deleteRecursively()
-    }
+    doFirst { out.get().asFile.deleteRecursively() }
 }
 
 val wasmParityRecord by tasks.registering(JavaExec::class) {

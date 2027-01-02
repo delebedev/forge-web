@@ -6,7 +6,7 @@ import { challengePreview } from './challenge-preview'
 const first = 'bolt-at-three-v1'
 const server = await challengePreview()
 const { dailyId: daily, puzzles } = await server.catalog()
-const next = nextUnsolvedPuzzle(puzzles, first, {})
+const next = nextUnsolvedPuzzle(puzzles, first, {})!
 const browser = await launchEngineBrowser()
 const { base } = server
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })

@@ -20,16 +20,19 @@ protects account data. The sitemap contains only public canonical pages;
 
 Puzzles navigation opens `/puzzles`, which links to the current UTC day's position.
 Singular `/challenge/<id>` links are `noindex` and stay out of the sitemap.
-The static shell includes the published puzzle's name and mission in its
-first HTML through a bounded server-side include from the puzzle API. The
-edge and Vite preview use the same generic puzzle head when the API is slow
-or unreachable or the ID is a draft, future, unknown, or `random`. Position
-hash links keep their existing generic head. Puzzle HTML uses `no-store`,
-including misses, so a scheduled puzzle can show its name as soon as it
-publishes at UTC midnight. The app still offers Try again if the position
-cannot load. The plural `/challenges` launcher remains
-development-only. Old `/challenges/<id>.pzl` requests redirect to the public
-fixture API.
+nginx fills the title and description, including their social preview variants,
+from the backend's `/internal/puzzle-preview/<id>` route. The generated nginx
+configuration calls it through an `internal` location. The image, `noindex`
+and the other tags are part of the static page.
+
+nginx uses the generic title and description unless the reply ends with the
+completion marker: the built-in SSI fallback alone can let an error or a
+partial body through. The lookup has short timeouts, and `random` skips it.
+Future and unknown IDs use the generic metadata, as do position hash links
+and all challenge pages served by Vite preview. Puzzle HTML uses `no-store`,
+including misses, so a scheduled puzzle can show its name at UTC midnight.
+The app offers Try again if the position cannot load. The plural `/challenges`
+launcher remains development-only.
 
 ## Blog
 
@@ -66,6 +69,10 @@ bun run build
 bun run seo:check
 bun run preview --host 127.0.0.1 --port 4173 --strictPort
 ```
+
+To check named puzzle previews through nginx, run `SEO_BASE_URL=http://127.0.0.1:8080 bun run seo:check`
+with your local stack's origin. Publish the original puzzles in that stack and
+mount the changelog test fixture.
 
 After deployment, check the initial HTML and HTTP status for `/`, `/about`,
 one `/challenge/<versioned-id>` link, `/challenges`, `/login`, a private deep link and a missing

@@ -181,41 +181,92 @@ export const PuzzleIdSchema = z
   .string()
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
   .max(80)
-const puzzleRevision = int32.nonnegative()
-const puzzleText = z.string().min(1).max(16_384)
+const puzzleLine = (max: number) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .max(max)
+    .regex(/^[^\p{Cc}\p{Zl}\p{Zp}]+$/u)
 const PuzzleCardSchema = z.object({
   id: PuzzleIdSchema,
-  name: z.string(),
-  mission: z.string(),
-  cover: z.string(),
-  theme: z.string(),
-  difficulty: z.string(),
+  name: puzzleLine(80),
+  mission: puzzleLine(120),
+  cover: puzzleLine(120),
+  theme: puzzleLine(80),
+  difficulty: puzzleLine(40),
 })
 export type PuzzleCard = z.infer<typeof PuzzleCardSchema>
+const PuzzlePositionSchema = z
+  .string()
+  .max(16_384)
+  .superRefine((position, ctx) => {
+    const [heading, ...lines] = position.split(/\r?\n/)
+    const state = lines.map((line) => line.trim()).filter((line) => line && !line.startsWith('#'))
+    const keys = new Set(state.map((line) => line.split('=', 1)[0]!.toLowerCase()))
+    if (
+      heading !== '[state]' ||
+      state.some((line) => !/^[a-z][a-z0-9]*=/i.test(line)) ||
+      keys.size !== state.length ||
+      !state.some((line) => /^activeplayer=(human|p0)$/i.test(line)) ||
+      !state.some((line) => /^activephase=main1$/i.test(line)) ||
+      (keys.has('turn') && !state.some((line) => /^turn=1$/i.test(line)))
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Expected unique [state] assignments starting with Human in Main1 of turn 1',
+      })
+      return
+    }
+    const invalid = state.find((line) => {
+      const [key, value = ''] = line.split(/=(.*)/s, 2)
+      return (
+        /(?:life|landsplayed|numringtemptedyou|speed)$/i.test(key!) &&
+        (!/^[+-]?\d+$/.test(value) || !int32.safeParse(Number(value)).success)
+      )
+    })
+    if (invalid) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `Expected a whole number for ${invalid.split('=', 1)[0]}`,
+      })
+    }
+  })
+export const PuzzleContentSchema = z.strictObject({
+  ...PuzzleCardSchema.omit({ id: true }).shape,
+  description: puzzleLine(500),
+  solution: puzzleLine(500),
+  order: int32.positive(),
+  goal: puzzleLine(40).refine(
+    (value) => ['win', 'survive', "win before opponent's next turn"].includes(value.toLowerCase()),
+    'Expected a supported Forge puzzle goal',
+  ),
+  turns: z.int().min(1).max(99),
+  showBrief: z.boolean(),
+  position: PuzzlePositionSchema,
+})
+export type PuzzleContent = z.infer<typeof PuzzleContentSchema>
+export const SavePuzzleInputSchema = PuzzleContentSchema.extend({ date: PuzzleDateSchema })
+export const PuzzleSchema = SavePuzzleInputSchema.extend({ id: PuzzleIdSchema })
+export type Puzzle = z.infer<typeof PuzzleSchema>
 export const PuzzleCatalogSchema = z
   .object({
     date: PuzzleDateSchema,
     asOf: z.iso.datetime(),
-    dailyId: PuzzleIdSchema,
+    dailyId: PuzzleIdSchema.nullable(),
     puzzles: z.array(PuzzleCardSchema),
   })
   .refine(
-    ({ dailyId, puzzles }) => puzzles.some(({ id }) => id === dailyId),
-    'The daily must be in the catalog',
+    ({ dailyId, puzzles }) =>
+      dailyId === null ? puzzles.length === 0 : puzzles.some(({ id }) => id === dailyId),
+    'The daily must be in the catalog unless it is empty',
   )
 export type PuzzleCatalog = z.infer<typeof PuzzleCatalogSchema>
-export const SavePuzzleDraftInputSchema = z.strictObject({
-  text: puzzleText,
-  revision: puzzleRevision.optional(),
-})
-export const PuzzleDraftReceiptSchema = z.object({ revision: puzzleRevision })
-const PuzzleAssignmentSchema = z.strictObject({ date: PuzzleDateSchema, id: PuzzleIdSchema })
-export const SavePuzzleQueueInputSchema = z.strictObject({
-  revision: puzzleRevision,
+export const PuzzleAssignmentSchema = z.object({ date: PuzzleDateSchema, id: PuzzleIdSchema })
+export const PuzzleQueueSchema = z.object({
+  date: PuzzleDateSchema,
   assignments: z.array(PuzzleAssignmentSchema),
 })
-export type SavePuzzleQueue = z.infer<typeof SavePuzzleQueueInputSchema>
-export const PuzzleQueueSchema = SavePuzzleQueueInputSchema.extend({ date: PuzzleDateSchema })
 export type PuzzleQueue = z.infer<typeof PuzzleQueueSchema>
 
 /** JSON response bodies by endpoint and status. Empty and text responses have no entry. */
@@ -236,11 +287,10 @@ export const responseSchemas = {
   'GET /api/loading-messages': { '200': LoadingMessagesSchema },
   'PUT /api/operator/loading-messages': {},
   'GET /api/puzzles': { '200': PuzzleCatalogSchema },
-  'GET /api/puzzles/{id}': {},
-  'GET /api/puzzles/{id}/preview': {},
-  'PUT /api/operator/puzzles/{id}': { '200': PuzzleDraftReceiptSchema },
+  'GET /api/puzzles/{id}': { '200': PuzzleSchema },
+  'PUT /api/operator/puzzles/{id}': { '200': PuzzleAssignmentSchema },
+  'DELETE /api/operator/puzzles/{id}': {},
   'GET /api/operator/puzzles/queue': { '200': PuzzleQueueSchema },
-  'PUT /api/operator/puzzles/queue': { '200': PuzzleQueueSchema },
   'GET /api/letters': { '200': z.array(PlayerLetterSchema) },
   'POST /api/letters/{id}/read': {},
   'GET /api/public/cards/image': {},
