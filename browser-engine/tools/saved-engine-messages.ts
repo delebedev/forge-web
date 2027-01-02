@@ -191,7 +191,9 @@ export class Player {
   async payWithEveryHelper(): Promise<void> {
     for (;;) {
       const { view, controls } = this.prompt('payCosts')
-      const helper = view.payCostCandidates?.[0]
+      const helper = view.payCostCandidates?.find(
+        ({ actionType }) => actionType === ActionType.MakePayment,
+      )
       if (!helper) {
         return
       }

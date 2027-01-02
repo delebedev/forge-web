@@ -343,6 +343,16 @@ test('a payment retains each offered copy and a lone manual source', () => {
   ])
 })
 
+test('a payment identifies a targeted copy without replacing either choice', () => {
+  const forests = [permanent('Forest'), permanent('Forest')]
+  const offers = forests.map(tapOffer)
+  expect(
+    labelPaymentSources(offers, forests, [
+      { id: 'target', kind: 'targetSpec', from: '900', to: String(forests[1]!.instanceId) },
+    ]),
+  ).toEqual([offers[0], { ...offers[1], name: 'Tap Forest (targeted)' }])
+})
+
 test('a payment lists copies that differ, each saying how', () => {
   const enchanted = permanent('Forest')
   const sprawl = permanent('Utopia Sprawl', {

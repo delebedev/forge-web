@@ -177,6 +177,7 @@ export function controls(frame: () => TableFrame, current: () => Scene) {
             battlefield,
             inspect,
             preview: (source) => preview(source, true),
+            targetArrows: board?.targetArrows,
             notice: board?.actionNotice ?? undefined,
           }),
         )

@@ -6,6 +6,7 @@ import { Decision, Stepper } from './decision'
 import { isRenderableStackCard } from './stack'
 import { Cost } from './mana'
 import { labelPaymentSources } from '../board/board-derive'
+import type { BoardArrow } from '@engine/state/arrow-view'
 
 type AmountBinding = Extract<PromptBinding, { kind: 'numericInput' | 'distribution' | 'payCosts' }>
 
@@ -15,6 +16,7 @@ export function Amounts({
   battlefield = [],
   inspect,
   preview,
+  targetArrows,
   notice,
 }: {
   binding: AmountBinding
@@ -22,6 +24,7 @@ export function Amounts({
   battlefield?: CardView[]
   inspect: (c: Card) => void
   preview?: (c?: Card) => void
+  targetArrows?: readonly BoardArrow[]
   notice?: string
 }) {
   const { view } = b
@@ -33,7 +36,7 @@ export function Amounts({
   const limit = b.kind === 'distribution' ? b.view.maxSelect : (costs?.amountToGather ?? 0)
   const optional = costs?.optional
   const attack = costs?.attackCost
-  const payable = labelPaymentSources(costs?.payCostCandidates ?? [], cards)
+  const payable = labelPaymentSources(costs?.payCostCandidates ?? [], cards, targetArrows)
   const previewSource = (id: number) => {
     const source = cards.find((c) => c.instanceId === id)
     preview?.(source && card(source))

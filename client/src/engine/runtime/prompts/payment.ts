@@ -96,6 +96,14 @@ export function paymentPrompt(message: GREToClientMessage): PromptFamily | null 
       const payingFor = costObject || (optional ? ([...stackObjectIds(tables)][0] ?? 0) : 0)
       const ability = resolvingAbility(payingFor, tables)
       const { source } = requestSource(payingFor, tables, cardMeta)
+      const manaOnly = optional || attack
+      const mana = manaCandidates(
+        manaOnly && !cost ? [] : actions,
+        interactionKey,
+        tables,
+        cardMeta,
+      )
+      const manaSources = new Set(mana.map(({ instanceId }) => instanceId))
       const view: PaymentPromptView = {
         kind: 'payCosts',
         interactionKey,
@@ -115,14 +123,15 @@ export function paymentPrompt(message: GREToClientMessage): PromptFamily | null 
         ...(attack ? { attackCost: { remaining: cost } } : {}),
         canSubmit: !attack || canPayAttack,
         canCancel: canTakeBack,
-        payCostCandidates:
-          optional || attack
-            ? manaCandidates(cost ? actions : [], interactionKey, tables, cardMeta)
-            : actions.flatMap((action, actionIndex) => {
+        payCostCandidates: manaOnly
+          ? mana
+          : [
+              ...actions.flatMap((action, actionIndex) => {
                 if (action.actionType !== ActionType.MakePayment) {
                   return []
                 }
                 const instanceId = action.instanceId ?? 0
+                const name = objectLabel(instanceId, tables, cardMeta, 'Payment source')
                 return [
                   {
                     interactionKey,
@@ -131,10 +140,13 @@ export function paymentPrompt(message: GREToClientMessage): PromptFamily | null 
                     actionType: ActionType.MakePayment,
                     grpId: action.grpId ?? 0,
                     abilityGrpId: action.abilityGrpId ?? 0,
-                    name: objectLabel(instanceId, tables, cardMeta, 'Payment source'),
+                    uniqueAbilityId: action.uniqueAbilityId,
+                    name: manaSources.has(instanceId) ? `Use ${name} as a helper` : name,
                   },
                 ]
               }),
+              ...mana,
+            ],
       }
       const effect = optional ? resolvingText(payingFor, ability, tables, cardMeta) : ''
       return {
@@ -146,7 +158,7 @@ export function paymentPrompt(message: GREToClientMessage): PromptFamily | null 
       if (view.kind !== 'payCosts') {
         return null
       }
-      const useMana = optional || !!view.attackCost
+      const manaOnly = optional || !!view.attackCost
       return {
         kind: 'payCosts',
         view,
@@ -154,16 +166,19 @@ export function paymentPrompt(message: GREToClientMessage): PromptFamily | null 
           pay: (candidate) =>
             scope.continue(() => {
               const action = actions[candidate.actionIndex]
+              const useMana = action?.actionType === ActionType.ActivateMana
               if (
                 gather ||
                 candidate.interactionKey !== view.interactionKey ||
                 !action ||
-                action.actionType !==
-                  (useMana ? ActionType.ActivateMana : ActionType.MakePayment) ||
+                (useMana
+                  ? manaOnly && !cost
+                  : manaOnly || action.actionType !== ActionType.MakePayment) ||
                 candidate.actionType !== action.actionType ||
                 (action.instanceId ?? 0) !== candidate.instanceId ||
                 (action.grpId ?? 0) !== candidate.grpId ||
-                (action.abilityGrpId ?? 0) !== candidate.abilityGrpId
+                (action.abilityGrpId ?? 0) !== candidate.abilityGrpId ||
+                action.uniqueAbilityId !== candidate.uniqueAbilityId
               ) {
                 return null
               }
@@ -233,7 +248,7 @@ export function paymentPrompt(message: GREToClientMessage): PromptFamily | null 
   }
 }
 
-/** The mana a player can make toward an optional payment instead of letting Pay choose. */
+/** The mana the current payment offers. */
 function manaCandidates(
   actions: Action[],
   interactionKey: number,
@@ -279,6 +294,7 @@ function manaCandidates(
       actionType: ActionType.ActivateMana,
       grpId: action.grpId ?? 0,
       abilityGrpId,
+      uniqueAbilityId: action.uniqueAbilityId,
       ...(several ? { manaColor: color } : {}),
       name: [sourceLabel + output, ability?.otherActivationCost].filter(Boolean).join(' · '),
     }
